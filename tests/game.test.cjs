@@ -216,8 +216,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  frames(34);g.keys.clear();assert(g.reveal.active);assert.equal(g.state().now,frozenTime);frames(4);assert(!g.reveal.active);assert(get('areaReveal').hidden);
  assert(g.state().now-frozenTime<.05);assert.equal(g.pos.x,frozenX);assert.equal(g.save.cash,afterUnlockCash);
  assert(!g.gate.body.world);assert(!g.gate.mesh.visible);assert(!get('areaNotice').hidden);
- assert.equal(get('areaNotice').textContent,'Anlieferhof wurde freigeschaltet');
- frames(208);assert(get('areaNotice').hidden);assert(g.state().now>frozenTime);
+ assert.match(get('areaNotice').textContent,/Anlieferhof.*\n.*zwei Teile/);
+ frames(208);assert(!get('areaNotice').hidden);assert(g.state().now>frozenTime);
  get('close').onclick();assert.equal(g.save.magnet,1);assert(g.rats.trap);
  const b=g.spawn(0,3.65,1.8,.29);frames(14);
  g.pos.set(b.body.position.x,0,b.body.position.z+1.25);point(b.body.position.x,b.body.position.y,b.body.position.z);
@@ -275,7 +275,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  if(g.state().held.length)get('drop').onclick();
  assert.equal(g.state().held.length,0);
  g.pos.set(target.x,0,target.z+(target.z>8?-1.29:1.29));point(target.x,target.y,target.z);
- get('action').onclick();assert(!g.pets.active);assert([8,10].includes(g.save.cash-beforePet));
+ get('action').onclick();assert(g.pets.carrying&&g.pets.owner.visible);assert.equal(g.save.cash,beforePet);
+ const owner=g.pets.target.clone();assert(owner.distanceTo(target)>2);
+ g.pos.set(owner.x,0,owner.z+1.3);point(owner.x,owner.y,owner.z);
+ get('action').onclick();assert(!g.pets.active&&!g.pets.owner.visible);assert.equal(g.save.cash-beforePet,15);
  const savedPetCash=g.save.cash;get('action').onclick();
  assert.equal(g.save.cash,savedPetCash);assert.equal(g.pets.rescued,1);
  g.pets.timer=0;frames(3);assert(g.pets.active);g.pets.remaining=.01;frames(3);
@@ -559,7 +562,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(depot.byId('areaName').textContent,'Umschlaglager');assert(!depot.byId('areaReveal').hidden);
  depot.tick(130);assert(d.reveal.active);assert.equal(d.state().now,depotFrozen);
  depot.tick(20);assert(!d.reveal.active);assert(!d.depotGate.body.world);
- assert.equal(depot.byId('areaNotice').textContent,'Umschlaglager wurde freigeschaltet');assert.equal(d.save.cash,30);
+ assert.match(depot.byId('areaNotice').textContent,/Umschlaglager.*\n.*drei Teile/);assert.equal(d.save.cash,30);
  d.pos.set(21.6,0,5.40);depot.face(21.6,.96,6.85);depot.byId('action').onclick();assert(d.utility.driving);
  d.keys.add('KeyW');depot.tick(263);d.keys.clear();depot.tick(45);
  assert(d.utility.model.position.x>43&&d.utility.model.position.x<46);assert(Math.abs(d.utility.speed)<.15);
@@ -631,14 +634,16 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  h.pets.timer=0;hunt.tick(2);
  assert(h.pets.active&&h.pets.target.x>24&&h.pets.remaining>59&&h.pets.remaining<=60);
  assert(!hunt.byId('petDetail').textContent.includes('Umschlaglager'));
- h.pets.age=17.85;hunt.tick(12);
- assert.equal(hunt.byId('petTitle').textContent,'Hinweis zur Tiersuche');
- assert.equal(hunt.byId('petDetail').textContent,'Zuletzt im Umschlaglager gesichtet.');
+ const startOwner=h.pets.owner.position.clone();h.pets.age=17.85;hunt.tick(12);
+ assert(h.pets.owner.position.distanceTo(startOwner)>.02);
+ assert(!hunt.byId('petDetail').textContent.includes('Umschlaglager'));
  assert.equal(h.save.cash,20);
  hunt.tick(355);assert(hunt.byId('petNotice').hidden);
  const t=h.pets.target.clone();h.pos.set(t.x,0,t.z+1.42);hunt.face(t.x,t.y,t.z);hunt.byId('action').onclick();
- assert(!h.pets.active);assert.equal(h.save.cash,30);
- hunt.byId('action').onclick();assert.equal(h.save.cash,30);
+ assert(h.pets.carrying&&h.pets.owner.visible);assert.match(hunt.byId('petClock').textContent,/^Rückgabe · [0-9]+ s$/);assert.equal(h.save.cash,20);
+ const npc=h.pets.target.clone();h.pos.set(npc.x,0,npc.z+1.3);hunt.face(npc.x,npc.y,npc.z);hunt.byId('action').onclick();
+ assert(!h.pets.active);assert.equal(h.save.cash,38);
+ hunt.byId('action').onclick();assert.equal(h.save.cash,38);
  const small=await boot(new Map(),()=>.94);
  small.runtime.pets.timer=0;small.tick(2);small.runtime.pets.age=18;small.tick(2);
  assert.equal(small.byId('petTitle').textContent,'Haustier auf dem Gelände');
@@ -784,6 +789,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const flight=await boot(chuteStorage,()=>.5), cf=flight.runtime;
  assert.equal(cf.items.length,1);
  assert.equal(cf.state().chutePending,499);
+ assert.equal(cf.items[0].body.angularVelocity.length(),cg.items[0].body.angularVelocity.length());
  assert(Math.abs(cf.items[0].body.quaternion.x-cg.items[0].body.quaternion.x)<.001);
  flight.tick(35);
  assert(cf.items.length>=19&&cf.items.length<=23);
@@ -857,7 +863,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const permit=iron.byId('upgrades').children.find(x=>x.children[0].textContent.startsWith('Industriehof'));
  assert(permit&&!permit.disabled);permit.onclick();assert(fcr.reveal.active);
  assert.equal(iron.byId('areaName').textContent,'Industriehof');
- iron.tick(158);assert(!fcr.reveal.active);assert(!fcr.industryGate.body.world);
+ iron.tick(158);assert.match(iron.byId('areaNotice').textContent,/Industriehof.*\n.*vier Teile/);assert(!fcr.reveal.active);assert(!fcr.industryGate.body.world);
  assert.equal(fcr.save.cash,125);assert.equal(fcr.items.filter(s=>s.material==='plastic').length,2);
  fcr.pos.set(46.5,0,6.85);fcr.aim(0,0);fcr.keys.add('KeyD');iron.tick(61);fcr.keys.clear();assert(fcr.pos.x>49.9&&fcr.pos.x<50.03); // through gate, stopped by the parked crane
  function enterRig(run,rig){
@@ -2156,5 +2162,5 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(Math.abs(edge.mesh.position.x-machine.x-gap)<.001);
  const dropX=edge.mesh.position.x;grabRun.byId('drop').onclick();
  assert(Math.abs(edge.body.position.x-dropX)<.001);
- console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, delayed area-only pet tip, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and discounted collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
+ console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and discounted collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

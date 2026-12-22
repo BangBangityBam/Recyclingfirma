@@ -1,3 +1,25 @@
+# Recyclinghalle · v94
+
+## Schrott
+
+Am Auslass prüft das Spiel die gedrehten Kollisionskörper. Ist der Platz besetzt, sucht es einen freien Platz innerhalb des Trichters. Der ausgebaute Trichter nutzt zusätzlich den Raum über der Öffnung. Ist auch dort kein Platz, wartet die Ausgabe.
+
+Bei einer Lieferung berechnet Cannon die Bewegung in Schritten von 1/120 Sekunde. Vor der Bildausgabe prüft das Spiel, ob sich die bewegten Quader überschneiden. Es korrigiert Positionen und Geschwindigkeiten. Die Schleife endet, sobald kein Paar mehr korrigiert werden muss, spätestens nach 36 Durchläufen. Bei dichtem Gedränge ist das eine Näherung. Die ruhende Schüttung verwendet weiter die Modellflächen aus v93.
+
+Neue Spielstände enthalten auch die Winkelgeschwindigkeit der Lieferteile. Version 94 liest weiterhin die kürzeren Einträge früherer Spielstände. Ein Teil, das auf einer Rampe nachspringt, bleibt in der Ladung. Die Anlage wartet, bis das Teil wieder ruhig liegt.
+
+## Gebiete und Tiere
+
+Nach dem Öffnen jedes der drei Tore erscheint für 16 Sekunden ein Hinweis zur Bedienung der Linien. Die Lebendfalle bringt sofort 5 $ je gerettetem Teil. Das Teil bleibt für die Verarbeitung erhalten.
+
+Katze und Hund erscheinen jeweils mit einer suchenden Person. Die Person bewegt sich langsam und bleibt in der Nähe des Spielers stehen. Zum Aufnehmen und Abgeben das Ziel ansehen und E drücken oder die Aktion antippen. Für die Rückgabe bleiben 90 Sekunden. Erst die Übergabe bringt 15 $ für eine Katze oder 18 $ für einen Hund. Ein laufender Suchauftrag endet beim Neuladen.
+
+## Zusätzliche Tests
+
+- `node tests/search.cjs` prüft die Bewegungen und die Rückgabe in 50 Suchaufträgen.
+- `python tests/stream.py --contacts` prüft die gedrehten Quader der Lieferteile mit einer unabhängigen Berechnung in 1.000 Schritten. Zum Ausschluss von Randberührungen verkleinert der Test jede Halbausdehnung um 0,0001 Spieleinheiten.
+- `python tests/stream.py` lädt eine laufende Bestellung erneut. `python tests/stream.py --capacity` prüft zwölf Lieferungen. Alle drei Varianten unterstützen `--wide` für den ausgebauten Trichter.
+
 # Recyclinghalle · v93
 
 ## Kontakt im Schrotthaufen

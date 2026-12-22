@@ -8,7 +8,7 @@ import {XL_WAIT,YARD_WAIT} from "./yard";
 const NX_BOUND=1400;
 export const OWNERS=['press','paper','sorter','cart','utility','depotPress','carPress','industryFiber','industryPlastic','collector','helper','buffer','hand','loose'] as const;
 export type Owner=typeof OWNERS[number];
-export type ItemRow=[Owner,number,number,number,number,number?,number?,number?,number?,number?,number?,number?];
+export type ItemRow=[Owner,number,number,number,number,number?,number?,number?,number?,number?,number?,number?,number?,number?,number?];
 export type Pose=[number,number,number];
 export type Shift={v:1,roofRows?:number[],robots?:Pose[],rigs?:CranePose[],bedPose?:Pose,bedRotation?:[number,number,number,number],depotWait?:number,items:ItemRow[],player:Pose,cart:Pose,utility:Pose,tablet?:Pose,xlWait?:number,cartTour:boolean,pile?:string,pileLayout?:string,chutePending?:number,chuteWait?:number,industryWait?:number,autoRows?:number[],forkRows?:number[],builtRows?:number[],belts?:BeltCell[],helperProgress?:number,yardWait?:number,paperCycle?:boolean,pressWait?:number};
 export function shiftFrom(value:unknown):Shift|null{
@@ -22,7 +22,7 @@ export function shiftFrom(value:unknown):Shift|null{
  const own=new Set(Array.isArray(s.builtRows)?s.builtRows.filter(Number.isSafeInteger):[]);
  const flags=new Set(Array.isArray(s.autoRows)?s.autoRows.filter(Number.isSafeInteger):[]);
  for(const [i,p] of s.items.entries()){
-  const valid=Array.isArray(p)&&(p.length===5||(p.length===6&&p[0]==='hand'&&(p[5]===0||p[5]===1))||((p.length===8||p.length===12)&&p[0]==='loose'))&&OWNERS.includes(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<=13&&p.slice(2).every((n,j)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=(j===0||j===2?250:95));
+  const valid=Array.isArray(p)&&(p.length===5||(p.length===6&&p[0]==='hand'&&(p[5]===0||p[5]===1))||((p.length===8||p.length===12||p.length===15)&&p[0]==='loose'))&&OWNERS.includes(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<=13&&p.slice(2).every((n,j)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=(j===0||j===2?250:95));
   if(!valid)continue;
   if(p[0]==='loose'&&Array.isArray(s.roofRows)&&s.roofRows.includes(i))roofRows.push(rows.length);
   if(flags.has(i))autoRows.push(rows.length);

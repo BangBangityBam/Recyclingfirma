@@ -1,4 +1,9 @@
-const DURATION=2.45, UNLATCH=1.08, DOOR_START=1.44, NOTICE=3.4;
+const tips:Record<string,string>={
+ Anlieferhof:'Bestelle Material an der Rampe. Starte die passende Linie am Schalter. Sie verarbeitet bis zu zwei Teile. Starte sie für jede weitere Ladung neu.',
+ Umschlaglager:'Bestelle Nachschub an der Rampe. Schalte die Linie ein. Sie verarbeitet automatisch bis zu drei Teile pro Takt. Der Verkauf bringt den 1,5-fachen Erlös.',
+ Industriehof:'Wähle Metall, Papier oder Kunststoff. Starte eine Linie. Sie bestellt und verkauft selbst. Bis zu vier Teile pro Takt bringen den doppelten Erlös.'
+};
+const DURATION=2.45, UNLATCH=1.08, DOOR_START=1.44, NOTICE=16;
 export class AreaReveal {
  private elapsed=0;
  private remaining=0;
@@ -28,6 +33,6 @@ export class AreaReveal {
   if(this.elapsed>=DOOR_START)this.door(Math.min(1,(this.elapsed-DOOR_START)/.72));
   if(this.elapsed<DURATION)return;
   this.scene.hidden=true;this.release=null;this.finish();
-  this.notice.textContent=this.label.textContent+' wurde freigeschaltet';this.notice.hidden=false;this.remaining=NOTICE;
+  this.notice.textContent=this.label.textContent+' freigeschaltet\n'+tips[this.label.textContent!];this.notice.hidden=false;this.remaining=NOTICE;
  }
 }

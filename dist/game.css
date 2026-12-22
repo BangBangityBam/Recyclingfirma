@@ -34,7 +34,9 @@
 #areaReveal[data-stage=reveal] .ne{translate:60vw -60vh}
 #areaReveal[data-stage=reveal] .sw{translate:-60vw 60vh}
 #areaReveal[data-stage=reveal] .se{translate:60vw 60vh}
-#areaNotice{position:absolute;z-index:7;top:max(.85rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.7rem 1rem;text-align:center;border:1px solid #eab65a;border-radius:.75rem;background:#16252a;color:#ffe29a;box-shadow:0 4px 18px #101a1d85;font-size:clamp(.83rem,3vmin,1.08rem);font-weight:800;pointer-events:none;animation:areaNotice 3.4s ease both}
+#areaNotice{position:absolute;z-index:7;top:max(.85rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2rem);padding:.7rem 1rem;text-align:center;border:1px solid #eab65a;border-radius:.75rem;background:#16252a;color:#ffe29a;box-shadow:0 4px 18px #101a1d85;font-size:clamp(.83rem,3vmin,1.08rem);font-weight:800;pointer-events:none;animation:areaNotice 16s ease both;white-space:pre-line;width:min(24rem,46vw);line-height:1.42;font-weight:500;font-size:clamp(.77rem,1.8vmin,.97rem);text-align:left;color:#edf6ff;background:#102638f5;border:1px solid #409589;border-top:4px solid #63e0bf}
+#areaNotice::first-line{font-weight:850;color:#74edcc;line-height:1.8;font-size:1.13em}
+@media(max-width:900px){#areaNotice{top:16%;width:min(23rem,54vw);padding:.5rem .8rem}}
 @keyframes areaNotice {0%{opacity:0;transform:translate(-50%,-.45rem)}8%,89%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-.25rem)}}
 @media(prefers-reduced-motion:reduce){#areaReveal,.areaBadge,.chain,.areaLock .shackle{transition:none}#areaNotice{animation:none}}
 #areaReveal:not([hidden]) ~ :not(script){visibility:hidden}

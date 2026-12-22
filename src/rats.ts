@@ -61,7 +61,7 @@ export class RatSystem {
     if(rat.carrying!=null){
      if(rat.path===0&&this.trap){
       this.caught++;recover(rat.carrying,p.x+.30,p.z-.72);
-      note('Lebendfalle: Ratte gefangen, Schrott gerettet.');
+      note('Lebendfalle: Ratte gefangen, Schrott gerettet. +$5 Bonus');
      }else{
       this.steals++;escape(rat.carrying);
       note(rat.path===0?'Die Ratte ist im Gully verschwunden.':'Die Ratte ist im Wandloch verschwunden.');
