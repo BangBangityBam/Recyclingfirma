@@ -1,0 +1,73 @@
+import {indicator} from './machine-motion';
+import * as T from 'three';
+import {factoryModel} from './factory-art';
+type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
+type Parcel={mesh:T.Object3D};
+export class PaperLine<TItem extends Parcel>{
+ readonly capacity=3;
+ readonly load:TItem[]=[];
+ readonly root=new T.Group();
+ readonly rollers:T.Mesh[]=[];
+ private lamp;
+ private drum=new T.Group();
+ elapsed=0;
+ running=false;
+ private readonly point:T.Vector3;
+ constructor(scene:T.Scene,center:T.Vector3,box:Box){
+  this.point=center.clone();scene.add(this.root);
+  const x=center.x,z=center.z;
+  factoryModel(this.root,'conveyor-long-stripe-sides',x-1.89,.36,z,2.67,.23,.84,0,0x436798);
+  // Leave the original moving rollers exposed above the imported frame.
+  for(const X of [x-1.0,x-2.76]){
+   for(const side of [-1,1])factoryModel(this.root,'structure-short',X,.014,z+side*.31,.21,.44,.20,0,0x486b83);
+  }
+  for(const side of [-1,1]){
+   box(this.root,x-1.9,.64,z+side*.44,2.65,.14,.08,0x418cb3);
+  }
+  for(let i=0;i<12;i++)this.rollers.push(box(this.root,x-.62-i*.224,.67,z,.094,.085,.72,0x8b9c9e));
+  box(this.root,x-3.44,.22,z,.67,.43,.93,0x395362);
+  for(const side of [-1,1]){
+   box(this.root,x-2.48,.87,z+side*.46,.23,.55,.11,0x254865);
+   box(this.root,x-2.48,1.11,z+side*.46,.29,.12,.15,0xffb423);
+  }
+  this.root.add(this.drum);this.drum.position.set(x-2.48,1.08,z);
+  const cylinder=new T.Mesh(new T.CylinderGeometry(.17,.17,.80,16),new T.MeshLambertMaterial({color:0x82a6bb}));
+  cylinder.rotation.x=Math.PI/2;this.drum.add(cylinder);
+  for(const sign of [-1,1])box(this.drum,sign*.165,0,0,.023,.042,.78,0xffa921);
+  box(this.drum,0,0,.56,.25,.25,.09,0x253847);
+  box(this.drum,0,0,.615,.225,.054,.023,0xffb423);
+  this.lamp=indicator(this.root,x-2.48,.83,z+.525);
+  box(this.root,x+.66,.93,z+.38,.13,.09,.12,0xe5a756);
+ }
+ get full(){return this.load.length===this.capacity;}
+ slot(i:number){return this.point.clone().add(new T.Vector3((i-1)*.29,-.02,0));}
+ put(item:TItem){
+  if(this.running||this.full||this.load.includes(item))return null;
+  this.load.push(item);
+  return this.slot(this.load.length-1);
+ }
+ start(settling:boolean){
+  if(this.running||!this.load.length||settling)return false;
+  this.elapsed=0;this.running=true;return true;
+ }
+ update(dt:number,play?:(key:string)=>void){
+  this.lamp(this.running,!!this.load.length);
+  if(!this.running)return [] as TItem[];
+  const previous=this.elapsed;this.elapsed+=dt;
+  this.drum.rotation.z-=dt*12;
+  const lift=Math.max(...this.load.map((_,i)=>{
+   const arrival=i*.22+1.18,t=this.elapsed-arrival;
+   if(previous<arrival&&this.elapsed>=arrival)play?.('cardboard');
+   return Math.max(0,1-Math.abs(t)/.19);
+  }));
+  this.drum.position.y=1.08+.075*lift;
+  for(const w of this.rollers)w.rotation.z+=dt*7;
+  for(const [i,item] of this.load.entries()){
+   const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53)),routeX=fraction*3.21;
+   item.mesh.position.copy(this.point).add(new T.Vector3((i-1)*.29*(1-fraction)-routeX,-.012-.36*Math.max(0,(fraction-.88)/.12),0));
+   item.mesh.rotation.y+=dt*.37;
+  }
+  if(this.elapsed<2.0)return [] as TItem[];
+  this.drum.position.y=1.08;this.running=false;this.elapsed=0;return this.load.splice(0);
+ }
+}
