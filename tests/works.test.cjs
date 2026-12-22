@@ -20,7 +20,11 @@ w.recover('metal',30);w.recover('paper',30);w.recover('plastic',15);
 for(let i=0;i<6;i++){assert(w.start(company,0));assert(w.start(company,1));w.tick(company,4);assert(w.start(company,2));w.tick(company,7);}
 assert.equal(w.stock[5],6);
 for(let i=0;i<3;i++){assert(w.start(company,3));w.tick(company,12);assert.equal(w.sell(company,3),128);}
-for(let i=0;i<5;i++)assert(w.toggle(company,i));
+for(const [i,cost] of [36,28,85,160,210].entries()){
+ const cash=company.cash;
+ assert(w.toggle(company,i));assert.equal(company.cash,cash-cost);
+ assert(w.toggle(company,i));assert(w.toggle(company,i));assert.equal(company.cash,cash-cost);
+}
 const paid=company.cash;
 w=new Works(JSON.parse(JSON.stringify(w)));
 for(let j=0;j<90;j++)w.tick(company,1);

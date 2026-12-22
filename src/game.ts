@@ -1054,7 +1054,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v95';
+q('gameTitle').textContent='RECYCLINGHALLE · v96';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q wirft.';
@@ -1412,7 +1412,7 @@ let depotPressed=false;
 function updateDepotPress(dt:number){
  depotPress.tick(dt,()=>{pullLever(depotLever,depotPressed);depotPressed=false;emit('press_auto',depotMachine,.95,2.32/depotPress.tierTime)},batch=>{
   const valid=batch.filter(s=>s.material==='metal');
-  const earnings=valid.reduce((n,s)=>n+processedValue(s),0);
+  const earnings=valid.reduce((n,s)=>n+s.value,0);
   for(const s of batch){s.gone=true;scene.remove(s.mesh);}
   works.recover('metal',valid.length);save.cash+=earnings;save.sold+=valid.length;save.earnedMetal+=valid.length;recordMaterial(valid.length,earnings);
   chargeMisSort(batch.length-valid.length);
@@ -2555,13 +2555,14 @@ const miniAimed=()=>!!save.industry&&aimed(miniPanel,2.70);
 function updateMiniUI(){
  const ui=q('miniSort');ui.hidden=!mini.open;if(ui.hidden)return;
  q('miniBins').hidden=!mini.running;q('miniResult').hidden=mini.running;
- q('miniCombo').textContent=mini.combo>=2?'Kombo ×'+mini.combo:'Kombo ab 2 richtigen Teilen';
+ q('miniCombo').textContent=mini.combo>=2?'Kombo ×'+mini.combo+(mini.fast?' / 12':''):mini.fast?'12 in Folge für $10 extra':'Kombo ab 2 richtigen Teilen';
  q('miniCount').textContent=mini.correct+' richtig · '+mini.attempted+'/'+mini.settings.limit+' Teile';
- q('miniBank').textContent=money(mini.earnings)+' / '+money(mini.settings.cap);
+ q('miniBank').textContent=money(mini.earnings)+' / '+money(mini.settings.cap+mini.settings.bonus);
  q('miniState').textContent=!mini.running?'':mini.feedback<0?'Kombo zurückgesetzt':mini.ready?'Jetzt einsortieren':'Teil kommt an';
  const result=mini.won?'Glückwunsch, das hast du gut gemacht!':'Runde beendet';
  q('miniResultTitle').textContent=result;
  q('miniResultDetail').textContent=mini.correct+' richtig · Beste Kombo '+mini.best+' · '+money(mini.earnings)+' verdient';
+ q('miniAgain').textContent=save.miniUpgrade?'Normales Band':'Nochmal';
  q('miniFast').hidden=!save.miniUpgrade;
  for(const [i,world] of mini.anchors.entries()){
   const b=q<HTMLButtonElement>('miniBin'+i);b.disabled=!mini.ready;
@@ -2665,7 +2666,7 @@ function interact(mouse=false){
  const claw=aimedClaw();if(claw){operateClaw(claw);return;}
  if(bulkOrderAimed()){if(held.length||mag.length){msg('Leg zuerst deine Ladung ab.');return;}orderBulk();return;}
  if(atCrane()){useCrane();return;}
- if(miniAimed()){enterMini();return;}
+ if(miniAimed()){enterMini(!!save.miniUpgrade);return;}
  if(carPressAimed()){handleCarPress();return;}
  if(helperAimed()&&!held.length&&!mag.length){openHelper();return;}
  if(benchAimed()){craftBelt();return;}
@@ -2940,7 +2941,6 @@ function beginPress(manual=false){
  emit(save.auto?'press_auto':'press_manual',pressPos,1.25,(save.auto?2.20:1.71)/cycle);
  if(save.auto)persist();
 }
-const processedValue=(s:Scrap)=>s.auto?Math.max(1,Math.floor(s.value*.60)):s.value;
 const collectorAimed=()=>!!save.collector&&aimed(collectorPanel,2.66);
 function toggleCollector(){
  save.collectorOn=save.collectorOn?0:1;persist();
@@ -3008,7 +3008,7 @@ function recordMaterial(count:number,revenue:number,automated=false){
 }
 function recordLineOutput(parts:readonly Scrap[]){
  for(const s of parts){
-  works.recover(s.material);const sale=processedValue(s);
+  works.recover(s.material);const sale=s.value;
   recordMaterial(1,sale,!!s.auto);
   if(s.auto&&s.builtRouted){
    if(s.material==='metal')save.builtMetal++;
@@ -3028,7 +3028,7 @@ function chargeMisSort(incorrect:number){
 }
 function finishPress(){
  const valid=load.filter(s=>s.material==='metal'),wrong=load.length-valid.length;
- const earned=valid.reduce((n,s)=>n+processedValue(s),0);
+ const earned=valid.reduce((n,s)=>n+s.value,0);
  for(const s of load){
   s.gone=true;scene.remove(s.mesh);
  }
@@ -3046,7 +3046,7 @@ function finishPress(){
  persist();checkAchievements();
 }
 const offerings=[
- {title:()=>save.magnet?'Magnetstärke '+Math.min(3,save.magnet+1):'Magnetwerkzeug', key:'magnet',cost:[15,23,38],text:['Leichte Teile anziehen','Bis zu vier Teile gleichzeitig','Schwere Geräte und viele Teile']},
+ {title:()=>save.magnet?'Magnetstärke '+Math.min(3,save.magnet+1):'Magnetwerkzeug', key:'magnet',cost:[15,23,38],text:['Leichte Teile anziehen','Bis zu vier Teile gleichzeitig','Bis zu sieben Teile und schwere Geräte']},
  {title:()=> 'Größerer Trichter', key:'size',cost:[12,27],text:['8 Volumen und Platz für große Geräte','15 Volumen für größere Ladungen']},
  {title:()=> 'Schnellere Presse', key:'speed',cost:[10,21],text:['Pressen dauert 1,15 statt 1,72 Sekunden','Pressen dauert nur noch 0,79 Sekunden']},
  {title:()=> 'Rollwagen', key:'cart',cost:[18],text:['10 Volumen transportieren und an den Stationen passend abladen']},
@@ -3066,15 +3066,46 @@ const offerings=[
  {title:()=> 'Industriehof erschließen', key:'industry',cost:[175],text:['C · Vollautomatik ×2. Eine Linie übernimmt Nachschub und Verkauf. Bis zu 4 Teile pro Takt. Hinter dem Magnetkran geradeaus.']},
  {title:()=> 'Kfz-Presse bauen', key:'carPress',cost:[95],text:['Nach der Kranprobe im Industriehof. Wrack anfordern, mit dem Magnetkran einlegen und die Presse selbst starten.']},
  {title:()=> 'Krallenkräne für Sperrgut', key:'bulkLicense',cost:[110],text:['Ladekran im Industriehof, Entladekran am Umschlaglager. Benötigt Industriehof und das große Transporter-Ladebett.']},
- {title:()=> 'Hofhelfer anstellen', key:'helper',cost:[76],text:['Trägt leichte Teile vom Anlieferhof zum Sortierband. Aufgabe am gelben Helferpult wählen. Automatischer Erlös; Sperrgut bleibt Handarbeit.']},
+ {title:()=> 'Hofhelfer anstellen', key:'helper',cost:[76],text:['Trägt leichte Teile vom Anlieferhof zum Sortierband. Aufgabe am gelben Helferpult wählen. Voller Erlös. Sperrgut bleibt Handarbeit.']},
  {title:()=> 'Hofhelfer: Doppelgriff', key:'helperRack',cost:[55],text:['Trägt zwei kleine Teile pro Weg statt einem. Ein größeres Teil trägt er weiter allein. Für Sperrgut brauchst du Kran und Fahrzeug.']},
  {title:()=> 'Kleinteile-Sammler',key:'collector',cost:COLLECTOR_PRICES,
-  text:COLLECTOR_PRICES.map((_,i)=>'Roboter '+(i+1)+' sucht selbstständig leichtes Metall und Karton in der Halle. Gemeinsamer Schalter am Sortierband. 60 % Erlös.') },
- {title:()=> 'Förderband-Werkbank', key:'bandbau',cost:[65],text:['Zwei gesammelte Metallteile ergeben ein Bandstück. Baue deine Strecke in der Halle selbst. Braucht Sortierband und Anlieferhof.']},
- {title:()=> 'Minispiel: Schnelles Band', key:'miniUpgrade',cost:[50],text:['Nach einer gewonnenen Sortierrunde. Schnelleres Band, Ziel: 12 richtige Teile in Folge. Pro Runde höchstens $26.']},
+  text:COLLECTOR_PRICES.map((_,i)=>'Roboter '+(i+1)+' sucht selbstständig leichtes Metall und Karton in der Halle. Voller Erlös. Alle Roboter haben einen gemeinsamen Schalter.') },
+ {title:()=> 'Förderband-Werkbank', key:'bandbau',cost:[65],text:['Vier Bandstücke inklusive. Zwei Metallteile ergeben ein weiteres Stück. Du erhältst den vollen Erlös.']},
+ {title:()=> 'Minispiel: Schnelles Band', key:'miniUpgrade',cost:[50],text:['Nach einer gewonnenen Sortierrunde. Schnelleres Band, Ziel: 12 richtige Teile in Folge. Bei Sieg $10 extra. Insgesamt bis zu $36 pro Runde.']},
  {title:()=> 'Sortierband', key:'belt',cost:[48],text:['Eine Annahme für Metall und Karton, getrennte Ausgänge. Benötigt Automatikpresse und eine erste Sortierschicht: mindestens 8 Metallteile und 6 Kartons verarbeiten.']}
 ] as const;
 type UpgradeKey=(typeof offerings)[number]['key'];
+function purchaseTip(key:UpgradeKey){
+ const tips:Record<UpgradeKey,string>={
+  magnet:'Mit leeren Händen den Magneten wählen. Mit '+(touch?'Aktion':'E')+' einschalten.',
+  size:'Die Metallpresse fasst jetzt '+capacity()+' Volumen. Wirf Metall in den Trichter.',
+  speed:'Der nächste Pressgang dauert '+(save.speed===2?'0,79':'1,15')+' Sekunden.',
+  cart:'Nimm den Griff am Rollwagen. Lade bis zu 10 Volumen und fahre zur Station.',
+  trap:'Die Falle arbeitet am Gully. Jedes gerettete Teil bringt sofort $5 extra.',
+  auto:'Wirf Metall ein. Die Presse startet selbst. Unter „Anlagensteuerung“ kannst du die Teile erst sammeln.',
+  cartonAuto:'Schalte die Karton-Automatik unter „Anlagensteuerung“ ein. Sie startet bei drei Kartons.',
+  yard:'Bestelle Material am gelben Pult. Starte die Maschine am grünen Pult.',
+  tablet:'Nimm das Tablet neben dem großen Bildschirm. Damit kannst du unterwegs einkaufen.',
+  utility:'Steige im Anlieferhof in den Transporter. Er fasst 19 Volumen.',
+  pickup:'Fahre mit leerem Fahrzeug zum türkisen Platz im Anlieferhof. Wechsle dort zum Pickup.',
+  utilityBed:'Der Transporter fasst jetzt 30 Volumen. Fahre mit Metall zur Lagerpresse.',
+  depot:'Bestelle Material am gelben Pult. Die Maschine verarbeitet bis zu drei Teile pro Takt.',
+  depotPress:'Fahre mit Metall zum Entladeplatz im Lager. Die Presse startet nach dem Abladen.',
+  depotPressXL:'Lade bis zu 30 Volumen Metall an der Lagerpresse ab. Ein Durchgang dauert 1,65 Sekunden.',
+  chuteUpgrade:'Bestelle am Anlieferpult 500 Teile. Nach fünf Sekunden kannst du wieder bestellen.',
+  chuteAuto:'Schalte die Trichter-Automatik unter „Anlagensteuerung“ ein. Unter 250 Teilen kommt Nachschub.',
+  industry:'Starte eine Linie am grünen Pult. Sie bestellt und verkauft selbst.',
+  carPress:'Fordere ein Wrack an. Lege es mit dem Magnetkran ein. Starte die Kfz-Presse.',
+  bulkLicense:'Lade Sperrgut im Industriehof mit der Kralle auf den Transporter. Entlade es am Lagerkran.',
+  helper:'Wähle am gelben Helferpult eine Aufgabe. Der Helfer bringt die Teile zum Band.',
+  helperRack:'Der Helfer trägt jetzt zwei kleine Teile pro Weg. Die Aufgabe bleibt gleich.',
+  collector:save.collectorOn?'Der neue Roboter sammelt mit den anderen. Halte beide Ausgänge am Sortierband frei.':'Schalte die Sammler unter „Anlagensteuerung“ ein. Sie liefern zum Sortierband.',
+  bandbau:'Vier Bandstücke für die Metallstrecke sind dabei. Öffne den Bandbau und wähle „Bauplan“.',
+  miniUpgrade:'Das Sortierspiel im Industriehof startet jetzt schnell. Sortiere 12 Teile in Folge für $10 extra.',
+  belt:'Gib Metall und Karton auf dasselbe Band. Starte die Kartonbox von Hand oder mit der Karton-Automatik.'
+ };
+ return tips[key];
+}
 const sortTargets={metal:8,paper:6};
 function upgradeRequirements(key:UpgradeKey):string[]{
  switch(key){
@@ -3088,7 +3119,7 @@ function upgradeRequirements(key:UpgradeKey):string[]{
   case 'pickup':case 'depotPress':return save.depot?[]:['Umschlaglager öffnen'];
   case 'depotPressXL':return save.depotPress?[]:['Lagerpresse bauen'];
   case 'industry':return save.depotPressXL?[]:['Lagerpresse XL bauen'];
-  case 'carPress':return save.craneDone?[]:['Kranprobe: Drei Stahlteile ins grüne Feld legen'];
+  case 'carPress':return !save.industry?['Industriehof öffnen']:save.craneDone?[]:['Kranprobe: Drei Stahlteile ins grüne Feld legen'];
   case 'bulkLicense':return [...(!save.industry?['Industriehof öffnen']:[]),...(!save.utilityBed?['Großes Ladebett montieren']:[])];
   case 'chuteAuto':return [...(!save.chuteUpgrade?['Dachtrichter ausbauen']:[]),...(!save.belt?['Sortierband kaufen']:[])];
   case 'cartonAuto':return [...(!save.belt?['Sortierband kaufen']:[]),...(save.earnedPaper<12?['Karton '+save.earnedPaper+'/12 verarbeiten']:[])];
@@ -3229,18 +3260,23 @@ function renderShop(){
   descr.className='shopInfo';b.append(art,meta,score);
   b.onclick=()=>{
    if(b.hidden||!shop.open||save[o.key]!==tier||reveal.active||price==null||save.cash<price||upgradeRequirements(o.key).length)return;
-   save.cash-=price;save[o.key]++;syncFleet();fitObstacles();if(o.key==='industry')seedIndustry();
+   save.cash-=price;save[o.key]++;
+   if(o.key==='bandbau')save.beltKits=Math.min(MAX_KITS,save.beltKits+firstBeltPlan.reduce((n,cell)=>n+beltCost(cell),0));
+   syncFleet();fitObstacles();if(o.key==='industry')seedIndustry();
    if(o.key==='size'||o.key==='auto'||o.key==='speed'){showHopper();if(!cycle)arrangePress();}
    workbench.visible=!!save.bandbau;helperFeedMark.visible=!!save.helper&&!!save.bandbau;helper.root.visible=helperDesk.visible=!!save.helper;cartonSwitch.visible=!!save.cartonAuto;chuteExtension.visible=!!save.chuteUpgrade;roofAutoSwitch.visible=!!save.chuteAuto;rats.setTrap(!!save.trap);cart.root.visible=!!save.cart;sorter.root.visible=!!save.belt;utility.model.visible=!!save.utility;utility.setBed(!!save.utilityBed);showTablet();persist();
    if(o.key==='yard'||o.key==='depot'||o.key==='industry'){playAreaReveal(o.key);return;}
    syncYard();renderShop();sound.play('tick_1',.45);
-   if(o.key==='magnet'&&save.magnet===1&&!tabletHeld){tool=true;device.visible=true;q('tool').textContent='Magnet';}
+   const tip=q('purchaseTip');tip.hidden=false;
+   tip.textContent=name.textContent+' · '+purchaseTip(o.key);
+   if(o.key==='magnet'&&save.magnet===1&&!tabletHeld&&!held.length&&!mag.length&&!pets.carrying){tool=true;device.visible=true;q('tool').textContent='Magnet';}
   };area.append(b);
  }
 }
 function openShop(){
  if(!running||paused()||crane.working||clawActive)return;
  if(!canOperateShop()){msg('Upgrades gibt es am großen Bildschirm in der Halle oder am Tablet in deiner Hand.');return;}
+ q('purchaseTip').hidden=true;
  q('shopTitle').textContent=tabletHeld?'Upgrade-Tablet':'Upgrade-Bildschirm';
  q('shopHelp').textContent=tabletHeld?'Das Tablet bleibt in deiner Hand, bis du es ablegst.':'Der feste Bildschirm für alle Betriebs-Upgrades.';
  clearInput();renderShop();shop.showModal();shop.scrollTop=0;document.exitPointerLock?.();
@@ -3799,7 +3835,7 @@ function frame(t:number){
   const paperDone=paperLine.update(dt,key=>emit(key,paperTarget,.61,1.18));
   if(paperDone.length){
    const valid=paperDone.filter(s=>s.material==='paper');
-   const earnings=valid.reduce((n,s)=>n+processedValue(s),0);
+   const earnings=valid.reduce((n,s)=>n+s.value,0);
    for(const s of paperDone){s.gone=true;scene.remove(s.mesh);}
    save.cash+=earnings;save.sold+=valid.length;save.earnedPaper+=valid.length;recordLineOutput(valid);
    const bonus=valid.length?recordJob(save,0,valid.length):0;

@@ -1124,23 +1124,23 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  ab.pos.set(-7.35,0,.66);automation.face(-9.25,1.53,.66);automation.byId('action').onclick();
  const buyCollector=automation.byId('upgrades').children.find(x=>x.children[0].textContent.startsWith('Kleinteile-Sammler'));
  assert(buyCollector&&!buyCollector.disabled);buyCollector.onclick();automation.byId('close').onclick();
- assert.equal(ab.save.collector,1);assert.equal(ab.save.collectorOn,0);assert.equal(ab.save.cash,135);
+ assert.equal(ab.save.collector,1);assert.equal(ab.save.collectorOn,0);assert.equal(ab.save.cash,205);
  assert(ab.collector.root.visible);
  ab.pos.set(7.35,0,-7.25);automation.face(7.35,.99,-8.91);automation.byId('action').onclick();
  assert.equal(ab.save.collectorOn,1);
  automation.tick(430);assert(ab.collector.load&&ab.collector.load.kind===0);
- assert.equal(ab.save.cash,135);assert(ab.items.some(x=>x.kind===3&&x.mode==='loose'&&!x.gone));
+ assert.equal(ab.save.cash,205);assert(ab.items.some(x=>x.kind===3&&x.mode==='loose'&&!x.gone));
  const abRestart=await boot(botStore);
  assert(abRestart.runtime.collector.load&&abRestart.runtime.collector.load.auto);
  for(let i=0;i<550&&abRestart.runtime.save.earnedMetal<1;i++)abRestart.tick(1);
- assert.equal(abRestart.runtime.save.cash,138);
+ assert.equal(abRestart.runtime.save.cash,210);
  assert.equal(abRestart.runtime.save.earnedMetal,1);
  // Stop after the specific test piece: an empty hall can trigger a
  // legitimate emergency roof delivery that the collector can pick up.
  abRestart.runtime.pos.set(7.35,0,-7.25);abRestart.face(7.35,.99,-8.91);abRestart.byId('action').onclick();
  assert.equal(abRestart.runtime.save.collectorOn,0);
  const autoPaid=await boot(botStore);autoPaid.tick(400);
- assert.equal(autoPaid.runtime.save.cash,138);
+ assert.equal(autoPaid.runtime.save.cash,210);
  assert(autoPaid.runtime.items.some(x=>x.kind===3&&x.mode==='loose'&&!x.gone));
  // Five independent robot purchases, reservations and loaded save slots.
  const robotStore=new Map([[saveKey,JSON.stringify({cash:1500,yard:1,belt:1,auto:1,
@@ -1148,7 +1148,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const garage=await boot(robotStore,()=>.43),fg=garage.runtime;
  fg.pos.set(-7.35,0,.66);garage.face(-9.25,1.53,.66);garage.byId('action').onclick();
  const offerBot=()=>garage.byId('upgrades').children.find(b=>b.children[0].textContent.includes('Kleinteile-Sammler'));
- for(const cost of [135,175,230,300,390]){
+ for(const cost of [65,90,120,150,180]){
   const cash=fg.save.cash;assert(!offerBot().disabled);offerBot().onclick();
   assert.equal(fg.save.cash,cash-cost);
  }
@@ -1182,19 +1182,19 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const builder=await boot(beltStore,()=>.42), by=builder.runtime;
  by.pos.set(-7.35,0,.66);builder.face(-9.25,1.53,.66);builder.byId('action').onclick();
  const workbenchOffer=builder.byId('upgrades').children.find(x=>x.children[0].textContent.startsWith('Förderband-Werkbank'));
- assert(!workbenchOffer.disabled);workbenchOffer.onclick();builder.byId('close').onclick();assert.equal(by.save.cash,30);
+ assert(!workbenchOffer.disabled);workbenchOffer.onclick();assert.equal(by.save.beltKits,4);workbenchOffer.onclick();assert.equal(by.save.beltKits,4);builder.byId('close').onclick();assert.equal(by.save.cash,30);
  for(let i=0;i<6;i++){
   const part=by.spawn(0,-3.6,1.70,.39);builder.tick(22);carryResidue(builder,part);
   by.pos.set(-6.65,0,-6.57);builder.face(-6.65,.87,-8.12);builder.byId('action').onclick();
   assert(part.gone);assert(!by.state().held.length);
  }
- assert.equal(by.save.beltKits,3);assert.equal(by.save.cash,30);
+ assert.equal(by.save.beltKits,7);assert.equal(by.save.cash,30);
  builder.byId('buildMode').onclick();
  function setBand(px,pz,x,z){
   by.pos.set(px,0,pz);builder.face(x,0,z);builder.byId('action').onclick();
  }
  setBand(1.5,0,3.2,0);setBand(4.8,-1.72,4.8,0);setBand(4.8,-.2,4.8,1.6);
- assert.equal(by.builtBelts.count,3);assert.equal(by.save.beltKits,0);
+ assert.equal(by.builtBelts.count,3);assert.equal(by.save.beltKits,4);
  assert.deepEqual(JSON.parse(JSON.stringify(by.builtBelts.data)),[[2,0,1],[3,0,2],[3,1,2]]);
  by.pos.set(1.5,0,0);builder.face(3.2,0,0);builder.tick(5);
  assert.match(builder.byId('beltRoute').textContent,/3 Stücke.*Offenes Ende/);
@@ -1210,10 +1210,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(testPart.body.position.x>4.15&&testPart.body.position.x<5.5);
  assert(testPart.body.position.z>1.7);assert(testPart.auto);assert.equal(by.save.cash,30);
  const beltReload=await boot(beltStore);
- assert.equal(beltReload.runtime.builtBelts.count,3);assert.equal(beltReload.runtime.save.beltKits,0);
+ assert.equal(beltReload.runtime.builtBelts.count,3);assert.equal(beltReload.runtime.save.beltKits,4);
  beltReload.byId('buildMode').onclick();beltReload.runtime.pos.set(4.8,0,-.2);
  beltReload.face(4.8,0,1.6);beltReload.byId('drop').onclick();
- assert.equal(beltReload.runtime.builtBelts.count,2);assert.equal(beltReload.runtime.save.beltKits,1);
+ assert.equal(beltReload.runtime.builtBelts.count,2);assert.equal(beltReload.runtime.save.beltKits,5);
  const machineFeed=await boot(new Map([[saveKey,JSON.stringify({cash:20,yard:1,auto:1,belt:1,bandbau:1,
    shift:{...snapshot,items:[['loose',0,4.8,.33,-8]],pile:emptyPile,belts:[[3,-5,0]]}})]]));
  const inputPart=machineFeed.runtime.items[0];
@@ -1228,7 +1228,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  for(const e of machineFeed.runtime.sorter.queue.splice(0))e.item.gone=true;
  machineFeed.byId('buildMode').onclick();assert(machineFeed.byId('beltRoute').hidden);
  machineFeed.tick(377);
- assert(inputPart.gone);assert(inputPart.auto);assert.equal(machineFeed.runtime.save.cash,23);
+ assert(inputPart.gone);assert(inputPart.auto);assert.equal(machineFeed.runtime.save.cash,25);
  assert.equal(machineFeed.runtime.save.earnedMetal,1);
  // Wrong material is accepted by hand. The signal and deduction happen
  // only after processing, and the rejected material earns no milestone.
@@ -1253,6 +1253,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(bf.save.cash,26);assert.equal(bf.save.earnedPaper,2);assert(!badAgain.byId('missortFlash').hidden);
  const noDoubleFine=await boot(badStore);noDoubleFine.tick(180);
  assert.equal(noDoubleFine.runtime.save.cash,26);assert(noDoubleFine.byId('missortFlash').hidden);
+ // A magnet purchase must leave the loaded hand usable.
+ const loaded=await boot(new Map([[saveKey,JSON.stringify({cash:15,shift:{...snapshot,pile:emptyPile,
+  items:[['hand',0,0,.6,-3,0]]}})]]),()=>.43,'');
+ loaded.runtime.pos.set(-7.35,0,.66);loaded.face(-9.25,1.53,.66);
+ loaded.runtime.openShop();loaded.byId('upgrades').children[0].onclick();
+ assert.equal(loaded.runtime.save.magnet,1);assert.equal(loaded.runtime.save.cash,0);
+ assert.equal(loaded.runtime.state().held.length,1);assert(!loaded.runtime.state().tool);
  // Six accessible bins, frozen main world, real combo threshold,
  // bounded one-time payout, voluntary replay and a purchased faster tier.
  const miniStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
@@ -1283,6 +1290,15 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const fast=miniTest.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Minispiel:'));
  assert(fast&&!fast.disabled);fast.onclick();assert.equal(mg.save.cash,70);assert.equal(mg.save.miniUpgrade,1);
  miniTest.byId('close').onclick();const miniAgain=await boot(miniStore);assert.equal(miniAgain.runtime.save.cash,70);
+ mg.pos.set(59.8,0,5.22);miniTest.face(59.8,1.02,3.47);miniTest.byId('action').onclick();
+ assert(mg.mini.fast&&mg.mini.running);
+ for(let i=0;i<12;i++)miniVote();
+ assert(mg.mini.won);assert.equal(mg.mini.earnings,36);assert.equal(mg.save.cash,106);
+ miniTest.byId('miniFast').onclick();
+ for(let i=0;i<24;i++)miniVote(true);
+ assert(!mg.mini.won&&!mg.mini.running);assert.equal(mg.save.cash,106);
+ miniTest.byId('miniAgain').onclick();assert(!mg.mini.fast);
+ miniTest.byId('miniExit').onclick();assert.equal((await boot(miniStore)).runtime.save.cash,106);
  // The furniture circuit counts each cargo type only once, while
  // repeat deliveries still pay their normal delivery fee.
  const furniture=await boot(haulStore), fm=furniture.runtime;
@@ -1445,8 +1461,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(hr.helper.state,'blocked');assert(hr.helper.cargo);assert.equal(hr.save.cash,24);
  for(const e of hr.sorter.queue.splice(0))e.item.gone=true;
  helperReload.tick(42);assert(!hr.helper.cargo);assert(hr.sorter.queue.some(e=>e.item.auto));assert.equal(hr.save.cash,24);
- helperReload.tick(320);assert.equal(hr.save.cash,27);assert.equal(hr.save.earnedMetal,9);
- const helperPaid=await boot(helperStore);helperPaid.tick(220);assert.equal(helperPaid.runtime.save.cash,27);
+ helperReload.tick(320);assert.equal(hr.save.cash,29);assert.equal(hr.save.earnedMetal,9);
+ const helperPaid=await boot(helperStore);helperPaid.tick(220);assert.equal(helperPaid.runtime.save.cash,29);
  assert(helperPaid.runtime.items.some(item=>item.kind===5&&!item.gone&&item.mode==='loose'));
  assert(helperPaid.runtime.items.some(item=>item.kind===3&&!item.gone&&item.mode==='loose'));
  // The mixed assignment skips cardboard while its box is full, then
@@ -1463,11 +1479,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(hf.paperLine.start(false));
  for(let i=0;i<500&&hf.save.helperDelivered<2;i++)mixedStaff.tick(6);
  assert.equal(hf.save.helperDelivered,2);assert.equal(hf.save.helperLast,2);
- assert.equal(hf.save.cash,25); // 10 start + 12 manual cartons + 3 automatic metal.
+ assert.equal(hf.save.cash,27); // 10 start + 12 manual cartons + 5 automatic metal.
  const mixedPaid=await boot(mixedStaffStore);mixedPaid.tick(325);
  assert.equal(mixedPaid.runtime.save.helperTask,3);assert.equal(mixedPaid.runtime.save.helperDelivered,2);
  assert.equal(mixedPaid.runtime.paperLine.load.length,1);
- assert.equal(mixedPaid.runtime.save.cash,25); // Last delivered carton is not processed yet.
+ assert.equal(mixedPaid.runtime.save.cash,27); // Last delivered carton is not processed yet.
  // Automatic supply is opt-in, shares the manual delivery cooldown,
  // runs only with a task and respects contract/stock limits through reload.
  const restockStore=new Map([[saveKey,JSON.stringify({cash:30,yard:1,auto:1,belt:1,helper:1,bonusPallets:1,
@@ -1546,36 +1562,36 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const paperFork=wv.spawn(5,-3.2,-4.83,.44);
  const metalFork=wv.spawn(0,-3.28,-4.76,.35);
  weaveRun.tick(550);
- assert(metalFork.gone&&metalFork.auto&&metalFork.forkRouted);assert.equal(wv.save.cash,41);
+ assert(metalFork.gone&&metalFork.auto&&metalFork.forkRouted);assert.equal(wv.save.cash,43);
  assert.equal(wv.save.forkMetal,1);assert.equal(wv.save.forkPaper,0);
  assert.equal(wv.paperLine.load.length,3);
  assert(!paperFork.gone&&paperFork.auto&&paperFork.forkRouted&&paperFork.mode==='loose');
  assert(paperFork.body.position.z< -5.8&&paperFork.body.position.x< -3.35);
  const weaveAgain=await boot(weaveStore), wr=weaveAgain.runtime;
  assert.equal(wr.builtBelts.count,4);assert.equal(wr.builtBelts.at(-3.2,-4.8)[3],-1);
- assert.equal(wr.save.cash,41);assert.equal(wr.items.filter(item=>item.mode==='loose'&&item.material==='paper'&&item.forkRouted).length,1);
+ assert.equal(wr.save.cash,43);assert.equal(wr.items.filter(item=>item.mode==='loose'&&item.material==='paper'&&item.forkRouted).length,1);
  wr.openAchievements();
  const lockedLine=weaveAgain.byId('achievementList').children.find(row=>row.children[0].textContent==='Eigene Sortierlinie');
  assert.match(lockedLine.children[1].textContent,/Metall 1[/]1 · Karton 0[/]1/);assert(lockedLine.children[3].disabled);
- lockedLine.children[3].onclick();assert.equal(wr.save.cash,41);weaveAgain.byId('achievementBack').onclick();
+ lockedLine.children[3].onclick();assert.equal(wr.save.cash,43);weaveAgain.byId('achievementBack').onclick();
  wr.pos.set(-4.3,0,-3.75);weaveAgain.face(-4.3,.77,-5.95);weaveAgain.byId('action').onclick();
  assert(wr.paperLine.running);weaveAgain.tick(230);
  assert.equal(wr.save.manualPieces,3);assert.equal(wr.save.manualRevenue,12);
- assert.equal(wr.save.autoPieces,1);assert.equal(wr.save.autoRevenue,3);
+ assert.equal(wr.save.autoPieces,1);assert.equal(wr.save.autoRevenue,5);
  weaveAgain.byId('pauseButton').onclick();assert(weaveAgain.byId('pause').open);
  weaveAgain.byId('reportPause').onclick();assert(weaveAgain.byId('shiftReport').open);
  assert.match(weaveAgain.byId('reportManual').textContent,/^3 Teile.*12/);
- assert.match(weaveAgain.byId('reportAuto').textContent,/^1 Teil.*3/);
+ assert.match(weaveAgain.byId('reportAuto').textContent,/^1 Teil.*5/);
  assert.doesNotMatch(weaveAgain.byId('reportBottleneck').textContent,/Kartonbox ist voll/);
  weaveAgain.byId('reportBack').onclick();assert(weaveAgain.byId('pause').open);
  weaveAgain.byId('resume').onclick();
- assert.equal(wr.save.cash,53);assert.equal(wr.paperLine.load.length,1);
+ assert.equal(wr.save.cash,55);assert.equal(wr.paperLine.load.length,1);
  weaveAgain.byId('buildMode').onclick();wr.pos.set(-5,0,-4.8);
  weaveAgain.face(-3.2,0,-4.8);weaveAgain.byId('drop').onclick();
  assert.equal(wr.save.beltKits,2);assert.equal(wr.builtBelts.count,3);
  const shiftAgain=await boot(weaveStore);
  assert.equal(shiftAgain.runtime.save.manualRevenue,12);
- assert.equal(shiftAgain.runtime.save.autoRevenue,3);
+ assert.equal(shiftAgain.runtime.save.autoRevenue,5);
  assert.equal(shiftAgain.runtime.save.manualPieces+shiftAgain.runtime.save.autoPieces,4);
  assert.equal(shiftAgain.runtime.save.forkMetal,1);
  assert.equal(shiftAgain.runtime.save.forkPaper,0);
@@ -1585,17 +1601,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  for(let i=0;i<2;i++)assert(earnedLine.depositPaper(earnedLine.spawn(5,-4.3,-3.4,.5)));
  earnedLine.pos.set(-4.3,0,-3.75);shiftAgain.face(-4.3,.77,-5.95);shiftAgain.tick(20);
  shiftAgain.byId('action').onclick();assert(earnedLine.paperLine.running);shiftAgain.tick(150);
- assert(taggedPaper.gone);assert.equal(earnedLine.save.forkPaper,1);assert.equal(earnedLine.save.cash,63);
+ assert(taggedPaper.gone);assert.equal(earnedLine.save.forkPaper,1);assert.equal(earnedLine.save.cash,67);
  earnedLine.openAchievements();
  const rewardLine=shiftAgain.byId('achievementList').children.find(row=>row.children[0].textContent==='Eigene Sortierlinie');
  assert.match(rewardLine.children[1].textContent,/Metall 1[/]1 · Karton 1[/]1/);
  assert(!rewardLine.children[3].disabled);rewardLine.children[3].onclick();
- assert.equal(earnedLine.save.cash,75);assert.equal(earnedLine.save.claimed,63);
+ assert.equal(earnedLine.save.cash,79);assert.equal(earnedLine.save.claimed,63);
  assert.match(shiftAgain.byId('rewardDetailTitle').textContent,/Bandbau-Prämie/);
- rewardLine.children[3].onclick();assert.equal(earnedLine.save.cash,75);
+ rewardLine.children[3].onclick();assert.equal(earnedLine.save.cash,79);
  const linePaid=await boot(weaveStore);linePaid.runtime.openAchievements();
  const claimedLine=linePaid.byId('achievementList').children.find(row=>row.children[0].textContent==='Eigene Sortierlinie');
- assert(claimedLine.children[3].disabled);claimedLine.children[3].onclick();assert.equal(linePaid.runtime.save.cash,75);
+ assert(claimedLine.children[3].disabled);claimedLine.children[3].onclick();assert.equal(linePaid.runtime.save.cash,79);
  // A physical buffer keeps four unpaid pieces across reload; the fifth
  // waits on the floor, and reclaimed storage never destroys what is in it.
  const bufferStore=new Map([[saveKey,JSON.stringify({cash:60,yard:1,belt:1,bandbau:1,beltKits:3,
@@ -1630,9 +1646,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal([...rb.beltBuffers.values()][0].queue.length,1);
  assert(rb.paperLine.load.every(s=>s.auto));
  resumedBuffer.byId('action').onclick();resumedBuffer.tick(220);
- assert.equal(rb.save.cash,78);assert.equal(rb.paperLine.load.length,1);assert.equal(rb.beltBuffers.size,0);
+ assert.equal(rb.save.cash,84);assert.equal(rb.paperLine.load.length,1);assert.equal(rb.beltBuffers.size,0);
  const paidBuffer=await boot(bufferStore);paidBuffer.tick(100);
- assert.equal(paidBuffer.runtime.save.cash,78);assert.equal(paidBuffer.runtime.paperLine.load.length,1);
+ assert.equal(paidBuffer.runtime.save.cash,84);assert.equal(paidBuffer.runtime.paperLine.load.length,1);
  // Trichter-Automatik is opt-in, shares the manual cooldown, and does
  // not consume reward pallets or exceed the existing 10,000 floor cap.
  const roofAutoStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,belt:1,bonusPallets:1,shift:{...snapshot,pile:emptyPile,items:[]}})]]);
@@ -1739,9 +1755,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(feedResumed.save.helperDelivered,1);assert(!feedResumed.helper.cargo);
  assert.equal(feedResumed.save.cash,26);assert.equal(feedResumed.sorter.queue.length,0);
  for(let i=0;i<180&&feedResumed.save.cash===26;i++)feedReload.tick(5);
- assert.equal(feedResumed.save.cash,29);assert.equal(feedResumed.save.earnedMetal,1);
+ assert.equal(feedResumed.save.cash,31);assert.equal(feedResumed.save.earnedMetal,1);
  const feedPaid=await boot(helperFeedStore);feedPaid.tick(160);
- assert.equal(feedPaid.runtime.save.cash,29);assert.equal(feedPaid.runtime.save.helperDelivered,1);
+ assert.equal(feedPaid.runtime.save.cash,31);assert.equal(feedPaid.runtime.save.helperDelivered,1);
  assert(feedPaid.runtime.items.some(s=>s.material==='paper'&&!s.gone&&s.mode==='loose'));
  supplyPanel(feedPaid);feedPaid.byId('helperFeed').onclick();
  assert.equal(feedPaid.runtime.save.helperFeed,0);
@@ -1772,9 +1788,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  blueprintRun.byId('buildMode').onclick();assert(blueprintRun.byId('beltPlan').hidden);
  task(blueprintRun,1);
  for(let i=0;i<350&&guideGame.save.cash===100;i++)blueprintRun.tick(6);
- assert.equal(guideGame.save.cash,103);assert.equal(guideGame.save.helperDelivered,1);
+ assert.equal(guideGame.save.cash,105);assert.equal(guideGame.save.helperDelivered,1);
  const guideReload=await boot(guideKitStore,()=>.43);guideReload.tick(50);
- assert.equal(guideReload.runtime.save.cash,103);assert.equal(guideReload.runtime.builtBelts.count,4);
+ assert.equal(guideReload.runtime.save.cash,105);assert.equal(guideReload.runtime.builtBelts.count,4);
  assert(guideReload.runtime.planMarkers.every(marker=>!marker.visible));
  // Expand the first route to a separate carton leg without replacing it
  // automatically. A real batch completes both material paths.
@@ -1798,23 +1814,23 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  twoPlan.byId('buildMode').onclick();
  const twoMetal=twoGame.spawn(0,4.8,-8,.44);
  for(let i=0;i<180&&!twoMetal.gone;i++)twoPlan.tick(5);
- assert(twoMetal.gone&&twoMetal.forkRouted&&twoMetal.builtRouted);assert.equal(twoGame.save.cash,33);
- assert.equal(twoGame.save.builtMetal,1);assert.equal(twoGame.save.builtRevenue,3);
+ assert(twoMetal.gone&&twoMetal.forkRouted&&twoMetal.builtRouted);assert.equal(twoGame.save.cash,35);
+ assert.equal(twoGame.save.builtMetal,1);assert.equal(twoGame.save.builtRevenue,5);
  const twoCard=twoGame.spawn(5,4.8,-8,.44);
  for(let i=0;i<250&&!twoGame.paperLine.load.includes(twoCard);i++)twoPlan.tick(5);
- assert(twoGame.paperLine.load.includes(twoCard)&&twoCard.forkRouted&&twoCard.builtRouted);assert.equal(twoGame.save.cash,33);
- assert.equal(twoGame.save.builtPaper,0);assert.equal(twoGame.save.builtRevenue,3);
+ assert(twoGame.paperLine.load.includes(twoCard)&&twoCard.forkRouted&&twoCard.builtRouted);assert.equal(twoGame.save.cash,35);
+ assert.equal(twoGame.save.builtPaper,0);assert.equal(twoGame.save.builtRevenue,5);
   twoPlan.tick(145);const twoResume=await boot(twoPlanStore,()=>.43), twoResumed=twoResume.runtime;
  assert.equal(twoResumed.builtBelts.count,7);
  assert(twoResumed.paperLine.load.some(s=>s.forkRouted&&s.builtRouted));
  twoResumed.pos.set(-4.3,0,-3.75);twoResume.face(-4.3,.77,-5.95);twoResume.byId('action').onclick();twoResume.tick(175);
- assert.equal(twoResumed.save.cash,43);assert.equal(twoResumed.save.forkMetal,1);assert.equal(twoResumed.save.forkPaper,1);
+ assert.equal(twoResumed.save.cash,47);assert.equal(twoResumed.save.forkMetal,1);assert.equal(twoResumed.save.forkPaper,1);
  const ownCounts=await boot(twoPlanStore,()=>.43,'?touch=1');ownCounts.tick(175);
- assert.equal(ownCounts.runtime.save.cash,43);
+ assert.equal(ownCounts.runtime.save.cash,47);
  ownCounts.byId('reportPause').onclick();
  assert(!ownCounts.byId('reportBuilt').hidden);
- assert.match(ownCounts.byId('reportBuiltTotals').textContent,/^1 Metall · 1 Karton · .*5$/);
- assert.match(ownCounts.byId('reportAuto').textContent,/^2 Teile · .*5$/);
+ assert.match(ownCounts.byId('reportBuiltTotals').textContent,/^1 Metall · 1 Karton · .*9$/);
+ assert.match(ownCounts.byId('reportAuto').textContent,/^2 Teile · .*9$/);
  assert.match(ownCounts.byId('reportManual').textContent,/^2 Teile · .*8$/);
  ownCounts.byId('reportBack').onclick();
 
@@ -1881,21 +1897,21 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(helperPairResumed.builtBelts.remove([-2,-4,3]));
  task(helperPairResume,3);
  for(let i=0;i<450&&helperPairResumed.save.cash===35;i++)helperPairResume.tick(5);
- assert.equal(helperPairResumed.save.cash,38);
+ assert.equal(helperPairResumed.save.cash,40);
  assert.equal(helperPairResumed.save.helperDelivered,5);
  assert.equal(helperPairResumed.helper.load.length,1);assert.equal(helperPairResumed.helper.cargo.kind,5);
  task(helperPairResume,0);
  const helperPairAfter=await boot(helperPairStore,()=>.43), helperPairRest=helperPairAfter.runtime;
- assert.equal(helperPairRest.save.cash,38);assert.equal(helperPairRest.helper.load.length,1);assert.equal(helperPairRest.helper.cargo.kind,5);
+ assert.equal(helperPairRest.save.cash,40);assert.equal(helperPairRest.helper.load.length,1);assert.equal(helperPairRest.helper.cargo.kind,5);
  assert(helperPairRest.builtBelts.add([-2,-4,3]));
  task(helperPairAfter,3);
  for(let i=0;i<250&&!helperPairRest.paperLine.full;i++)helperPairAfter.tick(5);
  assert(helperPairRest.paperLine.full);assert.equal(helperPairRest.save.helperDelivered,6);assert(!helperPairRest.helper.cargo);
  assert(helperPairRest.items.some(s=>s.kind===3&&s.mode==='loose'&&!s.gone));
  helperPairAfter.tick(60);helperPairRest.pos.set(-4.3,0,-3.75);helperPairAfter.face(-4.3,.77,-5.95);helperPairAfter.byId('action').onclick();
- helperPairAfter.tick(175);assert.equal(helperPairRest.save.cash,48);
+ helperPairAfter.tick(175);assert.equal(helperPairRest.save.cash,52);
  const helperPairPaid=await boot(helperPairStore,()=>.43);helperPairPaid.tick(170);
- assert.equal(helperPairPaid.runtime.save.cash,48);assert.equal(helperPairPaid.runtime.save.helperDelivered,6);
+ assert.equal(helperPairPaid.runtime.save.cash,52);assert.equal(helperPairPaid.runtime.save.helperDelivered,6);
  const helperPairTest=await boot(new Map(),()=>.43,'?touch=1&playtest=1');
  assert.equal(helperPairTest.runtime.save.helperRack,1);assert.equal(helperPairTest.runtime.save.helperTask,0);
  // The actual blocked branches reach the in-world hint, machine menu and
@@ -1955,11 +1971,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(resumeBand.byId('shopTitle').textContent,'Upgrade-Tablet');
  resumeBand.byId('machineBuiltSwitch').onclick();assert.equal(resumeBands.save.builtBeltsPaused,0);
  assert.equal(resumeBand.byId('machineBuiltSwitch').textContent,'Pausieren');resumeBand.byId('close').onclick();
- for(let i=0;i<350&&resumeBands.save.cash<47;i++)resumeBand.tick(5);
- assert.equal(resumeBands.save.cash,47);assert.equal(resumeBands.save.helperDelivered,1);
+ // Two pieces worth $5 each and one worth $6, in addition to the prior $38.
+ const beltSales=5+6+5;
+ for(let i=0;i<350&&resumeBands.save.builtMetal<3;i++)resumeBand.tick(5);
+ assert.equal(resumeBands.save.cash,38+beltSales);assert.equal(resumeBands.save.helperDelivered,1);
  const settledBand=await boot(pausedBandStore,()=>.43);settledBand.tick(190);
- assert.equal(settledBand.runtime.save.cash,47);assert.equal(settledBand.runtime.save.builtBeltsPaused,0);
- assert.equal(settledBand.runtime.save.builtMetal,3);assert.equal(settledBand.runtime.save.builtRevenue,9);
+ assert.equal(settledBand.runtime.save.cash,38+beltSales);assert.equal(settledBand.runtime.save.builtBeltsPaused,0);
+ assert.equal(settledBand.runtime.save.builtMetal,3);assert.equal(settledBand.runtime.save.builtRevenue,beltSales);
  assert(!settledBand.runtime.helper.cargo);assert.equal(settledBand.runtime.beltBuffers.size,0);
  // Every base layer pose must clear the floor, including simplified far meshes.
  const surfaceRun=await boot(new Map(),()=>.46),surface=surfaceRun.runtime;
@@ -2188,5 +2206,5 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tasks95.set=()=>{throw new Error('quota exceeded')};
  c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
  tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
- console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and discounted collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
+ console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

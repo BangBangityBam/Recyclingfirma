@@ -35,11 +35,10 @@ Mit `?playtest=1` steht ein getrennter Spielstand mit freigeschalteter Ausrüstu
 
 ### Manufacturing and payout
 Small materials start as hands-on work. Later, the collector and player-built
-conveyors reduce that work. Mechanically handled individual pieces pay 60% of
-their normal value, with the same minimum of one dollar. Large signed deliveries,
-like vehicles and sofas, remain manual and pay more per operation. Conveyor kits
-are made from two actual picked-up metal pieces, not bought with an invisible
-resource. The first construction stage is in the main hall and supports turns.
+conveyors reduce that work. The collector, helper and conveyors earn the full item price.
+The shift report tracks manual and automated sales separately. Large signed deliveries,
+like vehicles and sofas, remain manual and pay more per operation. The workbench includes four conveyor kits for the first plan.
+Each additional kit takes two metal pieces. The first construction stage is in the main hall and supports turns.
 
 Manually feeding a wrong small item into the metal, cardboard, paper or plastic machines is possible.
 The error is resolved at the end of the physical processing cycle: a brief red signal

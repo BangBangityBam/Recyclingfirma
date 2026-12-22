@@ -75,7 +75,7 @@ export class Works{
   return true;
  }
  upgrade(c:Company,i:number){
-  const cost=[65,55,135,260,375][i],bit=1<<i;
+  const cost=[36,28,85,160,210][i],bit=1<<i;
   if(this.owned&bit)return {cost:0,reason:''};
   const unlock=i===4?3:i;
   const reason=!this.unlocked(c,unlock)?['Anlieferhof','Anlieferhof','Umschlaglager','Industriehof'][unlock]:

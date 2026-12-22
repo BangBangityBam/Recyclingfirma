@@ -3,7 +3,7 @@ type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c
 export const MINI_PANEL={x:59.8,z:3.47};
 export const MINI_NAMES=['Stahl','Alu','Kunststoff','Papier','Karton','Glas'] as const;
 const paints=[0x667383,0xb4bcca,0x4bb9a5,0xdfdfc4,0xcb9462,0x629d63];
-const STANDARD={speed:2.10,goal:10,limit:22,cap:20}, FAST={speed:1.62,goal:12,limit:24,cap:26};
+const STANDARD={speed:2.10,goal:10,limit:22,cap:20,bonus:0}, FAST={speed:1.62,goal:12,limit:24,cap:26,bonus:10};
 export class SortMini{
  readonly scene=new T.Scene();
  readonly camera=new T.PerspectiveCamera(57,1,.035,70);
@@ -102,6 +102,7 @@ export class SortMini{
   }else this.combo=0;
   if(this.combo>=this.settings.goal||this.attempted>=this.settings.limit){
    this.won=this.combo>=this.settings.goal;this.running=false;this.sync();
+   if(this.won)this.earnings+=this.settings.bonus;
    this.onFinish(this.earnings,this.won);return;
   }
   this.nextPiece();this.sync();

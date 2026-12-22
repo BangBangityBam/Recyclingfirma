@@ -1,3 +1,29 @@
+# Recyclinghalle · v96
+
+## Was sich beim Ausbau ändert
+
+| Kauf oder Ertrag | v95 | v96 |
+| --- | ---: | ---: |
+| Erster Sammelroboter | $135 | $65 |
+| Alle fünf Roboter zusammen | $1.230 | $605 |
+| Alle 34 Käufe am Upgrade-Bildschirm einschließlich Roboter | $2.835 | $2.210 |
+| Vier Werksautomatiken und Auto-Export zusammen | $890 | $519 |
+| Automatisch angelieferter Karton | $2 | $4 |
+| Bandstücke beim Kauf der Werkbank | 0 | 4 |
+| Höchster Erlös pro schneller Sortierrunde | $26 | $36 |
+
+Die Metallpresse und die Kartonbox zahlen für richtig sortierte Teile den vollen Preis. Das gilt auch für Teile vom Helfer, von Robotern und von eigenen Förderbändern. Die Abrechnung erfolgt nach der Verarbeitung. Der Schichtbericht zeigt die beiden Lieferwege getrennt.
+
+Die vier Bandstücke reichen für den ersten Metallbauplan. Für jedes weitere Stück benötigt die Werkbank zwei Metallteile. Nach dem Kauf des schnellen Bandes startet das Sortierspiel im schnellen Modus. Zwölf richtige Teile in Folge bringen zusätzlich $10. Nach der Runde kannst du das normale Band wählen.
+
+Die neuen Preise gelten für künftige Käufe. Frühere Zahlungen und der Bestand im Spielstand bleiben erhalten.
+
+## Bedienung und Tests
+
+Beim Öffnen eines Gebiets erscheint die Anleitung für 16 Sekunden. Bei anderen Käufen zeigt der Bildschirm den nächsten Schritt. Die Anlagensteuerung schaltet Sammler, Kartonband und Nachschub. Beim ersten Magnetkauf bleiben belegte Hände aktiv.
+
+Starte nach dem Build `npm test`. Für den Browser-Test benötigst du Chromium und Python mit Playwright. `python tests/upgrades.py` verwendet für Maus und simulierte Touch-Eingabe je ein neues Browserprofil. Der Test setzt Geld und Aufgabenfortschritt vorab. Er prüft alle 34 Käufe, die drei Gebietshinweise, fünf Schalter und den Spielstand nach dem Neuladen.
+
 # Recyclinghalle · v95
 
 ## Spielstand
