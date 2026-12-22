@@ -1,3 +1,19 @@
+# Recyclinghalle · v95
+
+## Spielstand
+
+Die Metallpresse behält den Fortschritt und die Dauer des laufenden Hubs. Beim Rückhub bleibt die Ladung zusammengedrückt. Das Kartonband setzt seine Bewegung an der gespeicherten Position fort. Die Auszahlung erfolgt jeweils nach Abschluss. Ältere Spielstände bleiben lesbar. Sie enthalten noch keine Zeitangaben für diese Abläufe.
+
+Auch beim Neuladen bleibt die Tiersuche aktiv. Das Spiel speichert das Tier, die suchende Person und die Restzeit. Ein getragenes Tier belegt die Hände. Der Magnet schaltet sich bei der Aufnahme aus. Die Suche bleibt ohne Richtungs- und Entfernungshinweise.
+
+Wenn der Browser den Spielstand nicht speichern kann, erscheint eine Warnung. Sie erlischt nach dem nächsten erfolgreichen Speichern. Das Spiel speichert weiterhin pro Browser und Webadresse.
+
+## Bedienung und Prüfung
+
+Der virtuelle Steuerknüppel geht bei Verlust des Zeigerkontakts oder beim Öffnen eines Menüs in die Mitte zurück. Eine automatisch wiederholte Taste startet nach einer Unterbrechung keine neue Bewegung.
+
+Nach dem Build prüft `python tests/resume.py` die Speicherwarnung, den Steuerknüppel und zwei Ladevorgänge im Browser mit simuliertem Touch. `npm test` prüft zusätzlich den Arbeitsfortschritt, die Tierübergabe und die einmalige Auszahlung.
+
 # Recyclinghalle · v94
 
 ## Schrott

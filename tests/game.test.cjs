@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const source=fs.readFileSync('src/game.ts','utf8')+`
-globalThis.inspect = { T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -2162,5 +2162,31 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(Math.abs(edge.mesh.position.x-machine.x-gap)<.001);
  const dropX=edge.mesh.position.x;grabRun.byId('drop').onclick();
  assert(Math.abs(edge.body.position.x-dropX)<.001);
+ // Reload in the same frame with three independent tasks in progress.
+ const tasks95=new Map([[saveKey,JSON.stringify({cash:40,magnet:1,shift:{...snapshot,items:snapshot.items.slice(0,4)}})]]);
+ const a95=await boot(tasks95,()=>.2,''), aGame=a95.runtime;
+ aGame.beginPress(true);assert(aGame.launchPaper());
+ aGame.pets.timer=0;a95.tick(2);aGame.pets.pickup();a95.tick(75);
+ const before95=aGame.pets.remaining,owner95=aGame.pets.owner.position.clone();
+ const height95=aGame.piston.position.y;
+ aGame.persist();
+ const b95=await boot(tasks95,()=>.2,''), bGame=b95.runtime;
+ console.log('Reload: press, belt, pet',bGame.state().cycle,bGame.paperLine.elapsed,bGame.pets.carrying);
+ assert(bGame.state().cycle>0);assert(Math.abs(bGame.piston.position.y-height95)<.001);
+ assert(bGame.paperLine.elapsed>1.2);assert.equal(bGame.save.cash,40);
+ assert(bGame.pets.carrying&&bGame.pets.owner.visible);
+ assert.equal(bGame.pets.remaining,before95);assert(bGame.pets.owner.position.equals(owner95));
+ bGame.setTool();assert(!bGame.state().tool);
+ b95.tick(52);assert.equal(bGame.save.cash,57);
+ const dest95=bGame.pets.target.clone();
+ bGame.pos.set(dest95.x,0,dest95.z+1.3);b95.face(dest95.x,dest95.y,dest95.z);
+ b95.byId('action').onclick();assert.equal(bGame.save.cash,72);
+ const c95=await boot(tasks95,()=>.2,'');c95.tick(150);
+ assert.equal(c95.runtime.save.cash,72);assert(!c95.runtime.pets.active);
+ console.log('PASS: resume press, paper line and pet return, no duplicate rewards');
+ const storeWrite=tasks95.set;
+ tasks95.set=()=>{throw new Error('quota exceeded')};
+ c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
+ tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
  console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and discounted collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

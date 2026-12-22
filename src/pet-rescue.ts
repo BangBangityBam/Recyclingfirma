@@ -142,6 +142,35 @@ export class PetRescue {
   const horizontal=Math.hypot(diff.x,diff.z);
   return horizontal<2.15&&diff.normalize().dot(look)>.57;
  }
+ snapshot(){
+  if(!this.active)return undefined;
+  const {x,z}=this.owner.position;
+  return {kind:this.kind,area:this.area,home:this.home,age:this.age,remaining:this.remaining,
+   carrying:this.carrying,x,z,yaw:this.owner.rotation.y,ox:this.origin.x,oz:this.origin.z};
+ }
+ restore(value:unknown,expanded:boolean){
+  if(!value||typeof value!=='object')return;
+  const s=value as NonNullable<ReturnType<PetRescue['snapshot']>>;
+  if(!kinds.includes(s.kind)||!Number.isInteger(s.area)||!spots[s.area]||(!expanded&&s.area!==0)||
+     !Number.isInteger(s.home)||!spots[s.area].points[s.home]||typeof s.carrying!=='boolean'||
+     ![s.remaining,s.age,s.x,s.z,s.ox,s.oz,s.yaw].every(Number.isFinite)||
+     s.remaining<=0||s.remaining>(s.carrying?90:60)||s.age<0||s.age>151||
+     !spots[s.area].points.some(([x,z])=>Math.hypot(s.ox-x,s.oz-z)<3.1)||
+     Math.hypot(s.x-s.ox,s.z-s.oz)>4.01)return;
+  // A parked vehicle may have moved over the last search position.
+  const candidates=[[s.x,s.z],[s.ox,s.oz],...spots[s.area].points];
+  const safe=candidates.find(([x,z])=>this.free(x,z));
+  if(!safe)return;
+  this.area=this.lastArea=s.area;this.home=this.last=s.home;
+  this.kind=s.kind;this.age=s.age;this.heading=s.yaw;this.turnIn=2;
+  this.petModels.forEach((model,i)=>model.visible=kinds[i]===s.kind);
+  this.origin.set(s.ox,0,s.oz);this.owner.position.set(safe[0],0,safe[1]);
+  if(this.origin.distanceTo(this.owner.position)>4)this.origin.copy(this.owner.position);
+  this.owner.rotation.y=s.yaw;this.active=this.owner.visible=this.root.visible=true;
+  this.pose();
+  if(s.carrying)this.pickup();
+  this.remaining=s.remaining;
+ }
  pickup(){
   if(!this.active||this.carrying)return;
   this.carrying=true;this.remaining=90;

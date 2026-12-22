@@ -69,7 +69,14 @@ try{
   previousShift=shiftFrom(read.shift);
  }
 }catch{}
-function persist(){try{localStorage.setItem(SAVE,JSON.stringify({...save,works,shift:captureShift()}));}catch{}}
+function persist(){
+ try{
+  localStorage.setItem(SAVE,JSON.stringify({...save,works,shift:captureShift()}));
+  q('saveError').hidden=true;
+ }catch{
+  q('saveError').hidden=false;
+ }
+}
 const prefs={volume:70,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
 try{
  const stored=JSON.parse(localStorage.getItem('recyclinghalle-settings-01')||'null');
@@ -1047,7 +1054,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v94';
+q('gameTitle').textContent='RECYCLINGHALLE · v95';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q wirft.';
@@ -1058,9 +1065,9 @@ const bulkMenu=q<HTMLDialogElement>('bulkMenu'), helperMenu=q<HTMLDialogElement>
 const workDialog=q<HTMLDialogElement>('works');
 const paused=()=>workDialog.open||yardPlan.open||helperMenu.open||bulkMenu.open||mini.open||reveal.active||shop.open||pause.open||settings.open||help.open||firstShift.open||shiftReport.open||jobMenu.open||achievementsMenu.open||rewardReceipt.open||!q('overlay').hidden;
 let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
-function clearInput(){sprint.reset();keys.clear();joy.x=joy.y=0;dragLook=null;}
+function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;}
 function playAreaReveal(key:'yard'|'depot'|'industry'){
- clearInput();resetStick();shop.close();
+ clearInput();shop.close();
  const area=key==='industry'?industryScene:key==='depot'?depotScene:yardScene, door=key==='industry'?industryGate:key==='depot'?depotGate:gate, x=door.mesh.position.x;
  area.visible=false;exitDoor(door,0);
  exitCam.position.set(x-5.73,2.34,GATE_Z);exitCam.lookAt(x,2.55,GATE_Z);
@@ -1899,7 +1906,7 @@ function leaveCab(c:Rig){
 }
 function rigMode(){
  const c=activeRig();if(!c||paused())return;
- c.speed=0;c.boomMode=!c.boomMode;clearInput();resetStick();
+ c.speed=0;c.boomMode=!c.boomMode;clearInput();
  msg(c.boomMode?'Ausleger · Drehen und ausfahren':'Fahrwerk · Lenken und fahren');
 }
 function lowerMode(){
@@ -1968,10 +1975,10 @@ function switchCraneMagnet(){
 }
 function useCrane(){
  if(crane.working){
-  leaveCab(crane);crane.working=false;crane.powered=false;lowerCraneLoad();crane.sync();viewmodel.visible=true;clearInput();resetStick();persist();return;
+  leaveCab(crane);crane.working=false;crane.powered=false;lowerCraneLoad();crane.sync();viewmodel.visible=true;clearInput();persist();return;
  }
  if(held.length||mag.length||tabletHeld){msg('Leg die Ladung zuerst ab.');return;}
- active=false;tool=false;device.visible=false;crane.working=true;viewmodel.visible=false;clearInput();resetStick();
+ active=false;tool=false;device.visible=false;crane.working=true;viewmodel.visible=false;clearInput();
  msg(touch?'Fahren · Ausleger zum Schwenken':'WASD fahren · F Ausleger · Q Magnet · E aussteigen');
 }
 function updateIndustrial(dt:number,dx:number,dz:number){
@@ -2114,10 +2121,10 @@ function lowerClaw(c:ClawStation<Scrap>){
 }
 function operateClaw(c:ClawStation<Scrap>){
  if(clawActive){
-  leaveCab(clawActive);clawActive.closed=false;lowerClaw(clawActive);clawActive.sync();clawActive=null;viewmodel.visible=true;clearInput();resetStick();persist();return;
+  leaveCab(clawActive);clawActive.closed=false;lowerClaw(clawActive);clawActive.sync();clawActive=null;viewmodel.visible=true;clearInput();persist();return;
  }
  if(held.length||mag.length||tabletHeld){msg('Leg zuerst ab, was du trägst.');return;}
- tool=false;active=false;device.visible=false;clawActive=c;viewmodel.visible=false;clearInput();resetStick();
+ tool=false;active=false;device.visible=false;clawActive=c;viewmodel.visible=false;clearInput();
  msg(touch?'Fahren · Ausleger zum Schwenken':'WASD fahren · F Ausleger · Q Kralle · E aussteigen');
 }
 function toggleClaw(){
@@ -2317,7 +2324,7 @@ function validBuild(cell:BeltCell){
 }
 function toggleBuild(){
  if(!running||paused()||!save.bandbau||clawActive||crane.working||utility.driving||cart.pushing)return;
- if(held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du baust.');return;}
+ if(pets.carrying||held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du baust.');return;}
  buildingBelt=!buildingBelt;
  if(!buildingBelt){beltVariant=0;beltPlan=0;builtBelts.preview(null,false);updateBeltPlan(false);}
  hud();msg(buildingBelt?'Bandbau: in Fahrtrichtung schauen, Segment setzen oder abbauen.':'Bandbau geschlossen.');
@@ -2565,14 +2572,14 @@ function updateMiniUI(){
 }
 function enterMini(fast=false){
  if(!mini.open&&(!running||paused()||!save.industry))return;
- if(held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du das Sortierspiel startest.');return;}
+ if(pets.carrying||held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du das Sortierspiel startest.');return;}
  if(fast&&!save.miniUpgrade)return;
- mini.begin(fast);mini.resize(camera.aspect);clearInput();resetStick();sound.wheels(0);sound.belt(0);document.exitPointerLock?.();
+ mini.begin(fast);mini.resize(camera.aspect);clearInput();sound.wheels(0);sound.belt(0);document.exitPointerLock?.();
  updateMiniUI();
 }
 function closeMini(){
  if(!mini.open)return;
- mini.close();clearInput();resetStick();updateMiniUI();
+ mini.close();clearInput();updateMiniUI();
  if(!touch)lock();
 }
 function pickMini(n:number){
@@ -2601,7 +2608,7 @@ function handMode(){
 }
 function useHand(side:Hand){
  if(!running||paused()||!handMode())return;
- if(pets.carrying){interact();return;}
+ if(pets.carrying||petAimed()&&!held.length){interact();return;}
  const piece=carried(side);
  if(piece){
   if(benchAimed()&&handAimRay.set(camera.position,forward()).intersectsBox(benchBounds)){craftBelt(piece);return;}
@@ -2633,11 +2640,13 @@ function interact(mouse=false){
  if(petAimed()){
   if(held.length||mag.length){msg('Leg die Ladung ab, bevor du das Tier aufnimmst.');return;}
   if(!pets.carrying){
+   tool=active=false;device.visible=false;
    pets.pickup();notifyPet(pets.kind+' aufgenommen','Suche die winkende Person. '+(touch?'Tippe auf „Abgeben“.':'Sieh die Person an und drücke E.'));return;
   }
   const reward=pets.rescue();if(reward){save.cash+=reward;save.petsHelped++;persist();notifyPet('Haustier gerettet','Finderlohn: +'+money(reward));checkAchievements();}
   return;
  }
+ if(pets.carrying){msg('Bringe das Tier zur winkenden Person.');return;}
  const grip=!held.length&&!mag.length&&gripAimed();
  if(grip){useGrip(grip);return;}
  // A mouse click on a physical part should not activate a nearby station.
@@ -2703,6 +2712,7 @@ function interact(mouse=false){
  tryHandTarget(hit);
 }
 function setTool(){
+ if(pets.carrying){msg('Gib zuerst das Tier zurück.');return;}
  if(activeRig()){rigMode();return;}
  if(!running||paused()||crane.working||clawActive)return;
  if(tabletHeld){msg('Leg zuerst das Tablet ab.');return;}
@@ -2873,7 +2883,7 @@ function handFocus(enabled=true,onlyLoad=false){
  return {buffer,station,bay,hit:null,item:direct||wrong||bay.items.at(-1)!};
 }
 function retrieveLoad(side?:Hand,focus?:ReturnType<typeof handFocus>){
- if(!running||paused()||buildingBelt||tabletHeld||tool||clawActive||crane.working||utility.driving||cart.pushing)return;
+ if(pets.carrying||!running||paused()||buildingBelt||tabletHeld||tool||clawActive||crane.working||utility.driving||cart.pushing)return;
  const {station,bay,item:s}=focus??handFocus(true,true);
  if(!bay||!s){msg('Auf eine beladene Station zielen.');return;}
  if(bay.busy){msg('Die Maschine läuft. Jetzt lässt sich nichts entnehmen.');return;}
@@ -2911,6 +2921,15 @@ function activatePress(){
   pressFault=now+.38;msg(reason);return;
  }
  beginPress(true);
+}
+function posePress(f:number){
+ const bottom=1.99-1.024*T.MathUtils.smoothstep(f,.10,.54);
+ jaw=bottom+1.024*T.MathUtils.smoothstep(f,.67,1);
+ for(const s of load){
+  const h=types[s.kind].size[1],top=scrapBounds.get(s.kind)!.max.y+h/2;
+  s.mesh.scale.y=Math.min(1,(bottom-.115-pressBed)/top);
+  s.mesh.position.y=pressBed+h*s.mesh.scale.y/2;
+ }
 }
 function beginPress(manual=false){
  if(!load.length||cycle||deliveries.some(d=>d.material==='metal'))return;
@@ -3280,7 +3299,7 @@ view.onpointermove=e=>{
  if(dragLook!==e.pointerId||paused())return;
  look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
 };
-view.onpointerup=view.onpointercancel=e=>{if(dragLook===e.pointerId)dragLook=null;};
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;};
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
 addEventListener('keydown',e=>{
  if(mini.open){
@@ -3299,7 +3318,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyB'){e.preventDefault();if(!e.repeat)toggleBuild();return;}
  if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();showPause();return;}
  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyQ','KeyF','KeyU','KeyH','ShiftLeft','ShiftRight','Space'].includes(e.code))e.preventDefault();
- keys.add(e.code);if(e.repeat)return;
+ if(e.repeat)return;keys.add(e.code);
  if(e.code==='ShiftLeft'||e.code==='ShiftRight')startSprint(e.code);
  if(e.code==='KeyE'){interact();persist();}
  if(e.code==='KeyR'&&!buildingBelt){e.preventDefault();if(activeRig())lowerMode();else retrieveLoad();}
@@ -3313,8 +3332,8 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyH')openAchievements();
 });
 addEventListener('keyup',e=>{keys.delete(e.code);sprint.release(e.code);});
-addEventListener('blur',()=>{clearInput();resetStick();});
-document.addEventListener('visibilitychange',()=>{prev=performance.now();if(document.hidden){clearInput();resetStick();persist();}});
+addEventListener('blur',()=>{clearInput();});
+document.addEventListener('visibilitychange',()=>{prev=performance.now();if(document.hidden){clearInput();persist();}});
 addEventListener('pagehide',()=>persist());
 let airborne=false,verticalSpeed=0;
 function jump(){
@@ -3341,13 +3360,13 @@ q('action').onclick=()=>{interact();persist();};q('place').onclick=()=>{drop(fal
 const stick=q('stick');let stickId=-1;
 function resetStick(){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}
 function moveStick(e:PointerEvent){
- if(e.pointerId!==stickId||paused())return;
+ if(stickId<0||e.pointerId!==stickId||paused())return;
  const r=stick.getBoundingClientRect(), x=(e.clientX-r.left-r.width/2)/(r.width*.37), y=(e.clientY-r.top-r.height/2)/(r.height*.37), div=Math.max(1,Math.hypot(x,y));
  joy.x=x/div;joy.y=y/div;(stick.firstElementChild as HTMLElement).style.transform='translate('+joy.x*r.width*.32+'px,'+joy.y*r.height*.32+'px)';
 }
 stick.onpointerdown=e=>{if(!running||paused())return;stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e);};
 stick.onpointermove=moveStick;
-stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId===stickId){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}};
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickId){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}};
 function updateMag(dt:number){
  if(!tool||!active)return;
  const max=[0,1,4,7][save.magnet],range=[0,3.5,4.35,5.2][save.magnet],mass=[0,1.2,3,8][save.magnet];
@@ -3531,7 +3550,6 @@ function hud(){
  else if(tabletAimed())text=touch?'Tablet aufheben':'E · Tablet aufheben';
  else if(fleetAimed())text='Fahrzeugwechsel · '+(utility.isPickup?'zum Transporter':'zum Pickup');
  else if(utilityAimed())text=utility.name+' · '+utility.volume+'/'+utility.cap+(held.length||mag.length?' · Einladen':' · Einsteigen');
- else if(petAimed()&&!cart.pushing)text=(touch?'':'E · ')+(pets.carrying?'Haustier abgeben':'Haustier aufnehmen');
  else if(cart.pushing)text=pressAimed()||paperAimed()||beltAimed()?'Wagen abladen · '+cart.volume+'/'+cart.capacity:'Wagen · '+cart.volume+'/'+cart.capacity+(touch?' · Aktion parkt':' · E parkt');
  else if(beltAimed())text='Sortierband · '+sorter.volume+'/'+sorter.capacity+(sorter.blocked?' · '+sorterBlockDetails():sorter.volume>=sorter.capacity?' · Voll, Teile unterwegs':' · Metall und Karton einwerfen');
  else if(cartAimed())text='Rollwagen · '+cart.volume+'/'+cart.capacity+(held.length||mag.length?' · Einladen':' · Schieben');
@@ -3574,7 +3592,7 @@ function hud(){
  }
  for(const side of [0,1] as const){
   const b=q<HTMLButtonElement>(side?'rightHand':'leftHand');
-  b.hidden=!touch||!handMode();
+  b.hidden=!touch||!handMode()||pets.carrying;
   if(!b.hidden){
    const full=!!carried(side);
    b.disabled=!full&&!canGrab()&&!fits;
@@ -3604,6 +3622,13 @@ function hud(){
   q('retrieve').hidden=!touch||!rig.load;
  }
  q('retrieve').textContent=rig?(rig.low?'Heben':'Senken'):'Entnehmen';
+ if(free&&petAimed()&&!held.length&&!mag.length){
+  marker.hidden=true;
+  text=(touch?'':'E · ')+(pets.carrying?'Haustier abgeben':'Haustier aufnehmen');
+ }else if(pets.carrying){
+  marker.hidden=true;
+  text='Suche die winkende Person.';
+ }
  q('hint').textContent=text;
  const blocked=sprintBlocked();
  sprintButton.disabled=blocked;
@@ -3625,6 +3650,11 @@ function hud(){
   else if((grip||station==='press')&&load.length)q('action').textContent=cycle?'Läuft':'Pressen';
   else if(held.length===2&&station&&!(station==='paper'&&paperLine.load.length))q('action').textContent='Beide einlegen';
   if(held.length===2)q('drop').textContent='Beide werfen';
+ }
+ if(touch){
+  q('tool').hidden=q('drop').hidden=pets.carrying;
+  if(pets.carrying)q('action').textContent=petAimed()?'Abgeben':'Suchen';
+  else if(free&&petAimed()&&!held.length&&!mag.length)q('action').textContent='Aufnehmen';
  }
 }
 function drawSigns(){
@@ -3790,18 +3820,10 @@ function frame(t:number){
   if(cycle){
    const old=elapsed/cycle;
    elapsed+=dt;const f=elapsed/cycle;
-   const depth=T.MathUtils.smoothstep(f,.10,.54)-T.MathUtils.smoothstep(f,.67,1);
-   jaw=1.99-1.024*depth;
+   posePress(f);
    if(old<.51&&f>=.51){
     emit('bin_heavy',pressPos,1.35,.68);
     if(load.some(s=>s.material==='metal'))impactAge=0;
-   }
-   for(const s of load){
-    const h=types[s.kind].size[1];
-    const top=scrapBounds.get(s.kind)!.max.y+h/2;
-    // Plastic deformation stays after the ram retracts.
-    s.mesh.scale.y=Math.min(s.mesh.scale.y,(jaw-.115-pressBed)/top);
-    s.mesh.position.y=pressBed+h*s.mesh.scale.y/2;
    }
    if(elapsed>=cycle)finishPress();
   }else{jaw=1.99;}
@@ -3915,7 +3937,8 @@ function captureShift():Shift{
  for(const buffer of beltBuffers.values())take('buffer',buffer.queue);
  take('hand',held);
  take('sorter',sorter.queue.map(e=>e.item).filter(s=>s.mode==='belt'));take('loose',items);
- return {v:1,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
+ return {v:1,pet:pets.snapshot(),pressDuration:cycle||undefined,pressProgress:cycle?elapsed/cycle:undefined,
+   paperElapsed:paperLine.running?paperLine.elapsed:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
    utility:savedPose(utility.model.position,utility.model.rotation.y),paperCycle:paperLine.running,pressWait:Math.max(0,autoWait),cartTour:fullCartTour,industryWait:Math.max(0,industryReady-now),xlWait:Math.max(0,xlReadyAt-now),
    tablet:save.tablet?(tabletHeld&&tabletFloor(pos.x,pos.z)?savedPose(pos,yaw):savedPose(groundTablet.position,groundTablet.rotation.y)):undefined};
 }
@@ -3981,7 +4004,16 @@ function resumeShift(data:Shift){
   if(s.mode!=='loose'&&s.mode!=='hand')phys.removeBody(s.body);
   s.builtRouted=!!(s.auto&&ownRows.has(i)&&(s.mode==='inbin'||s.mode==='belt'));
  }
- if(data.paperCycle)paperLine.start(false);
+ if(data.paperCycle&&paperLine.start(false)){
+  paperLine.elapsed=data.paperElapsed??0;
+  paperLine.update(0);
+ }
+ if(load.length&&data.pressDuration&&data.pressProgress!==undefined){
+  cycle=data.pressDuration;elapsed=cycle*data.pressProgress;autoWait=0;
+  // During retraction the load stays compressed at the deepest stroke.
+  posePress(data.pressProgress);moveJaw(jaw);
+ }
+ if(!held.length)pets.restore(data.pet,!!save.depot);
  if(paperLine.load.some(s=>s.material!=='paper'))cartonReadyIn=3;
  if(load.some(s=>s.material!=='metal')&&!autoWait)autoWait=3;
  chutePending=Math.min(chutePending,Math.max(0,FLOOR_LIMIT-bulkPile.total-liveStock()));

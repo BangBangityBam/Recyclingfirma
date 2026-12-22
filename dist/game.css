@@ -253,3 +253,5 @@ body:has(#keys[hidden]) #cross[data-grab=yes] {border-color:#74ffb0;background:#
  border:1px solid #82e3cc;
 }
 #focusLabel[data-alert=yes]{color:#ffdd95;border-color:#ffb441}
+
+#saveError:not([hidden]){max-width:19em;padding:.5em .7em;border-radius:.5em;background:#85272c;color:white;white-space:normal;line-height:1.3}
