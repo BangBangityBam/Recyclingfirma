@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const source=fs.readFileSync('src/game.ts','utf8')+`
-globalThis.inspect = { beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -72,6 +72,22 @@ function point(x,y,z) {
 }
 function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}});events.get('keyup')({code});}
 (async()=>{
+ const boot=async (storage, random=Math.random, search=context.location.search)=>{
+  const dom=new Map(), queue=[];
+  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
+  const sandbox={...context,location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId},requestAnimationFrame:fn=>queue.push(fn),
+   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
+  vm.runInNewContext(bundle,sandbox);
+  let time=performance.now()+2;
+  const tick=n=>{for(let i=0;i<n;i++){time+=1000/60;assert(queue.length);queue.shift()(time);}};
+  tick(2);await byId('start').onclick();
+  const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
+  return {runtime:sandbox.inspect,byId,tick,face};
+ };
+ if(process.argv[2]==='--pace'){
+  releaseAudio();releaseLateSound();
+  return require('./pace.cjs')(boot,process.argv.slice(3));
+ }
  get('overlay').hidden=true;get('game').inert=true;
  await get('start').onclick();assert(!g.state().running);
  frames(1);assert.equal(get('startup').hidden,false);assert(!g.state().running);
@@ -91,7 +107,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(get('startup').hidden);assert(!get('game').inert);assert(!g.keys.size);assert(g.state().running);
  assert(g.mix.buffers.has('step_0'));assert(!g.mix.buffers.has('press_auto'));
  assert.equal(get('overlay').hidden,true);
- releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,24);
+ releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,32);
  // Wayfinding is stationary scenery, even when the existing door moves.
  const arms=[];
  g.scene.traverse(o=>{if(o.name==='Schalthebel')arms.push(o)});
@@ -379,18 +395,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  ],player:[0,-3.75,0],cart:[6.25,4.1,0],utility:[17.25,7,0],cartTour:true};
  const saveKey='recyclinghalle-01';
  worldStorage.set(saveKey, JSON.stringify({cash:100,cart:1,utility:1,yard:1,belt:1,shift:snapshot}));
- const boot=async (storage, random=Math.random, search=context.location.search)=>{
-  const dom=new Map(), queue=[];
-  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
-  const sandbox={...context,location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId},requestAnimationFrame:fn=>queue.push(fn),
-   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
-  vm.runInNewContext(bundle,sandbox);
-  let time=performance.now()+2;
-  const tick=n=>{for(let i=0;i<n;i++){time+=1000/60;assert(queue.length);queue.shift()(time);}};
-  tick(2);await byId('start').onclick();
-  const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,byId,tick,face};
- };
  // Every lever should win over the bin behind it, including a moving handle.
  const manualRun=await boot(new Map(),()=>.43,''),manual=manualRun.runtime;
  const clickHandle=()=>{
@@ -1148,7 +1152,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const garage=await boot(robotStore,()=>.43),fg=garage.runtime;
  fg.pos.set(-7.35,0,.66);garage.face(-9.25,1.53,.66);garage.byId('action').onclick();
  const offerBot=()=>garage.byId('upgrades').children.find(b=>b.children[0].textContent.includes('Kleinteile-Sammler'));
- for(const cost of [65,90,120,150,180]){
+ for(const cost of [65,65,65,65,35]){
   const cash=fg.save.cash;assert(!offerBot().disabled);offerBot().onclick();
   assert.equal(fg.save.cash,cash-cost);
  }
@@ -1175,6 +1179,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(fleetBack.items.filter(s=>s.kind===5&&!s.gone).length,8);
  fleetBack.save.collectorOn=1;pausedFleet.tick(540);
  assert(fleetBack.sorter.queue.length||fleetBack.paperLine.load.length);
+ // Complete missing belt sections after a reload. Preserve occupied cells and kit balances on failure.
+ for(const [dir,kits,expected] of [[3,3,4],[1,3,1],[3,2,1]]){
+  const startPlan=await boot(new Map([[saveKey,JSON.stringify({cash:75,yard:1,auto:1,belt:1,bandbau:1,beltKits:kits,
+   shift:{...snapshot,pile:emptyPile,items:[],belts:[[3,-5,dir]]}})]]),()=>.43,'');
+  const worker=startPlan.runtime;
+  worker.pos.set(-7.35,0,.66);startPlan.face(-9.25,1.53,.66);worker.openShop();
+  for(let i=0;i<2;i++)startPlan.byId('buildMetalPlan').onclick();
+  assert.equal(worker.builtBelts.at(4.8,-8)[2],dir);
+  assert.equal(worker.builtBelts.count,expected);
+  assert.equal(worker.save.beltKits,kits-(expected-1));assert.equal(worker.save.cash,75);
+ }
  // Craft using real held scrap, place three directed modules by aiming,
  // then watch a single piece follow a turn from the custom start to its end.
  const beltStore=new Map([[saveKey,JSON.stringify({cash:95,yard:1,auto:1,belt:1,
@@ -1369,7 +1384,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const pickupRun=await boot(fleetStore), fv=pickupRun.runtime;
  fv.pos.set(-7.35,0,.66);pickupRun.face(-9.25,1.53,.66);pickupRun.byId('action').onclick();
  const buyPickup=pickupRun.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Pickup freischalten'));
- assert(buyPickup&&!buyPickup.disabled);buyPickup.onclick();assert.equal(fv.save.cash,35);assert(fv.save.pickup);pickupRun.byId('close').onclick();
+ assert(buyPickup&&!buyPickup.disabled);buyPickup.onclick();assert.equal(fv.save.cash,77);assert(fv.save.pickup);pickupRun.byId('close').onclick();
  function useFleetPult(run){
   run.runtime.pos.set(15.68,0,8.65);run.face(15.68,.90,9.96);run.byId('action').onclick();
  }
@@ -1387,7 +1402,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  pickupRun.tick(57);pickupRun.byId('action').onclick();assert(!fv.utility.driving);
  const payload=fv.spawn(0,17,7,.55);assert(fv.utility.receive(payload));payload.mode='utility';
  pickupRun.tick(155);const fleetAgain=await boot(fleetStore),fa=fleetAgain.runtime;
- assert(fa.utility.isPickup);assert.equal(fa.utility.cap,12);assert.equal(fa.utility.cargo.length,1);assert.equal(fa.save.cash,35);
+ assert(fa.utility.isPickup);assert.equal(fa.utility.cap,12);assert.equal(fa.utility.cargo.length,1);assert.equal(fa.save.cash,77);
  fa.utility.model.position.set(15.68,0,7.73);useFleetPult(fleetAgain);assert(fa.utility.isPickup);
  fa.utility.ship(()=>true);useFleetPult(fleetAgain);
  assert(!fa.utility.isPickup);assert(fa.utility.expandedBed.visible);assert(fa.utility.hasClawBed);assert.equal(fa.utility.cap,30);
@@ -2206,5 +2221,5 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tasks95.set=()=>{throw new Error('quota exceeded')};
  c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
  tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
- console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 24 sound assets');
+ console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 32 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -216,6 +216,7 @@ body:has(#keys[hidden]) #cross[data-grab=yes] {border-color:#74ffb0;background:#
 #shop summary{cursor:pointer;color:#bceaff;font-size:14px;font-weight:750;padding:9px 12px}
 #shop details[open]{padding:0 12px 12px}
 #shop details[open] summary{padding-inline:0}
+#shop header #quickSetup{background:#71edc7;color:#092f37;font-size:14px;margin-top:4px;padding:5px 12px;min-height:32px;max-width:100%}
 #purchaseTip{margin:6px 0 0;padding:6px 10px;border-left:4px solid #59e7bc;background:#113f46;color:#ebfff9;font-size:14px;line-height:1.25}
 #shopHelp{font-size:14px;color:#c7e7ff;margin:3px 0 9px}
 #shop .roadmap p{background:#112a44;border-color:#336282}

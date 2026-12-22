@@ -1,6 +1,6 @@
 # Recyclinghalle
 A first-person 3D prototype for desktop and touch browsers. Local saves only. The first hall includes physics, a hand-operated bench press, a magnet tool, an economy, press upgrades, rat theft and a live trap. Vehicles and additional production areas unlock as the company grows.
-`npm ci && npm test && npm run build` from this directory. Serve dist/ via HTTP. Audio files in dist/audio/ come from the CC0 recordings in the credits. For active development, src/ uses TypeScript, Three.js and cannon-es.
+`npm ci && npm test && npm run build` from this directory. Serve dist/ via HTTP. Audio files in dist/audio/ combine edited CC0 recordings with original synthesized effects. See AUDIO-CREDITS.txt. For active development, src/ uses TypeScript, Three.js and cannon-es.
 
 ### Betrieb und Steuerung
 

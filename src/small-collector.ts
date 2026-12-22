@@ -3,7 +3,7 @@ import {HALL} from './hall';
 import {BELT_IN} from './sorter';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export const COLLECTOR_CONTROL={x:7.35,z:-8.91};
-export const COLLECTOR_PRICES=[65,90,120,150,180] as const;
+export const COLLECTOR_PRICES=[65,65,65,65,35] as const;
 const parking=[[5.42,-9.63],[7.1,-10.6],[8.7,-10.6],[7.1,-12.3],[8.7,-12.3]];
 const colors=[0x16b4ae,0xff9f21,0x598bff,0xe6677d,0xab81ef];
 type Point={x:number,z:number};

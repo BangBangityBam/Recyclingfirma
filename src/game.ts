@@ -928,7 +928,7 @@ function clearSurfaces(s:Scrap){
     b.angularVelocity.x+=.23*(v.z*roll-b.angularVelocity.x);
     b.angularVelocity.z+=.23*(-v.x*roll-b.angularVelocity.z);
     if(v.y>.34&&now>s.soundAt){
-     emit(s.kind===5?'cardboard':'tick_'+s.kind%4,V(p.x,p.y,p.z),.23,.88+s.kind*.08);s.soundAt=now+.21;
+     emit(contactSound(s,'tick_'+s.kind%4),V(p.x,p.y,p.z),.23,.88+s.kind*.08);s.soundAt=now+.21;
     }
    }else{v.x*=.86;v.z*=.86;}
    b.angularVelocity.scale(.90,b.angularVelocity);
@@ -1006,7 +1006,7 @@ function spawn(kind:number,x:number,z:number,y=.42):Scrap{
   const impulse=Math.abs(event.contact.getImpactVelocityAlongNormal());
   if(impulse<(s.mode==='magnet'?.5:1.1))return;
   s.soundAt=now+.14;
-  emit(s.material==='paper'?'cardboard':s.mass>3&&impulse>2?'bin_light':'tick_'+Math.floor(Math.random()*4),V(body.position.x,body.position.y,body.position.z),Math.min(.62,impulse*.10),.90+Math.random()*.2);
+  emit(contactSound(s,(s.mass>3&&impulse>2)||impulse>4?'bin_light':'tick_'+s.kind%4),V(body.position.x,body.position.y,body.position.z),Math.min(.62,impulse*.10),.90+Math.random()*.2);
  });
  return s;
 }
@@ -1054,7 +1054,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v96';
+q('gameTitle').textContent='RECYCLINGHALLE · v97';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q wirft.';
@@ -1245,6 +1245,9 @@ function notifyPet(title:string,body:string){
 const petAimed=()=>pets.canRescue(camera.position,forward());
 const msg=(s:string)=>{status=s;statusUntil=now+2.9;};
 const forward=()=>camera.getWorldDirection(V());
+function contactSound(s:Scrap,metal:string){
+ return s.material==='paper'?'cardboard':s.material==='plastic'?'plastic':metal;
+}
 function emit(key:string,at:T.Vector3,gain=1,rate=1){
  const off=at.clone().sub(camera.position);
  const dist=off.length(), right=V(1,0,0).applyQuaternion(camera.quaternion);
@@ -1394,7 +1397,7 @@ function loadUtility(s:Scrap){
  if(!ordinaryFreight(s))return false;
  if(!utility.receive(s))return false;
  const already=s.mode==='cart'||s.mode==='belt';s.forkRouted=false;s.builtRouted=false;s.mode='utility';if(!already)phys.removeBody(s.body);
- emit(s.material==='metal'?'bin_light':'cardboard',utility.point(),.57);return true;
+ emit(contactSound(s,'bin_light'),utility.point(),.57);return true;
 }
 function depotSlot(i:number){
  const columns=save.depotPressXL?5:4;
@@ -1501,13 +1504,13 @@ function receiveInCart(s:Scrap){
  if(s.material==='plastic'||s.material==='bulk')return false;
  if(!cart.receive(s))return false;
  s.forkRouted=false;s.builtRouted=false;s.mode='cart';phys.removeBody(s.body);cart.sync();if(cart.volume>=10)fullCartTour=true;
- emit(s.material==='paper'?'cardboard':'bin_light',cart.handle,.51,.93);return true;
+ emit(contactSound(s,'bin_light'),cart.handle,.51,.93);return true;
 }
 function loadSorter(s:Scrap){
  if(s.material==='plastic'||s.material==='bulk')return false;
  if(s.material==='metal'&&s.volume>capacity()||!sorter.load(s))return false;
  const fromCart=s.mode==='cart'||s.mode==='utility'||s.mode==='helper';s.mode='belt';if(!fromCart)phys.removeBody(s.body);
- emit(s.material==='paper'?'cardboard':'bin_light',BELT_IN,.54);return true;
+ emit(contactSound(s,'bin_light'),BELT_IN,.54);return true;
 }
 function shipCart(handle:(s:Scrap)=>boolean){
  const n=cart.ship(handle);
@@ -1756,6 +1759,11 @@ function tickLines(){
     resetCycle(l);continue;
    }
    cycle.start=now;cycle.reversed=false;
+   if(Math.hypot(pos.x-d.x,pos.z-d.z)<13){
+    const clip=l.id===8?'granulator':l.channel===1?'cardboard':l.tier===2?'press_auto_1':l.tier?'press_auto':'press_manual';
+    const source=sound.buffers.get(clip);
+    if(source)emit(clip,V(d.x,1,d.z),.67,Math.max(1,(source.duration||0)/l.seconds));
+   }
   }
   const progress=(now-cycle.start)/l.seconds;
   if(progress>=.5&&!cycle.reversed){
@@ -1774,7 +1782,7 @@ function tickLines(){
   save.cash+=revenue;save[l.sales]+=revenue;save.sold+=batch.length;
   recordMaterial(batch.length,revenue,l.tier>0);resetCycle(l);changed=true;checkAchievements();
   if(Math.hypot(pos.x-d.x,pos.z-d.z)<13){
-   emit(l.tier?'press_auto':'press_manual',V(d.x,1,d.z),.62);
+   emit('tick_2',V(d.x,1,d.z),.5,1.16);
    msg(d.label+' · '+l.name+' +'+money(revenue)+' · Gesamt '+money(save[l.sales]));
   }
  }
@@ -2043,13 +2051,13 @@ function unloadResidue(line:ResidueLine<Scrap>,piece?:Scrap){
  held=remaining.filter(s=>s.mode==='hand');mag=remaining.filter(s=>s.mode==='magnet');
  active=mag.length>0;
  if(!received){msg(line.running?'Die Maschine läuft.':line.full?'Behälter voll. Starte die Maschine.':'Hier kommt nur '+line.label+' hinein.');return;}
- emit(line.accepts==='paper'?'cardboard':'bin_light',line.point,.61);
+ emit(line.accepts==='paper'?'cardboard':'plastic',line.point,.61);
  persist();msg(line.label+' · '+line.queue.length+'/'+line.capacity+(remaining.length?' · Der Rest bleibt in der Hand.':''));
 }
 function useResidue(line:ResidueLine<Scrap>){
  if(held.length||mag.length){unloadResidue(line);return;}
  if(line.start()){
-  pullLever(line===fiberLine?fiberLever:plasticLever);emit('lever',line.point,.67,1.03);emit(line.accepts==='paper'?'press_manual':'press_auto',line.point,.60,.92);
+  pullLever(line===fiberLine?fiberLever:plasticLever);emit('lever',line.point,.67,1.03);emit(line.accepts==='paper'?'press_manual':'granulator',line.point,.60,line.accepts==='paper'?.85:1);
   msg(line.label+' wird verarbeitet.');persist();
  }else msg(line.running?'Die Maschine läuft.':'Drei passende Teile einwerfen, dann starten.');
 }
@@ -2575,7 +2583,7 @@ function enterMini(fast=false){
  if(!mini.open&&(!running||paused()||!save.industry))return;
  if(pets.carrying||held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du das Sortierspiel startest.');return;}
  if(fast&&!save.miniUpgrade)return;
- mini.begin(fast);mini.resize(camera.aspect);clearInput();sound.wheels(0);sound.belt(0);document.exitPointerLock?.();
+ mini.begin(fast);mini.resize(camera.aspect);clearInput();sound.wheels(0);sound.drive(0,false);sound.belt(0);document.exitPointerLock?.();
  updateMiniUI();
 }
 function closeMini(){
@@ -2597,7 +2605,7 @@ function takeInHand(s:Scrap,silent=false,side?:Hand){
  held.push(s);s.forkRouted=false;s.builtRouted=false;s.mode='hand';
  s.body.type=P.Body.KINEMATIC;s.body.collisionFilterMask=0;
  s.body.velocity.setZero();s.body.angularVelocity.setZero();
- if(!silent)sound.play(s.material==='paper'?'cardboard':'tick_0',.42,0,.91);
+ if(!silent)sound.play(contactSound(s,'tick_0'),.42,0,.91);
 }
 function tryHandTarget(hit:HandTarget,side?:Hand){
  if(!canLift(hit)){msg(!canGrab()?'Hände voll. Leg zuerst etwas ab.':'Das Teil passt nicht in deine freien Hände.');return;}
@@ -2703,7 +2711,7 @@ function interact(mouse=false){
   activatePress();return;
  }
  if(tool){
-  active=!active;
+  active=!active;sound.play('lever',.37,.2,active?1.36:1.04);
   if(!active) drop(false);
   return;
  }
@@ -2938,7 +2946,10 @@ function beginPress(manual=false){
  const pressLeverPulled=manual||!save.auto;
  if(pressLeverPulled){pullLever(lever);statusUntil=now;pressFault=0;}
  if(pressLeverPulled)emit('lever',lever.position.clone().add(press.position),.96);
- emit(save.auto?'press_auto':'press_manual',pressPos,1.25,(save.auto?2.20:1.71)/cycle);
+ const base=save.auto?'press_auto':'press_manual',fast=base+'_'+save.speed;
+ // Use pitch-preserving edits for short cycles. The base clip is the download fallback.
+ if(save.speed&&sound.buffers.has(fast))emit(fast,pressPos,1.08);
+ else emit(base,pressPos,1.25,(save.auto?2.24:1.74)/cycle);
  if(save.auto)persist();
 }
 const collectorAimed=()=>!!save.collector&&aimed(collectorPanel,2.66);
@@ -2998,7 +3009,7 @@ const fleetStatus=()=>robots.length===1?collector.state:
 function handOffCollector(s:Scrap){
  if(!sorter.load(s))return false;
  s.mode='belt';
- emit(s.material==='paper'?'cardboard':'bin_light',BELT_IN,.53,1.09);
+ emit(contactSound(s,'bin_light'),BELT_IN,.53,1.09);
  return true;
 }
 // Track the actual supply path, not whether the receiving machine starts itself.
@@ -3056,7 +3067,7 @@ const offerings=[
  {title:()=> 'Anlieferhof erweitern', key:'yard',cost:[45],text:['A · Handbetrieb ×1. Metall, Papier und Mischgut. Je 2 Teile pro Start. Hinter dem grünen Tor links.']},
  {title:()=> 'Upgrade-Tablet kaufen', key:'tablet',cost:[32],text:['Nach dem Anlieferhof verfügbar. Liegt nach dem Kauf neben dem großen Bildschirm. Zum Benutzen zuerst aufheben.']},
  {title:()=> 'Elektrotransporter', key:'utility',cost:[68],text:['Fahrbarer Elektrotransporter mit 19 Volumen. Benötigt den Anlieferhof.']},
- {title:()=> 'Pickup freischalten', key:'pickup',cost:[90],text:['Schneller für kleinere Touren, 12 Volumen. Wechsel mit leerem Fahrzeug am türkisen Platz im Anlieferhof. Kein Sperrgut.']},
+ {title:()=> 'Pickup freischalten', key:'pickup',cost:[48],text:['12 Volumen. Mit Lagerpresse bringt jede Pickup-Kurztour $24 Bonus. Wechsel mit leerem Fahrzeug am türkisen Platz im Anlieferhof. Kein Sperrgut.']},
  {title:()=> 'Großes Ladebett', key:'utilityBed',cost:[79],text:['Breitere 3D-Ladefläche, 30 statt 19 Volumen. Benötigt Elektrotransporter und Umschlaglager.']},
  {title:()=> 'Umschlaglager erschließen', key:'depot',cost:[120],text:['B · Chargenautomatik ×1,5. Bis zu 3 Teile pro Takt. Du bestellst die Lieferung. Hinter dem zweiten Tor rechts.']},
  {title:()=> 'Lagerpresse bauen', key:'depotPress',cost:[55],text:['Eigener Metall-Entladeplatz im Umschlaglager. 19 Volumen, automatische Verarbeitung. Karton bleibt im Fahrzeug.']},
@@ -3183,6 +3194,10 @@ function renderShopMachines(){
   list.append(row);
  }
  q('shopMachines').hidden=!save.auto&&!save.belt&&!save.bandbau&&!shopMachines.some(machine=>save[machine.unlock]);
+ const build=q<HTMLButtonElement>('buildMetalPlan');
+ const count=firstBeltPlan.filter(([x,z])=>!builtBelts.at(x*GRID,z*GRID)).length;
+ build.hidden=!save.bandbau||!count;
+ build.textContent='Metallstrecke bauen · '+count+(count===1?' Stück':' Stücke');
  const own=q<HTMLButtonElement>('machineBuiltSwitch');
  q('machineBuilt').hidden=own.disabled=!save.bandbau;
  own.textContent=save.builtBeltsPaused?'Fortsetzen':'Pausieren';
@@ -3208,6 +3223,7 @@ for(const machine of shopMachines){
  q('machine'+machine.name+'Switch').onclick=()=>{
   if(!shop.open||!canOperateShop()||!save[machine.unlock])return;
   machine.toggle();renderShopMachines();
+  q('quickSetup').hidden=q('purchaseTip').hidden=true;
  };
 }
 q('machineBuiltSwitch').onclick=()=>{
@@ -3221,6 +3237,53 @@ q('machinePressSwitch').onclick=()=>{
  persist();renderShopMachines();sound.play('tick_1',.45);
 };
 let shopFilter=0;
+// Only add missing, unobstructed modules. Never replace or charge for an existing belt.
+function installMetalPlan(){
+ const missing:BeltCell[]=[];
+ for(const cell of firstBeltPlan){
+  const existing=builtBelts.at(cell[0]*GRID,cell[1]*GRID);
+  if(existing&&beltDirection(existing)===cell[2])continue;
+  if(existing||!validBuild(cell))return 'Ein Feld ist belegt. Prüfe den Metallplan im Bandbau.';
+  missing.push(cell);
+ }
+ const cost=missing.reduce((n,cell)=>n+beltCost(cell),0);
+ if(!cost)return 'Die Metallstrecke ist schon fertig.';
+ if(cost>save.beltKits)return 'Es fehlen '+(cost-save.beltKits)+' Bandstücke. Gib Metall an der Werkbank ab.';
+ if(builtBelts.count+missing.length>MAX_MODULES)return 'Die Strecke ist zu lang.';
+ for(const cell of missing)builtBelts.add(cell);
+ save.beltKits-=cost;persist();
+ return 'Metallstrecke fertig. Lege Metall auf das erste Bandstück neben dem Sortierband.';
+}
+q('buildMetalPlan').onclick=()=>{
+ if(!shop.open||!canOperateShop()||!save.bandbau)return;
+ q('planResult').textContent=installMetalPlan();
+ q('quickSetup').hidden=true;
+ q('purchaseTip').hidden=true;
+ renderShopMachines();
+};
+function offerSetup(key:UpgradeKey){
+ const button=q<HTMLButtonElement>('quickSetup');
+ const machine=shopMachines.find(m=>m.unlock===key);
+ button.hidden=true;
+ if(machine&&!save[machine.state])button.textContent='Jetzt einschalten';
+ else if(key==='bandbau')button.textContent='Metallstrecke bauen · 4 Bandstücke';
+ else if(key==='helper')button.textContent='Metall sammeln und Nachschub bestellen';
+ else return;
+ button.hidden=false;
+ button.onclick=()=>{
+  if(button.hidden||!shop.open||!canOperateShop()||!save[key])return;
+  button.hidden=true;
+  const tip=q('purchaseTip');
+  if(machine){
+   if(!save[machine.state])machine.toggle();
+   tip.textContent=offerings.find(o=>o.key===key)!.title()+' aktiv. '+machine.detail();
+  }else if(key==='helper'){
+   save.helperTask=1;save.helperSupply=1;persist();
+   tip.textContent='Der Helfer holt Metall und bestellt bei Bedarf Nachschub. Ändere die Aufgabe am gelben Pult.';
+  }else tip.textContent=installMetalPlan();
+  renderShopMachines();sound.play('tick_1',.4);
+ };
+}
 function renderShop(){
  q('shopMoney').textContent=money(save.cash);
  const nav=q('shopCategories');nav.replaceChildren();
@@ -3269,6 +3332,7 @@ function renderShop(){
    syncYard();renderShop();sound.play('tick_1',.45);
    const tip=q('purchaseTip');tip.hidden=false;
    tip.textContent=name.textContent+' · '+purchaseTip(o.key);
+   offerSetup(o.key);
    if(o.key==='magnet'&&save.magnet===1&&!tabletHeld&&!held.length&&!mag.length&&!pets.carrying){tool=true;device.visible=true;q('tool').textContent='Magnet';}
   };area.append(b);
  }
@@ -3276,7 +3340,8 @@ function renderShop(){
 function openShop(){
  if(!running||paused()||crane.working||clawActive)return;
  if(!canOperateShop()){msg('Upgrades gibt es am großen Bildschirm in der Halle oder am Tablet in deiner Hand.');return;}
- q('purchaseTip').hidden=true;
+ q('planResult').textContent='';
+ q('purchaseTip').hidden=q('quickSetup').hidden=true;
  q('shopTitle').textContent=tabletHeld?'Upgrade-Tablet':'Upgrade-Bildschirm';
  q('shopHelp').textContent=tabletHeld?'Das Tablet bleibt in deiner Hand, bis du es ablegst.':'Der feste Bildschirm für alle Betriebs-Upgrades.';
  clearInput();renderShop();shop.showModal();shop.scrollTop=0;document.exitPointerLock?.();
@@ -3774,7 +3839,8 @@ function frame(t:number){
   let dist=Math.hypot(old.x-pos.x,old.z-pos.z);
   if(!cart.update(pos,yaw,dist,cartSpace)){pos.copy(old);dist=0;}
   kinetic=dist/Math.max(dt,.001);
-  sound.wheels(utility.driving?Math.abs(utility.speed)*.82:cart.pushing?kinetic:0);
+  sound.wheels(cart.pushing?kinetic:0);
+  sound.drive(utility.driving?Math.abs(utility.speed):0,utility.isPickup);
   if(!airborne&&!utility.driving&&!activeRig()&&kinetic>.28){
    walkDistance+=dist;
    if(walkDistance>.99){walkDistance-=.99;foot=(foot+3)%8;sound.play(pos.x>GATE_X+.34?'gravel_'+(foot%4):'step_'+foot,.97,foot%2?.09:-.09,.94+Math.random()*.12);}
@@ -3908,7 +3974,7 @@ function frame(t:number){
   }
   if(now>=nextShiftSave){nextShiftSave=now+2.2;persist();}
  }
- if(!running||paused()){sound.wheels(0);sound.belt(0);}
+ if(!running||paused()){sound.wheels(0);sound.drive(0,false);sound.belt(0);}
  if(redUntil){
   const flash=q('missortFlash');
   if(now>=redUntil){redUntil=0;flash.hidden=true;flash.style.opacity='';}

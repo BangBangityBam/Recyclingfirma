@@ -1,3 +1,56 @@
+# Recyclinghalle · v97
+
+## Spieltempo
+
+Die Rechnung für v89 nennt den Umsatz pro Minute bei sofortiger Lieferung. Sie enthält keine Zielzeit für das gesamte Spiel. Für v97 lief jede Metalllinie zwei Minuten lang mit eigenem Startbestand. Der Test prüfte die Pulte einmal je Sekunde und bediente sie, sobald es möglich war. Er enthält die tatsächliche Verarbeitung und die Lieferpausen. Laufwege, Menüzeit, Nebenaufträge, Reststoffverkauf und Windräder fehlen.
+
+| Metalllinie | Erwartet in 120 s nach v89 | Tatsächlich in 120 s | Teile verkauft | Bestellungen und Starts |
+| --- | ---: | ---: | ---: | ---: |
+| A1 Metallwaage | $560 | $515 | 74 | 48 |
+| B1 Schrottpresse | $645 | $631 | 59 | 9 |
+| C1 Stahlwerk | $672 | $672 | 48 | 1 |
+
+Der feste Messzeitraum endet auch dann, wenn eine Charge noch läuft. A1 blieb 8,0 % unter der Rechnung, B1 blieb 2,2 % darunter. C1 erreichte die Rechnung. Gegenüber B1 brachte C1 in zwei Minuten $41 mehr. Der größere Vorteil ist der automatische Nachschub. Währenddessen kannst du den Kran bedienen oder Aufträge erledigen.
+
+Für alle drei Tore brauchst du insgesamt $531. Das umfasst Hof A für $45, Transporter und Lager B für weitere $188 sowie beide Lagerpressen und Hof C für weitere $298. Bei den gemessenen Durchschnittserlösen dauert es rechnerisch ab Hof A rund 44 Sekunden an A1 und weitere 57 Sekunden an B1, um die nächsten Käufe zu finanzieren. Diese Rechnung berücksichtigt keine Wege.
+
+Die 34 Käufe kosten zusammen $1.858. Hinzu kommen $519 für die vier Werksautomatiken und den Auto-Export. Nach dem direkten Weg zu Hof C bleiben davon $1.846. Das entspricht rund 5 Minuten und 30 Sekunden Umsatz am Stahlwerk. Damit ist nur das Geld für die Käufe vorhanden. Für die Freischaltungen brauchst du zusätzlich unter anderem Kartons, Helferlieferungen, die Kranprobe, einen Sortiersieg und verkaufte Generatoren. Das ist keine Messung der gesamten Spielzeit.
+
+## Was bringt der Kauf?
+
+- Zwei abgeschlossene Pickup-Kurztouren bringen je $24 Bonus. Sie decken den neuen Kaufpreis von $48. Vorher waren vier Bonuszahlungen für $90 nötig. Transporter, Lager und Lagerpresse sind vorausgesetzt. Für Sperrgut und große Ladungen bleibt der Transporter sinnvoll.
+- Die schnellste Metallpresse spart bei zehn Hüben 9,3 Sekunden gegenüber der Grundstufe. Bei seltenen Einwürfen hilft die Automatik mehr. Der größere Trichter nimmt auch sperrige Metallgeräte an.
+- Die Lebendfalle kostet $11. Drei gerettete Teile bringen $15 zusätzlich. Das schnelle Sortierband kostet $50. Vier Siege mit je $36 decken den Kaufpreis gegenüber vier normalen Siegen mit je $20.
+- Die Werkbank enthält vier Bandstücke. Du kannst die Metallstrecke beim Kauf oder später unter „Anlagensteuerung“ bauen. Bereits passende Abschnitte bleiben erhalten. Bei einem Hindernis oder fehlendem Material bleibt der Bestand unverändert.
+- Der Helfer kann beim Kauf die Metallversorgung übernehmen und Material nachbestellen. Sammler, Trichter und Kartonband lassen sich ebenfalls beim Kauf einschalten. Alle Starts sind freiwillig. Bestehende Spielstände behalten ihre Einstellungen.
+
+## Sammelroboter
+
+Jede Flottengröße startete mit derselben Halle und 4.000 Teilen. Das Sortierband sowie die Automatik der Metallpresse und der Kartonbox waren eingeschaltet. Kein Helfer und keine Hoflinie arbeiteten mit. Die Roboter benötigen freie Fahrwege.
+
+| Anzahl | Verkaufte Teile in 120 s | Erlös | Mehrerlös gegenüber einem Roboter weniger | Einzelpreis v96 → v97 | Geschätzte Zeit bis zur Kostendeckung des letzten Kaufs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 14 | $76 | $76 | $65 → $65 | 1,7 min |
+| 2 | 27 | $136 | $60 | $90 → $65 | 2,2 min |
+| 3 | 33 | $164 | $28 | $120 → $65 | 4,6 min |
+| 4 | 38 | $191 | $27 | $150 → $65 | 4,8 min |
+| 5 | 40 | $202 | $11 | $180 → $35 | 6,4 min |
+
+Die Kostendeckung ergibt sich aus dem Einzelpreis geteilt durch den zusätzlichen Erlös pro Minute. Sie setzt voraus, dass der Mehrerlös gleich bleibt. Die Teile liegen mit der Zeit weiter auseinander. Laufwege, Rückstau und die Auswahl der Teile können das Ergebnis ändern. Pro Flottengröße gab es einen Durchlauf. Frühe Käufe lohnen sich hier am schnellsten. Bei kurzer Restspielzeit kann der fünfte Roboter trotz des niedrigeren Preises zu spät kommen.
+
+Die gesamte Flotte kostet jetzt $295 statt $605. Preise gelten ab dem Kauf. Bei älteren Spielständen bleiben vorhandene Roboter und Guthaben unverändert.
+
+## Ton
+
+Rollwagen, Elektrotransporter und Pickup haben getrennte Fahrgeräusche. Das Fahrtempo steuert Lautstärke und Tonhöhe. Kunststoff hat eigene Geräusche für den Aufprall und die Zerkleinerung. Die schnellen Pressen verwenden zeitlich gekürzte Aufnahmen mit erhaltener Tonhöhe. An den Rampen beginnt das Arbeitsgeräusch beim Einzug. Der Abschluss hat ein kurzes eigenes Signal.
+
+## Tests
+
+- `npm run build` und `npm test` prüfen die Spiellogik, darunter blockierte Baupläne und die Abrechnung.
+- `node tests/game.test.cjs --pace` startet die acht getrennten Zeitmessungen. Einzelne Läufe lassen sich mit `--pace A1 B1 C1` oder `--pace R1 R5` auswählen. Der Startwert des Zufallsgenerators ist 97. Die Simulation läuft mit 60 Bildern pro Sekunde.
+- `python tests/audio.py` dekodiert alle 32 Dateien in Chromium. Der Test misst Dauer, Pegel, Stummschaltung und den Unterschied zwischen den Fahrgeräuschen. Er ersetzt keine subjektive Hörprobe.
+- `python tests/upgrades.py`, `python tests/activation.py` und `python tests/resume.py` prüfen den Kauf, die Schnellstarts, die Bedienung mit Maus und simuliertem Touch sowie das Neuladen.
+
 # Recyclinghalle · v96
 
 ## Was sich beim Ausbau ändert
