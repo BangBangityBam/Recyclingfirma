@@ -1,0 +1,21 @@
+{
+  "name": "recyclinghalle",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "prebuild": "node bake-pile.cjs",
+    "build": "esbuild src/game.ts --bundle --minify --legal-comments=linked --target=es2022 --outfile=dist/game.js",
+    "test": "node tests/works.test.cjs && node tests/campus.test.cjs && node tests/game.test.cjs",
+    "postbuild": "node version-assets.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.25.10",
+    "three": "0.180.0"
+  }
+}
