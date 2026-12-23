@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const file=path.join(__dirname,'game.test.cjs');let source=fs.readFileSync(file,'utf8');
-source=source.replace('globalThis.inspect = {','globalThis.inspect = {freightHubs,yardReceiving,logisticsStockNear,hubLoad,aimedHub,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,');
+source=source.replace('globalThis.inspect = {','globalThis.inspect = {freightHubs,yardReceiving,logisticsStockNear,hubLoad,aimedHub,');
 const marker=" if(process.argv[2]==='--walking-contact'){";
 process.argv[2]='--yard-logistics-game';
 const branch=String.raw`

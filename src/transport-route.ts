@@ -1,12 +1,16 @@
 import {DEPOT_GATE_X,INDUSTRY_GATE_X,GATE_X,GATE_Z} from './yard';
 import {sectorAt,approach,contains,type Point} from './campus';
-import {LOGISTICS_BAYS,inLogisticsBay} from './yard-logistics';
+import {LOGISTICS_BAYS} from './yard-logistics';
+import {DEPOT_PRODUCTION,BULK_PRODUCTION} from './production-yards';
+const areas=[...LOGISTICS_BAYS,DEPOT_PRODUCTION,BULK_PRODUCTION];
+const zoneAt=(p:Point)=>areas.find(b=>contains(b.rect,p.x,p.z));
 
 export function routeTo(from:Point,dest:Point,heading:number){
  const area=sectorAt(from.x,from.z),target=sectorAt(dest.x,dest.z);
  const points:Point[]=[];
- const hub=LOGISTICS_BAYS.find(b=>inLogisticsBay(b,dest.x,dest.z));
- const leaving=LOGISTICS_BAYS.find(b=>inLogisticsBay(b,from.x,from.z));
+ const hub=zoneAt(dest);
+ const leaving=zoneAt(from);
+ if(hub&&leaving&&hub.sector===leaving.sector&&Math.hypot(from.x-dest.x,from.z-dest.z)<22)return routeResult(from,dest,heading,[]);
  // Once a freight hub is left, rejoin the district's main road before
  // crossing a gate, rather than asking the driver to cross a fence.
  if(leaving&&leaving!==hub&&Math.abs(from.z-leaving.approach.z)>2.2)points.push(leaving.approach);

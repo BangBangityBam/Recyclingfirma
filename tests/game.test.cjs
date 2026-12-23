@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -93,6 +93,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
 (async()=>{
  const campaign=process.argv[2]==='--campaign';
  const boot=async (storage, random=Math.random, search=context.location.search,desktop=false)=>{
+  if(!process.argv[2]||process.argv[2]==='--campaign'){
+   // The historical full-campaign script drives fixed v101 waypoints.
+   // Explicitly exercise the supported legacy-placement fallback; the
+   // new production-layout regression exercises default migrated sites.
+   const key=search.includes('playtest=1')?'recyclinghalle-playtest-01':'recyclinghalle-01';
+   const raw=storage.get(key);if(raw){const save=JSON.parse(raw);if(!save.productionLayout){save.productionLayout={depot:false,bulk:false};storage.set(key,JSON.stringify(save));}}
+  }
   const dom=new Map(), queue=[], inputEvents=new Map();
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(['--frame-time','--empire-campus'].includes(process.argv[2])&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};
   const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
@@ -710,7 +717,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   aim(reload,other,hauled.mesh.position.x,hauled.mesh.position.z);enter(reload,other);
   pick(reload,other,hauled);assert.equal(reload.runtime.utility.cargo.length,0);
   const relativeBefore=other.head.quaternion.clone().invert().multiply(hauled.mesh.quaternion);
-  aim(reload,other,39.65,9.44);
+  aim(reload,other,reload.runtime.bulkSite.receiving.x,reload.runtime.bulkSite.receiving.z);
   assert(Math.abs(relativeBefore.dot(other.head.quaternion.clone().invert().multiply(hauled.mesh.quaternion)))>.9999,'cargo remains fixed relative to the fingers during slew');
   assert(!other.hitBoxes(true).some(box=>reload.runtime.touchesTriangles(box,reload.runtime.meshTriangles(hauled.mesh))),'slew made the jaws penetrate held sofa');
   const before=reload.runtime.save.bulkDelivered;
@@ -718,8 +725,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(reload.runtime.save.bulkDelivered,before+1);assert(hauled.gone);
   wait(reload,()=>other.height>=2.449&&other.jawFraction===1);
   // Move the empty transporter clear and aim back toward an empty floor.
-  reload.runtime.utility.model.position.set(41.9,0,6.5);reload.runtime.utility.sync();
-  aim(reload,other,36.4,6.85);
+  reload.runtime.utility.model.position.set(reload.runtime.bulkSite.receiving.x+2.25,0,reload.runtime.bulkSite.home.z-.35);reload.runtime.utility.sync();
+  aim(reload,other,reload.runtime.bulkSite.home.x,reload.runtime.bulkSite.home.z);
   const armchair=place(reload,other,12);pick(reload,other,armchair);press(reload);assert.equal(armchair.mode,'loose');
   armchair.gone=true;reload.runtime.phys.removeBody(armchair.body);reload.runtime.scene.remove(armchair.mesh);
   wait(reload,()=>other.height>=2.449&&other.jawFraction===1);
@@ -1887,7 +1894,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
     const b=box(stripe),c=b.getCenter(new g.T.Vector3());
     const raised=isYard&&c.x>ramp.x[0]&&c.x<ramp.x[1]&&c.z>ramp.z[0]&&c.z<ramp.z[1];
     if(raised)assert(b.min.x>=ramp.x[0]-.003&&b.min.z>=ramp.z[0]-.003&&b.max.x<=ramp.x[1]+.003&&b.max.z<=ramp.z[1]+.003,'stripe crosses platform edge');
-    assert(near(b.min.y,raised?ramp.y:0,.004),'loading-zone stripe must touch surface: '+b.min.y);
+    assert(near(b.min.y,raised?ramp.y:!isYard&&g.productionLayout.depot?.012:0,.004),'loading-zone stripe must touch surface: '+b.min.y);
    };
    g.yardBay.stripes.forEach(s=>stripeClear(s,true));g.pressBay.stripes.forEach(s=>stripeClear(s,false));
   }
@@ -1908,7 +1915,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    for(const kind of kinds){const s=g.spawn(kind,30,5,1);assert(addOne(s));g.phys.removeBody(s.body);}
   };
   if(!process.argv.includes('--residue-only')&&!process.argv.includes('--car-only')){
-   const before=g.save.cash,bed=[30.83,32.77,9.06,10.36,.54];
+   const before=g.save.cash,bed=[g.depotMachine.x-.97,g.depotMachine.x+.97,g.depotMachine.z-.69,g.depotMachine.z+.61,.54];
    add([4,4,3,3,0,1,2,2,2,2],s=>g.restoreDepotMetal(s,true));assert.equal(g.depotPress.volume,28);
    const expected=g.depotPress.queue.reduce((sum,s)=>sum+s.value,0);
    check(g.depotPress.queue,g.depotJaw,bed,'depot');g.depotPress.startNow();

@@ -29,6 +29,7 @@ import {Works,goods,recipes} from './works';
 import {worksScreen} from './works-ui';
 import {drawPlan} from './yard-plan';
 import {LOGISTICS_BAYS,logisticsSlot,inLogisticsBay,logisticsStockNear} from './yard-logistics';
+import {DEPOT_PRODUCTION,DEPOT_LEGACY,BULK_PRODUCTION,BULK_LEGACY,depotConflict,bulkConflict} from './production-yards';
 import {depotRampWait,industryRampWait,lines,lineFor,stages,insidePad,type Line} from './yard-lines';
 import {siteMap} from './site-map';
 import {roadArt} from './road-art';
@@ -53,7 +54,7 @@ import {plaque} from './machine-plaques';
 import {ConveyorBuild,bufferPose,BELT_SURFACE,WORKBENCH,GRID,MAX_MODULES,MAX_KITS,directions,beltDirection,beltCost,BUFFER,BUFFER_SIZE,isBranch,type BeltCell,type BeltVariant} from './conveyor-build';
 import {SmallCollector,COLLECTOR_CONTROL,COLLECTOR_PRICES,type Goal,type RobotTraffic} from './small-collector';
 import {cannonBoxes,localHitbox,meshHitbox,meshTriangles,penetration,touchesTriangles,worldBounds,type HitBox} from './claw-hitboxes';
-import {ClawStation,BULK_LOAD,BULK_UNLOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_RECEIVING,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
+import {ClawStation,BULK_LOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
 import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT} from './residue-line';
 import {IndustrialCrane,STEEL_BAY,CAR_BAY,CAR_PANEL,CAR_ARRIVAL,isFerrous,isWreck} from './industrial-crane';
 import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bulk-pile';
@@ -98,6 +99,8 @@ const SAVE=saveBase+(layoutPreview?'-v102-layout':isolatedPreview?'-v100-preview
 let save={...defaultSave,...(PLAYTEST?{cash:1000,beltKits:12,...testUnlocks}:{})};
 let works=new Works(PLAYTEST?{stock:[12,12,9,0,0,0,0],owned:31}:undefined);
 let previousShift:Shift|null=null;
+let priorProduction:{depot:boolean,bulk:boolean}|undefined;
+let productionBackupPending:string|null=null;
 let empire=new Endgame(undefined,PLAYTEST);
 let warehouse=new ParkWarehouse();
 let parkPlastic=new ParkPlastic();
@@ -128,12 +131,17 @@ try{
   if(read.works)works=new Works(read.works);
   if(PLAYTEST)works.owned=31;
   previousShift=shiftFrom(read.shift);
+  if(read.productionLayout&&typeof read.productionLayout.depot==='boolean'&&typeof read.productionLayout.bulk==='boolean')priorProduction=read.productionLayout;
+  else if(original&&!localStorage.getItem(SAVE+'-v102.5-production-backup'))productionBackupPending=original;
   if(read.serviceGalleryZ===null||[-18.4,-20.4,-16.4,-22].includes(read.serviceGalleryZ))previousServiceRow=read.serviceGalleryZ;
   empire=new Endgame(save.industry||PLAYTEST?read.endgame:undefined,PLAYTEST);previousRoadFleet=read.roadFleet;warehouse=new ParkWarehouse(read.parkWarehouse);parkPlastic=new ParkPlastic(read.parkPlastic);fleetService=new FleetService(read.fleetService);
   dayClock=Number.isFinite(read.dayClock)?Math.max(0,read.dayClock)%(DAY_SECONDS*8):0;
   previousInventory=read.toolInventory;previousTrap=read.placedTrap;trackedAchievement=validTrackedAchievement(read.trackedAchievement);
  }
 }catch{}
+const productionLayout=priorProduction??{depot:!depotConflict(previousShift),bulk:!bulkConflict(previousShift)};
+const depotSite=productionLayout.depot?DEPOT_PRODUCTION:DEPOT_LEGACY;
+const bulkSite=productionLayout.bulk?BULK_PRODUCTION:BULK_LEGACY;
 const toolInventory=new ToolInventory(toolOwnership(save),previousInventory);
 let qaSession=false;
 function persist(){
@@ -141,8 +149,9 @@ function persist(){
  try{
   if(legacyBackupPending){localStorage.setItem(SAVE+'-v100.26-backup',legacyBackupPending);legacyBackupPending=null;}
   if(layoutBackupPending){localStorage.setItem(SAVE+'-v101-layout-backup',layoutBackupPending);layoutBackupPending=null;}
+  if(productionBackupPending){localStorage.setItem(SAVE+'-v102.5-production-backup',productionBackupPending);productionBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
-  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
+  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,productionLayout,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
  }catch{
   q('saveError').hidden=false;
@@ -319,7 +328,7 @@ for(const z of [4.57,9.13]){
 }
 for(const z of [4.01,9.67])depotProp('structure-yellow-medium',47.78,.015,z,.31,2.07,.43,0,0xe7a24b);
 const depotControl=V(DEPOT_CONTROL.x,.86,DEPOT_CONTROL.z),depotPanel=V(DEPOT_PANEL.x,.86,DEPOT_PANEL.z);let depotReady=0;
-const depotMachine=V(31.8,1.0,9.75), depotDock=V(31.8,0,7.20);
+const depotMachine=V(depotSite.machine.x,1.0,depotSite.machine.z), depotDock=V(depotSite.park.x,0,depotSite.park.z);
 const depotPress=new DepotPress<Scrap>(), depotPressModel=new T.Group();
 depotScene.add(depotPressModel);depotPressModel.position.copy(depotMachine).setY(0);
 function truckBay(parent:T.Object3D,x:number,z:number,w:number,d:number,raised?:{minX:number,maxX:number,minZ:number,maxZ:number,top:number}){
@@ -348,7 +357,12 @@ function truckBay(parent:T.Object3D,x:number,z:number,w:number,d:number,raised?:
  return {group,stripes};
 }
 const yardBay=truckBay(yardScene,19.00,7.1,3.45,2.03,{minX:17.74,maxX:22.66,minZ:5.22,maxZ:8.22,top:.002});
-const pressBay=truckBay(depotPressModel,0,-2.55,3.75,2.26);pressBay.group.visible=!!save.depotPress;
+const pressBay=truckBay(depotPressModel,0,-2.55,productionLayout.depot?2.55:3.75,productionLayout.depot?3.6:2.26);
+if(productionLayout.depot){
+ const r=DEPOT_PRODUCTION.rect;box(depotScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x6c8282).name='B · Metallproduktion';
+ for(const stripe of pressBay.stripes)stripe.position.y+=.010;
+ fixedNameplate(depotPressModel,'METALLPRODUKTION',0,2.68,-.837,2.20,.26,Math.PI);
+}pressBay.group.visible=!!save.depotPress;
 
 box(depotPressModel,0,.27,0,2.39,.54,1.60,0x455653).name="Lagerpresse · Sockel";
 box(depotPressModel,0,1.46,.71,2.01,1.84,.18,0x43534e).name="Lagerpresse · Rückwand";
@@ -501,15 +515,23 @@ const freightHubs=LOGISTICS_BAYS.map((b,i)=>{
  return {b,bay,root,panel,xl,park:V(b.park.x,0,b.park.z)};
 });
 const bulkLoader=new ClawStation<Scrap>(industryScene,box,BULK_LOAD);
-const bulkReceiver=new ClawStation<Scrap>(depotScene,box,BULK_UNLOAD);
+const bulkReceiver=new ClawStation<Scrap>(depotScene,box,{homeX:bulkSite.home.x,homeZ:bulkSite.home.z,parkX:bulkSite.park.x,parkZ:bulkSite.park.z},!productionLayout.bulk);
 let clawActive:ClawStation<Scrap>|null=null;
 const bulkOrder=V(SOFA_ORDER.x,.84,SOFA_ORDER.z);
-const bulkReceiving=V(BULK_RECEIVING.x,.095,BULK_RECEIVING.z);
+const bulkReceiving=V(bulkSite.receiving.x,.095,bulkSite.receiving.z);
 const bulkDecor=new T.Group(),bulkPad=new T.Group();industryScene.add(bulkDecor);depotScene.add(bulkPad);
+if(productionLayout.bulk){
+ const r=BULK_PRODUCTION.rect;box(bulkPad,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x758785).name='B · Sperrgutverladung';
+ // North-south approach for the transporter, with work hazards marked
+ // separately from the adjacent through road and the receiving pad.
+ for(const x of [bulkSite.park.x-1.30,bulkSite.park.x+1.30])box(bulkPad,x,.018,bulkSite.park.z,.10,.005,3.6,0xe9c263);
+ for(const z of [bulkSite.park.z-1.8,bulkSite.park.z+1.8])box(bulkPad,bulkSite.park.x,.018,z,2.6,.005,.10,0xe9c263);
+ fixedNameplate(bulkPad,'ENTLADEN',bulkSite.park.x,.024,bulkSite.park.z+1.42,1.7,.32,0,true);
+}
 box(bulkDecor,SOFA_ORDER.x,.42,SOFA_ORDER.z,.20,.84,.23,0x566b63);
 box(bulkDecor,SOFA_ORDER.x,.91,SOFA_ORDER.z,.41,.20,.37,0xcaba73);
-box(bulkPad,BULK_RECEIVING.x,-.001,BULK_RECEIVING.z,2.86,.006,1.68,0x607e66);
-for(const dx of [-1.40,1.40])box(bulkPad,BULK_RECEIVING.x+dx,.006,BULK_RECEIVING.z,.08,.006,1.71,0xb5c77f);
+box(bulkPad,bulkSite.receiving.x,productionLayout.bulk?.013:-.001,bulkSite.receiving.z,2.86,.006,1.68,0x607e66);
+for(const dx of [-1.40,1.40])box(bulkPad,bulkSite.receiving.x+dx,productionLayout.bulk?.017:.006,bulkSite.receiving.z,.08,.006,1.71,0xb5c77f);
 const miniPanel=V(MINI_PANEL.x,1.02,MINI_PANEL.z);
 box(industryScene,MINI_PANEL.x,.12,MINI_PANEL.z,1.24,.24,.80,0x535d54);
 box(industryScene,MINI_PANEL.x,.60,MINI_PANEL.z,.93,1.04,.56,0x46655e);
@@ -1128,7 +1150,7 @@ for(const site of CUSTOMER_SITES){
  fixedNameplate(customersWorld,site.name.toUpperCase(),site.x-7.5,2.6,zx,4.5,.8,Math.PI/2);
  fixedNameplate(customersWorld,site.name.toUpperCase(),site.x-7.49,2.6,zx,4.5,.8,-Math.PI/2);
 }
-fixedNameplate(bulkPad,'SPERRGUT',BULK_RECEIVING.x,.005,BULK_RECEIVING.z,1.24,.35,0,true);
+fixedNameplate(bulkPad,'SPERRGUT',bulkSite.receiving.x,productionLayout.bulk?.022:.005,bulkSite.receiving.z,1.24,.35,0,true);
 const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
@@ -1424,7 +1446,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.5-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.6-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1525,7 +1547,7 @@ function openPlan(){
  if(!running||paused())return;
  clearInput();releasePointerLock();
  const access=[!!save.yard,!!save.depot,!!save.industry];
- drawPlan(q<HTMLCanvasElement>('yardDiagram'),activeRig()?.carrier.position??pos,access,destination?.id??-1,lineEnabled);
+ drawPlan(q<HTMLCanvasElement>('yardDiagram'),activeRig()?.carrier.position??pos,access,destination?.id??-1,lineEnabled,productionLayout);
  const rows=q('yardGoals');rows.replaceChildren();
  for(const [i,stage] of stages.entries()){
   const l=lines[i*3];
@@ -3345,7 +3367,7 @@ function updateClaw(dt:number,dx:number,dz:number){
 function checkBulkReceiving(){
  if(!save.bulkLicense)return;
  const s=items.find(s=>!s.gone&&s.mode==='loose'&&isBulky(s.kind)&&s.body.position.y<types[s.kind].size[1]*.56+.13&&s.body.velocity.lengthSquared()<2.3&&
-  Math.abs(s.body.position.x-BULK_RECEIVING.x)<1.38&&Math.abs(s.body.position.z-BULK_RECEIVING.z)<.87);
+  Math.abs(s.body.position.x-bulkSite.receiving.x)<1.38&&Math.abs(s.body.position.z-bulkSite.receiving.z)<.87);
  if(!s)return;
  s.gone=true;scene.remove(s.mesh);phys.removeBody(s.body);save.cash+=s.value;save.bulkDelivered++;recordMaterial(1,s.value);
  const bonus=recordJob(save,0,0,'bulk',0,0,s.kind);persist();checkAchievements();
@@ -5048,7 +5070,7 @@ function hud(){
  if(fullHall){
   const rig=activeRig(),dir=rig||utility.driving?vehicleView().getWorldDirection(V()):null;
   const player=rig?rig.carrier.position:pos;
-  siteMap(rig?sectorAt(player.x,player.z):district,player,dir?Math.atan2(-dir.x,-dir.z):yaw,destination?.dock);
+  siteMap(rig?sectorAt(player.x,player.z):district,player,dir?Math.atan2(-dir.x,-dir.z):yaw,destination?.dock,productionLayout);
  }
  q('district').hidden=!district;
  const nearby=district&&lines.find(l=>l.dock.sector===district&&Math.hypot(pos.x-l.dock.x,pos.z-l.dock.z)<8);
@@ -5619,7 +5641,11 @@ function captureShift():Shift{
    tablet:save.tablet?(tabletHeld&&tabletFloor(pos.x,pos.z)?savedPose(pos,yaw):savedPose(groundTablet.position,groundTablet.rotation.y)):undefined};
 }
 function resumeShift(data:Shift){
- if(data.rigs)[crane,bulkLoader,bulkReceiver].forEach((rig,i)=>rig.restore(data.rigs![i],craneClear));
+ if(data.rigs)[crane,bulkLoader,bulkReceiver].forEach((rig,i)=>{
+  const p=data.rigs![i];
+  if(i===2&&productionLayout.bulk&&!priorProduction&&Math.hypot(p[0]-(BULK_LEGACY.home.x-3.2),p[1]-BULK_LEGACY.home.z)<1.5)rig.restore([p[0]+BULK_PRODUCTION.home.x-BULK_LEGACY.home.x,p[1]+BULK_PRODUCTION.home.z-BULK_LEGACY.home.z,p[2],p[3],p[4]],craneClear);
+  else rig.restore(p,craneClear);
+ });
  utility.bedPose=data.bedPose;utility.bedRotation=data.bedRotation;depotReady=now+(data.depotWait??0);
  autoWait=data.pressWait??0;
  yardArrival.restore(now,data.yardWait??0);
@@ -5639,7 +5665,9 @@ function resumeShift(data:Shift){
  if(save.bandbau){for(const cell of data.belts??[])if(validBuild(cell,true))builtBelts.add(cell);fitObstacles();}
  let sorterIndex=0;
  const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]);
- for(const [i,[owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]] of data.items.entries()){
+ for(const [i,row] of data.items.entries()){
+  let [owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]=row;
+  if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
   const s=spawn(type,safe?x:1.5,safe?z:3.7,Math.max(.28,Math.min(HALL.height-.45,y)));
   s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);

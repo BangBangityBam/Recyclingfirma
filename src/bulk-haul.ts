@@ -54,7 +54,7 @@ export class ClawStation<S> extends MobileCrane<S>{
  resetGrip(){
   this.phase='idle';this.closureStopped=this.closureObstacle=false;this.closed=false;this.grabbing=false;this.contactTarget=null;this.low=false;
  }
- constructor(parent:T.Object3D,box:Shape,spec:typeof BULK_LOAD){
+ constructor(parent:T.Object3D,box:Shape,spec:typeof BULK_LOAD,legacyPaint=true){
   super(parent,box,spec.homeX-3.2,spec.homeZ,3.2,true);
   this.park=new T.Vector3(spec.parkX,0,spec.parkZ);
   const lift=factoryModel(this.head,'crane-lift',0,-.10,0,.62,.24,.62,0,0x596450);this.contactMeshes.push(lift);this.hitMeshes.push(lift);
@@ -71,7 +71,7 @@ export class ClawStation<S> extends MobileCrane<S>{
    const link=hydraulicCylinder(knuckle,0,0,0,.126,.48,steel);link.rotation.x=Math.PI/2;
    this.jaws.push({pivot,knuckle,side});
   }
-  for(const z of [this.park.z-.96,this.park.z+.96])box(this.root,this.park.x,.029,z,3.15,.025,.080,0xe4c477);
+  if(legacyPaint)for(const z of [this.park.z-.96,this.park.z+.96])box(this.root,this.park.x,.029,z,3.15,.025,.080,0xe4c477);
   this.sync();
   // Measure the actual modeled steel fingertips and central lift body.
   // Lowest vertices in head-local space become vertical contact probes.
