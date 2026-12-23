@@ -104,6 +104,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const initial=Array.from(g.toolInventory.slots);assert.equal(initial.filter(Boolean).length,3);
   run.key('KeyI');assert(run.byId('inventoryDialog').open);
   const edit=run.byId('inventoryDialog').querySelectorAll('.ti-edit-slot');assert.equal(edit.length,5);
+  const portraits=edit.map((button,i)=>({item:initial[i],image:button.querySelector('.ti-portrait')}));
+  for(const {item,image} of portraits){
+   if(!item){assert(!image);continue;}
+   assert(image.src.startsWith('data:image/svg+xml,'));
+   const svg=decodeURIComponent(image.src.split(',')[1]);assert((svg.match(/<path /g)||[]).length>12,item);
+   if(process.argv.includes('--dump-portraits'))fs.writeFileSync('/tmp/v100-'+item+'.svg',svg);
+  }
   edit[0].fire('dragstart');edit[4].fire('dragover');edit[4].fire('drop');
   const result=initial.slice();[result[0],result[4]]=[result[4],result[0]];
   assert.deepEqual(Array.from(g.toolInventory.slots),result);

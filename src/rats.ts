@@ -31,9 +31,20 @@ export class RatSystem {
   }
   const hole=new T.Mesh(new T.BoxGeometry(.08,.37,.62),new T.MeshLambertMaterial({color:0x20272a}));
   hole.name='Rattenwandloch';hole.position.set(vents[1].x,.20,vents[1].z);scene.add(hole);
-  const cage=new T.MeshLambertMaterial({color:0x718e71,wireframe:true});
-  const housing=new T.Mesh(new T.BoxGeometry(.65,.39,.89,3,2,4),cage);housing.position.y=.23;
-  this.trapNode.add(housing);
+  // A real open-sided barred live trap rather than a triangulated wire box.
+  const steel=new T.MeshLambertMaterial({color:0x82918b}),base=new T.MeshLambertMaterial({color:0x43544e}),latch=new T.MeshLambertMaterial({color:0xe0b16b});
+  const bar=(x:number,y:number,z:number,w:number,h:number,d:number,material=steel)=>{
+   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);this.trapNode.add(mesh);
+  };
+  bar(0,.045,0,.65,.058,.89,base);
+  for(const side of [-1,1]){
+   for(const y of [.085,.405])bar(side*.31,y,0,.032,.032,.89);
+   for(let z=-.42;z<=.425;z+=.105)bar(side*.31,.245,z,.021,.33,.021);
+  }
+  for(let z=-.42;z<=.425;z+=.105)bar(0,.405,z,.65,.022,.022);
+  for(const z of [-.43,.43]){bar(0,.405,z,.65,.034,.034);bar(0,.085,z,.65,.026,.025);}
+  for(let x=-.29;x<=.295;x+=.096)bar(x,.245,-.43,.021,.33,.021);
+  bar(0,.086,.16,.26,.022,.23,steel);bar(0,.416,.40,.12,.036,.065,latch);
   this.trapNode.visible=false;scene.add(this.trapNode);
  }
  // Existing callers without a placement retain the old initial trap location.
@@ -45,6 +56,7 @@ export class RatSystem {
   else if(placement)this.placeTrap(placement.x,placement.z,placement.yaw);
   else if(!wasUnlocked)this.placeTrap(defaultTrap.x,defaultTrap.z,defaultTrap.yaw);
  }
+ get trapModel(){return this.trapNode;}
  get trapPlacement(){return this.placement?{...this.placement}:null;}
  placeTrap(x:number,z:number,yaw=0){
   if(!this.trap||![x,z,yaw].every(Number.isFinite))return false;

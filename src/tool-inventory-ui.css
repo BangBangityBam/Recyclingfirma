@@ -36,3 +36,10 @@ body.touch .ti-bar .ti-state{font-size:6px}
 body.touch .ti-bar .ti-open{width:32px}
 @media(max-width:450px){body.touch .ti-host{bottom:max(136px,calc(env(safe-area-inset-bottom) + 120px))}.ti-edit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ti-dialog .ti-edit-slot{min-height:86px}}
 @media(max-height:420px){.ti-dialog{padding:.6rem}.ti-dialog .ti-edit-slot{min-height:80px}.ti-instruction{margin:.2rem 0 .5rem}.ti-feedback{margin:.4rem 0}}
+
+/* Portraits are the actual 3D models, rendered at a fixed angle. */
+.ti-icon .ti-portrait{display:block;width:34px;height:34px;object-fit:contain;pointer-events:none}
+.ti-edit-slot .ti-icon .ti-portrait{width:64px;height:64px}
+.ti-dialog .ti-edit-slot{min-height:126px}
+body.touch .ti-bar .ti-icon .ti-portrait{width:26px;height:26px}
+@media(max-height:420px){.ti-dialog .ti-edit-slot{min-height:92px}.ti-edit-slot .ti-icon .ti-portrait{width:44px;height:44px}}

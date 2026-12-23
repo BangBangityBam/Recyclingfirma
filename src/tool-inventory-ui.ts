@@ -11,18 +11,14 @@ export type ToolInventoryUIStatus={
  hidden?:boolean;
 };
 const TEXT:Record<ToolId,string>={magnet:'Magnetpistole',trap:'Rattenfalle',tablet:'Tablet'};
-const ICONS:Record<ToolId,string>={
- magnet:'M4 3v10a8 8 0 0 0 16 0V3h-5v10a3 3 0 0 1-6 0V3z M4 7h5 M15 7h5',
- trap:'M3 18h18v3H3z M5 18V8h14v10 M5 8l7-5 7 5 M9 18v-5h6v5 M12 8v5',
- tablet:'M5 2h14v20H5z M8 6h8 M8 9h8 M11 19h2',
-};
 const ns='http://www.w3.org/2000/svg';
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',label=''){
  const e=document.createElement(tag);if(cls)e.className=cls;if(label)e.textContent=label;return e;
 }
-function icon(tool:ToolSlot){
+function icon(tool:ToolSlot,images:Record<ToolId,string>){
+ if(tool){const img=element('img','ti-portrait');img.src=images[tool];img.alt='';img.draggable=false;return img;}
  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
- const path=document.createElementNS(ns,'path');path.setAttribute('d',tool?ICONS[tool]:'M8 12h8');svg.append(path);return svg;
+ const path=document.createElementNS(ns,'path');path.setAttribute('d','M8 12h8');svg.append(path);return svg;
 }
 export function slotLabel(slot:ToolSlot,deployed=false){
  return slot===null?'Leer':TEXT[slot]+(slot==='trap'&&deployed?' · Aufgestellt':'');
@@ -41,7 +37,7 @@ export class ToolInventoryUI{
  private editButtons:HTMLButtonElement[]=[];
  private live:HTMLElement;
  private bar:HTMLElement;
- constructor(private host:HTMLElement,private dialog:HTMLDialogElement,private actions:ToolInventoryUIActions){
+ constructor(private host:HTMLElement,private dialog:HTMLDialogElement,private actions:ToolInventoryUIActions,private images:Record<ToolId,string>){
   this.bar=element('div','ti-bar');this.bar.setAttribute('role','group');this.bar.setAttribute('aria-label','Werkzeug-Schnellauswahl');
   const title=element('div','ti-title','Werkzeuge');
   const edit=element('button','ti-open','I');edit.type='button';edit.setAttribute('aria-label','Inventar öffnen (I)');edit.title='Inventar öffnen (I)';edit.addEventListener('click',()=>this.actions.open());
@@ -116,7 +112,7 @@ export class ToolInventoryUI{
  }
  private renderSlot(button:HTMLButtonElement,i:number,tool:ToolSlot){
   const deployed=tool==='trap'&&this.deployed,label=slotLabel(tool,deployed);
-  button.querySelector('.ti-icon')!.replaceChildren(icon(tool));
+  button.querySelector('.ti-icon')!.replaceChildren(icon(tool,this.images));
   button.querySelector('.ti-name')!.textContent=tool?TEXT[tool]:'Leer';
   button.querySelector('.ti-state')!.textContent=deployed?'Aufgestellt':'';
   button.classList.toggle('ti-empty',tool===null);button.classList.toggle('ti-active',this.selected===i);
