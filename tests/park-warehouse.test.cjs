@@ -167,3 +167,16 @@ assert.equal(rubble.residueHeld('rubble'),1);assert(rubble.startResiduePickup('r
 assert.equal(rubble.balance('rubble').total,rubble.plant('rubble').queue+rubble.balance('rubble').released);
 assert.deepEqual(new ParkWarehouse(rubble.snapshot()).snapshot(),rubble.snapshot());
 console.log('PASS specialized truck-only rubble custody, 8-column migration, actual processing mass/stock and separate residue');
+const old9=rubble.snapshot();for(const k of ['inbound','stored','released','total','sorting'])old9[k]=old9[k].slice(0,9);delete old9.plants.tires;
+let tires=new ParkWarehouse(old9);assert.deepEqual(tires.plant('rubble'),rubble.plant('rubble'));assert.deepEqual(tires.plant('electronics'),rubble.plant('electronics'));
+assert(tires.receive(r(600,'tires',16),'driver'));const tireCargo=tires.reserveTransfer('tires','van','receipt-tires');assert.equal(tireCargo.kind,'tires');assert.equal(tires.shipment.amount,6);assert(tires.completeLoading(tireCargo));assert(tires.completeUnloading(tireCargo));assert(tires.stagePlant('tires',10));
+for(let i=0;i<16;i++){assert(tires.startPlantFirst('tires'));assert(tires.tickPlants(9));assert(tires.startPlantSecond('tires'));assert(tires.tickPlants(8));assert.equal(tires.sellPlant('tires'),38);}
+assert.equal(tires.metalHeld('tires'),16);assert.equal(tires.residueHeld('tires'),16);
+assert(tires.receive(r(601,'tires',1),'manual'));assert(tires.stagePlant('tires',1));assert(!tires.startPlantFirst('tires'));
+tires=new ParkWarehouse(tires.snapshot());const tireWorks=new Works();tireWorks.stock[0]=999999998;
+assert.equal(tires.sendPlantMetal('tires',tireWorks),1);assert.equal(tires.metalHeld('tires'),15);assert.equal(tires.sendPlantMetal('tires',tireWorks),0);
+tireWorks.stock[0]=0;assert.equal(tires.sendPlantMetal('tires',tireWorks),15);assert.equal(tires.sendPlantMetal('tires',tireWorks),0);
+assert.equal(tireWorks.stock[0],15);assert(tires.startPlantFirst('tires'));assert(tires.tickPlants(9));assert.equal(tires.metalHeld('tires'),1);assert.equal(tires.plant('tires').raw,2);assert.equal(tires.residueHeld('tires'),17);
+assert.deepEqual(new ParkWarehouse(tires.snapshot()).snapshot(),tires.snapshot());
+const invalidTire=tires.snapshot();invalidTire.plants.tires.metalSent=100;assert.equal(new ParkWarehouse(invalidTire).balance('tires').total,0);
+console.log('PASS tire split to rubber/steel/residue, capped steel stock, partial and single recovery, old nine-column migration');

@@ -1,6 +1,6 @@
 import * as T from 'three';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
-export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble';
+export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
 export type RoadPose={x:number;z:number;yaw:number};
 export type RoadAvailable=(x:number,z:number,width:number,depth:number,yaw:number,old:RoadPose)=>boolean;
@@ -13,7 +13,7 @@ export const ROAD_VEHICLES={
  truck:{width:2.42,depth:7.45,maxSpeed:7.0,seatY:2.07,seatZ:-2.75,bedY:1.13,bedZ:.53,deckDepth:5.95,reach:2.1,color:0x6c884b}
 } as const;
 const keys=Object.keys(ROAD_VEHICLES) as RoadVehicle[];
-const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble'];
+const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble','tires'];
 const validType=(value:unknown):value is RoadVehicle=>keys.includes(value as RoadVehicle);
 const validCargo=(v:unknown):v is RoadCargo=>{
  if(!v||typeof v!=='object')return false;
@@ -110,6 +110,11 @@ function cargoArt(kind:RoadCargoKind){
   for(let i=0;i<6;i++){const x=(i%2-.5)*.65,z=(Math.floor(i/2)-1)*.74;
    box(group,x,.28,z,.61,.56,.69,0xb69568);
    box(group,x,.568,z,.10,.02,.69,0x7c694e);}
+ }else if(kind==='tires'){
+  box(group,0,.08,0,1.48,.16,2.30,0x817257);
+  const tireColor=0x303634;
+  if(!MAT.has(tireColor))MAT.set(tireColor,new T.MeshLambertMaterial({color:tireColor}));
+  for(let i=0;i<12;i++){const ring=new T.Mesh(new T.TorusGeometry(.235,.086,8,20),MAT.get(tireColor)!);ring.rotation.x=Math.PI/2;ring.position.set((i%2-.5)*.72,.25+Math.floor(i/4)*.19,(Math.floor(i/2)%2-.5)*1.18);group.add(ring);}
  }else if(kind==='rubble'){
   // A heavy covered-sided bulk bin rides on the existing truck deck.
   // The deterministic mineral shapes stay within its walls and load envelope.

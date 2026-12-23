@@ -50,3 +50,7 @@ const debrisJob={id:'customer-rubble',site:'construction',vehicle:'truck',materi
 while(driverPhaseAt(debrisJob.site,debrisJob.vehicle,debrisJob.remaining,debrisJob.duration)!=='returning'&&debrisJob.remaining>0)debrisJob.remaining-=.1;
 assert(debrisJob.remaining>0);route.align(debrisJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'rubble');route.align(null);
 console.log('PASS construction driver uses dedicated mineral cargo on return');
+const tireDuration=driverTripDuration('workshop','van'),tireJob={id:'customer-tires',site:'workshop',vehicle:'van',material:'tires',amount:6,duration:tireDuration,remaining:tireDuration/3};
+while(driverPhaseAt(tireJob.site,tireJob.vehicle,tireJob.remaining,tireJob.duration)!=='returning'&&tireJob.remaining>0)tireJob.remaining-=.1;
+assert(tireJob.remaining>0);route.align(tireJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'tires');route.align(null);
+console.log('PASS workshop driver uses tire cargo on return');

@@ -26,7 +26,8 @@
     "test:park-wood": "node tests/park-warehouse.test.cjs && node tests/park-wood-game.test.cjs",
     "test:park-glass": "node tests/park-warehouse.test.cjs && node tests/park-glass-game.test.cjs",
     "test:park-electronics": "node tests/park-warehouse.test.cjs && node tests/park-electronics-game.test.cjs",
-    "test:park-rubble": "node tests/park-warehouse.test.cjs && node tests/road-fleet.test.cjs && node tests/park-rubble-game.test.cjs"
+    "test:park-rubble": "node tests/park-warehouse.test.cjs && node tests/road-fleet.test.cjs && node tests/park-rubble-game.test.cjs",
+    "test:park-tires": "node tests/park-warehouse.test.cjs && node tests/road-fleet.test.cjs && node tests/park-tires-game.test.cjs"
   },
   "keywords": [],
   "author": "",
