@@ -4,11 +4,11 @@ import type {Rect,Point} from './campus';
 import type {TransferRoute} from './park-warehouse';
 import * as T from 'three';
 import {workshopProduct,workshopHead} from './work-product';
-export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'metal'|'paper'|'assembly'|'motors'|'reserved';
+export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
  ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
- ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','reserved'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','reserved'],
+ ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','reserved'],
  ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
@@ -37,6 +37,9 @@ export const PARK_OFFICE={...PARK_PLOTS[0].entry,w:1.12,d:.64,h:1.65};
 export const PARK_WORKSHOP={...PARK_PLOTS[2].entry,w:1.12,d:.64,h:1.65};
 const parkingPlot=PARK_PLOTS[3];
 export const PARK_VEHICLE_PAD={x:parkingPlot.entry.x,z:parkingPlot.entry.z+15,w:16,d:16};
+export const PARK_SERVICE_BAY={x:PARK_WORKSHOP.x,z:PARK_WORKSHOP.z+18,w:16,d:16};
+export const PARK_SERVICE_PANEL={x:PARK_SERVICE_BAY.x+9.6,z:PARK_SERVICE_BAY.z,w:1.12,d:.64,h:1.65};
+export const PARK_FUEL_PUMP={x:PARK_SERVICE_BAY.x+12,z:PARK_SERVICE_BAY.z-3,w:.85,d:.66,h:2.1};
 export const PARK_FLEET_PANEL={x:PARK_VEHICLE_PAD.x+9,z:PARK_VEHICLE_PAD.z,w:1.12,d:.64,h:1.65};
 export const parkFleetNear=(p:Point)=>Math.abs(p.x-PARK_VEHICLE_PAD.x)<PARK_VEHICLE_PAD.w/2-1&&Math.abs(p.z-PARK_VEHICLE_PAD.z)<PARK_VEHICLE_PAD.d/2-1;
 export const PARK_FLEET_SLOTS=(['van','tow','flatbed','truck'] as const).map((key,i)=>({key,x:parkingPlot.entry.x-18+i*12,z:parkingPlot.entry.z-7,yaw:0}));
@@ -45,6 +48,10 @@ export const PARK_STORAGE={...PARK_PLOTS[5].entry,w:1.12,d:.64,h:1.65};
 export const PARK_SORT={...PARK_PLOTS[6].entry,w:1.12,d:.64,h:1.65};
 export const PARK_STORAGE_BAY={x:PARK_STORAGE.x,z:PARK_STORAGE.z+18,w:16,d:16};
 export const PARK_SORT_BAY={x:PARK_SORT.x,z:PARK_SORT.z+18,w:16,d:16};
+export const PARK_WRECK={...PARK_PLOTS[11].entry,w:1.12,d:.64,h:1.65};
+export const PARK_WRECK_BAY={x:PARK_WRECK.x,z:PARK_WRECK.z+18,w:16,d:16};
+export const PARK_WRECK_MACHINE={x:PARK_WRECK.x+10,z:PARK_WRECK.z,w:8,d:4,h:3.5};
+export let parkWreckMotion:((queue:number,progress:number,active:boolean)=>void)|undefined;
 export const PARK_PLASTIC={...PARK_PLOTS[8].entry,w:1.12,d:.64,h:1.65};
 export const PARK_PLASTIC_MACHINES=[-10,10].map((dx,i)=>({x:PARK_PLASTIC.x+dx,z:PARK_PLASTIC.z,w:7,d:2.6,h:3.35,index:i}));
 export let parkPlasticMotion:((gran:number,mold:number,granStock:number,crateStock:number)=>void)|undefined;
@@ -68,10 +75,10 @@ const inside=(r:Rect,x:number,z:number)=>x>=r.x-1e-8&&x<=r.x+r.w+1e-8&&z>=r.z-1e
 export function parkSurface(x:number,z:number){return x>=PARK.x-half&&x<=roadX(PARK.cols)+half&&z>=PARK.z-half&&z<=1.5&&surfaces.some(r=>inside(r,x,z));}
 export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.cols)&&z>=PARK.z&&z<=roadZ(PARK.rows)?PARK_PLOTS.find(p=>inside(p.lot,x,z)):undefined;}
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
-const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES];
+const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
- return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WORKSHOP,PARK_FLEET_PANEL].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
+ return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
@@ -150,7 +157,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   };
   parkMotion[m.recipe](0,0,false);
  }
- for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WORKSHOP,'FUHRPARK'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
+ for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WRECK,'AUTOVERWERTUNG'],[PARK_WORKSHOP,'FUHRPARK'],[PARK_SERVICE_PANEL,'SERVICE'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
  box(root,o.x,.19,o.z,o.w,.38,o.d,0x3f535a);
  box(root,o.x,.83,o.z,.66,1.15,.37,0x50666b);
  box(root,o.x,1.44,o.z,1.04,.42,.38,0x2d4751);
@@ -158,7 +165,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
  }
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.
- for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME']] as const){
+ for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME'],[PARK_WRECK_BAY,'12 · ALTFAHRZEUGE']] as const){
   box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.shell=true;
   for(const side of [-1,1]){box(root,bay.x+side*bay.w/2,.025,bay.z,.14,.013,bay.d,0xdcc370);box(root,bay.x,.025,bay.z+side*bay.d/2,bay.w,.013,.14,0xdcc370);}
   sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
@@ -197,6 +204,27 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   };plasticAnim[m.index](-1,0);
  }
  parkPlasticMotion=(gran,mold,a,b)=>{plasticAnim[0]?.(gran,a);plasticAnim[1]?.(mold,b);};
+ const wreck=PARK_WRECK_MACHINE,lift=new T.Group();lift.name='Autoverwertung · Hebebühne';root.add(lift);
+ box(lift,wreck.x,.19,wreck.z,wreck.w,.38,wreck.d,0x42565c);
+ for(const side of [-1,1]){box(lift,wreck.x+side*3.55,1.6,wreck.z,.28,3.2,2.8,0x687a7b);box(lift,wreck.x+side*3.55,3.3,wreck.z,.38,.32,2.8,0xc6a05f);}
+ const vehicle=new T.Group();lift.add(vehicle);
+ box(vehicle,0,.53,0,1.8,.7,3.6,0x8e7255);box(vehicle,0,1.06,-.1,1.5,.46,1.7,0x9c8565);
+ for(const side of [-1,1])for(const dz of [-1.18,1.18]){
+  const wheel=new T.Mesh(new T.CylinderGeometry(.34,.34,.24,12),new T.MeshLambertMaterial({color:0x343b3d}));wheel.rotation.z=Math.PI/2;wheel.position.set(side*.9,.35,dz);vehicle.add(wheel);
+ }
+ const platform=box(lift,wreck.x,.45,wreck.z,2.8,.15,3.9,0xa9b5b0);
+ parkWreckMotion=(queue,progress,active)=>{
+  if(!root.visible)return;
+  const h=active?.45+1.35*Math.sin(progress*Math.PI):.45;
+  platform.position.y=h;vehicle.visible=queue>0;vehicle.position.set(wreck.x,h+.08,wreck.z);
+ };parkWreckMotion(0,0,false);
+ const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
+ box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.shell=true;
+ for(const side of [-1,1]){box(root,sb.x+side*sb.w/2,.025,sb.z,.14,.013,sb.d,0xd58b51);box(root,sb.x,.025,sb.z+side*sb.d/2,sb.w,.013,.14,0xd58b51);}
+ sign(root,'03 · TANKEN / WARTUNG',sb.x,.037,sb.z+5,12,1.4,0,true);
+ box(root,pump.x,pump.h/2,pump.z,pump.w,pump.h,pump.d,0x4d696c);
+ box(root,pump.x,1.6,pump.z+.334,.49,.31,.025,0x152b2d);
+ sign(root,'KRAFTSTOFF',pump.x,1.96,pump.z+.344,.72,.19,0);
  const pad=PARK_VEHICLE_PAD;
  box(root,pad.x,.017,pad.z,pad.w,.010,pad.d,0x485c60).userData.shell=true;
  for(const side of [-1,1]){box(root,pad.x+side*pad.w/2,.025,pad.z,.14,.013,pad.d,0x77c2b5);box(root,pad.x,.025,pad.z+side*pad.d/2,pad.w,.013,.14,0x77c2b5);}
@@ -228,16 +256,19 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
   g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';g.fillText(String(p.id),X(p.entry.x),Z(p.building.z+15));
  }
  if(route){
-  const [a,b]=route==='receipt-storage'?[PARK_DROP,PARK_STORAGE_BAY]:[PARK_STORAGE_BAY,PARK_SORT_BAY];
+  const a=route.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY,b=route.endsWith('-dismantle')?PARK_WRECK_BAY:route==='receipt-storage'?PARK_STORAGE_BAY:PARK_SORT_BAY;
   // Route follows the centre of the existing frontage street, never a
   // straight line through a hall. Both endpoints are the real truck bays.
-  const street=roadZ(1);g.strokeStyle='#ffd36a';g.lineWidth=4;
-  g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(street));g.lineTo(X(b.x),Z(street));g.lineTo(X(b.x),Z(b.z));g.stroke();
+  const street=roadZ(1),targetStreet=route.endsWith('-dismantle')?roadZ(2):street,cross=roadX(5);
+  g.strokeStyle='#ffd36a';g.lineWidth=4;
+  g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(street));
+  if(targetStreet!==street){g.lineTo(X(cross),Z(street));g.lineTo(X(cross),Z(targetStreet));}
+  g.lineTo(X(b.x),Z(targetStreet));g.lineTo(X(b.x),Z(b.z));g.stroke();
   for(const point of [a,b]){g.beginPath();g.arc(X(point.x),Z(point.z),6,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  }
  if(parkSurface(player.x,player.z)&&player.z<-220){g.beginPath();g.arc(X(player.x),Z(player.z),7,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  const legend=document.createElement('div');legend.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3rem;font-size:.79rem';
  for(const p of PARK_PLOTS){const label=document.createElement('span');label.textContent=p.id+' · '+p.name+(p.status==='reserved'?' (Ausbau)':' (aktiv)');legend.append(label);}
- const note=document.createElement('p');note.textContent=(route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':'Zwischenlager 06 → Sortierzentrum 07')+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager, Sortierzentrum und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
+ const note=document.createElement('p');note.textContent=(route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':route==='storage-sort'?'Zwischenlager 06 → Sortierzentrum 07':(route.startsWith('receipt-')?'Waage 05':'Zwischenlager 06')+' → Autoverwertung 12')+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager, Sortierzentrum und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
  container.replaceChildren(title,canvas,note,legend);
 }

@@ -20,7 +20,8 @@
     "test:layout": "node tests/empire-campus.test.cjs && node tests/campus-storage.test.cjs && node tests/campus-stability.test.cjs && node tests/game.test.cjs --empire-campus && node tests/game.test.cjs --campus-storage && node tests/game.test.cjs --station-approach",
     "test:warehouse": "node tests/park-warehouse.test.cjs && node tests/park-warehouse-game.test.cjs && node tests/customer-dispatch-game.test.cjs",
     "test:park-fleet": "node tests/game.test.cjs --park-fleet",
-    "test:park-flow": "node tests/park-warehouse.test.cjs && node tests/park-receipt-transfer-game.test.cjs && node tests/park-sort-game.test.cjs && node tests/park-plastic.test.cjs && node tests/park-plastic-game.test.cjs && node tests/yard-receiving-panel.test.cjs"
+    "test:park-flow": "node tests/park-warehouse.test.cjs && node tests/park-receipt-transfer-game.test.cjs && node tests/park-sort-game.test.cjs && node tests/park-plastic.test.cjs && node tests/park-plastic-game.test.cjs && node tests/yard-receiving-panel.test.cjs",
+    "test:park-service": "node tests/park-fleet-service.test.cjs && node tests/park-fleet-service-game.test.cjs && node tests/park-warehouse.test.cjs && node tests/park-dismantle-game.test.cjs"
   },
   "keywords": [],
   "author": "",
