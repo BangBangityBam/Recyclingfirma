@@ -25,7 +25,7 @@ const defaultSites:readonly CustomerSite[]=[
  {id:'satellite',name:'Satellitenhof',x:1300,z:95}
 ];
 const vehicles:Record<string,string>={van:'Transporter',tow:'Abschleppwagen',flatbed:'Tieflader',truck:'Lkw'};
-const materials:Record<string,string>={metal:'Metall',steel:'Stahl',cardboard:'Karton',paper:'Papier',plastic:'Kunststoff',glass:'Glas',electronics:'Elektroschrott',rubble:'Bauschutt',tires:'Altreifen',aluminium:'Aluminium',aluminum:'Aluminium',mixed:'Mischschrott',bulk:'Sperrgut',bulky:'Sperrgut',wreck:'Altfahrzeug',car:'Altfahrzeug',sofa:'Sofa'};
+const materials:Record<string,string>={metal:'Metall',steel:'Stahl',cardboard:'Karton',paper:'Papier',plastic:'Kunststoff',glass:'Glas',electronics:'Elektroschrott',rubble:'Bauschutt',tires:'Altreifen',hazardous:'Versiegelte Sondermüllgebinde',aluminium:'Aluminium',aluminum:'Aluminium',mixed:'Mischschrott',bulk:'Sperrgut',bulky:'Sperrgut',wreck:'Altfahrzeug',car:'Altfahrzeug',sofa:'Sofa'};
 const css=`
 .customer-empire{margin:1.25rem 0;padding-top:1rem;border-top:1px solid #5c7674;display:grid;gap:.65rem;min-width:0;color:#f7f6f2}
 .customer-empire h3,.customer-empire h4,.customer-empire p{margin:.1rem 0}

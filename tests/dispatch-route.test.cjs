@@ -54,3 +54,7 @@ const tireDuration=driverTripDuration('workshop','van'),tireJob={id:'customer-ti
 while(driverPhaseAt(tireJob.site,tireJob.vehicle,tireJob.remaining,tireJob.duration)!=='returning'&&tireJob.remaining>0)tireJob.remaining-=.1;
 assert(tireJob.remaining>0);route.align(tireJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'tires');route.align(null);
 console.log('PASS workshop driver uses tire cargo on return');
+const sealedDuration=driverTripDuration('workshop','truck'),sealedJob={id:'customer-sealed',site:'workshop',vehicle:'truck',material:'hazardous',amount:8,duration:sealedDuration,remaining:sealedDuration/3};
+while(driverPhaseAt(sealedJob.site,sealedJob.vehicle,sealedJob.remaining,sealedJob.duration)!=='returning'&&sealedJob.remaining>0)sealedJob.remaining-=.1;
+assert(sealedJob.remaining>0);route.align(sealedJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'sealed');route.align(null);
+console.log('PASS driver uses sealed containers for special-waste pickup');

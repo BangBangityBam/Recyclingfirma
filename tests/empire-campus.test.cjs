@@ -20,7 +20,7 @@ for(const a of PARK_PLOTS){
  assert(!yardInside(a.entry.x,a.entry.z+4,true,.3,true,false),'locked industry bypass');
 }
 for(const a of PARK_ROADS)for(const b of PARK_ROADS)if(a!==b)assert(!overlap(a,b),'stacked roadway surfaces');
-assert.equal(PARK_BUILDINGS.length,16);assert.equal(PARK_TERMINALS.length,4);
+assert.equal(PARK_BUILDINGS.length,17);assert.equal(PARK_TERMINALS.length,4);
 const roadOk=(x,z,yaw,s)=>{
  const c=Math.cos(yaw),sn=Math.sin(yaw);
  for(const u of [-s.width/2,0,s.width/2])for(const v of [-s.depth/2,0,s.depth/2]){

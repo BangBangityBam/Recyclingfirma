@@ -180,3 +180,26 @@ assert.equal(tireWorks.stock[0],15);assert(tires.startPlantFirst('tires'));asser
 assert.deepEqual(new ParkWarehouse(tires.snapshot()).snapshot(),tires.snapshot());
 const invalidTire=tires.snapshot();invalidTire.plants.tires.metalSent=100;assert.equal(new ParkWarehouse(invalidTire).balance('tires').total,0);
 console.log('PASS tire split to rubber/steel/residue, capped steel stock, partial and single recovery, old nine-column migration');
+let hazard=new ParkWarehouse();
+assert(hazard.receive(r(700,'electronics',8),'driver'));assert(hazard.stagePlant('electronics',8));
+for(let i=0;i<8;i++){assert(hazard.startPlantFirst('electronics'));assert(hazard.tickPlants(8));}
+assert.equal(hazard.residueHeld('electronics'),8);assert.equal(hazard.transferAmount('hazardous','van','electronics-hazardous'),0);
+const sealed=hazard.reserveTransfer('hazardous','truck','electronics-hazardous');assert.equal(sealed.kind,'sealed');
+assert.equal(hazard.residueHeld('electronics'),8);assert.equal(hazard.balance('hazardous').total,0);assert.equal(hazard.balance('hazardous').transit,0);assert(!hazard.startResiduePickup('electronics'));
+let rewind=new ParkWarehouse(hazard.snapshot());assert.equal(rewind.residueHeld('electronics'),8);assert.equal(rewind.balance('hazardous').total,0);assert.equal(rewind.shipment,null);
+assert(hazard.cancelLoading());assert.equal(hazard.residueHeld('electronics'),8);assert(hazard.reserveTransfer('hazardous','truck','electronics-hazardous'));
+assert(hazard.completeLoading(sealed));assert(!hazard.completeLoading(sealed));assert.equal(hazard.residueHeld('electronics'),0);assert.equal(hazard.plant('electronics').residueInternalOut,8);assert.equal(hazard.balance('hazardous').total,8);assert.equal(hazard.balance('hazardous').transit,8);
+hazard=new ParkWarehouse(hazard.snapshot());assert.deepEqual(hazard.transferCargo,sealed);assert(hazard.completeUnloading(sealed));assert(!hazard.completeUnloading(sealed));assert.equal(hazard.plant('hazardous').queue,8);
+assert(hazard.startPlantFirst('hazardous'));assert(hazard.tickPlants(6));assert(hazard.startPlantSecond('hazardous'));assert(hazard.tickPlants(8));assert.equal(hazard.sellPlant('hazardous'),0);assert(hazard.handoverHazardous());assert(!hazard.handoverHazardous());assert.equal(hazard.plant('hazardous').sold,1);
+assert.equal(hazard.balance('hazardous').total,hazard.plant('hazardous').queue+hazard.balance('hazardous').released);
+assert.deepEqual(new ParkWarehouse(hazard.snapshot()).snapshot(),hazard.snapshot());
+assert(hazard.receive(r(701,'electronics',1),'driver'));assert(hazard.stagePlant('electronics',1));assert(hazard.startPlantFirst('electronics'));assert(hazard.tickPlants(8));
+assert(hazard.reserveTransfer('hazardous','truck','electronics-hazardous'));assert(hazard.completeLoading(sealed));assert(hazard.recoverShipment());assert.equal(hazard.balance('hazardous').inbound,1);assert.equal(hazard.residueHeld('electronics'),0);
+console.log('PASS source-to-sealed-cargo atomic custody, reservation rollback, reload, duplicate prevention, no sale, recovery to controlled inbound');
+assert.equal(hazard.store('hazardous',1),0);assert.equal(hazard.balance('hazardous').inbound,1);
+assert.equal(hazard.transferAmount('hazardous','truck','receipt-hazardous'),1);
+const nearFull=new ParkWarehouse();assert(nearFull.receive(r(710,'hazardous',18),'driver'));assert(nearFull.stagePlant('hazardous',18));assert(nearFull.receive(r(711,'electronics',4),'manual'));assert(nearFull.stagePlant('electronics',4));for(let i=0;i<4;i++){assert(nearFull.startPlantFirst('electronics'));assert(nearFull.tickPlants(8));}
+assert.equal(nearFull.transferAmount('hazardous','truck','electronics-hazardous'),2);assert(nearFull.reserveTransfer('hazardous','truck','electronics-hazardous'));assert.equal(nearFull.plantFree('hazardous'),0);
+assert(nearFull.receive(r(712,'hazardous',1),'driver'));assert(!nearFull.stagePlant('hazardous',1));assert(!nearFull.completeLoading({...sealed,kind:'boxes'}));assert(nearFull.completeLoading(sealed));assert(nearFull.completeUnloading(sealed));assert.equal(nearFull.plant('hazardous').queue,20);assert.equal(nearFull.residueHeld('electronics'),2);
+assert.equal(nearFull.transferAmount('hazardous','truck','electronics-hazardous'),0);
+console.log('PASS reserved destination capacity prevents oversubscription by competing controlled receipt');

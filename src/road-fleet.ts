@@ -1,6 +1,6 @@
 import * as T from 'three';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
-export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires';
+export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
 export type RoadPose={x:number;z:number;yaw:number};
 export type RoadAvailable=(x:number,z:number,width:number,depth:number,yaw:number,old:RoadPose)=>boolean;
@@ -13,13 +13,13 @@ export const ROAD_VEHICLES={
  truck:{width:2.42,depth:7.45,maxSpeed:7.0,seatY:2.07,seatZ:-2.75,bedY:1.13,bedZ:.53,deckDepth:5.95,reach:2.1,color:0x6c884b}
 } as const;
 const keys=Object.keys(ROAD_VEHICLES) as RoadVehicle[];
-const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble','tires'];
+const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble','tires','sealed'];
 const validType=(value:unknown):value is RoadVehicle=>keys.includes(value as RoadVehicle);
 const validCargo=(v:unknown):v is RoadCargo=>{
  if(!v||typeof v!=='object')return false;
  const c=v as RoadCargo;
  return typeof c.jobId==='string'&&c.jobId.length>0&&c.jobId.length<=100&&validType(c.vehicle)&&kinds.includes(c.kind)&&
-  (c.kind==='wreck'?c.vehicle==='tow':c.kind==='car'?c.vehicle==='flatbed':(c.kind==='bulk'||c.kind==='rubble')?c.vehicle==='truck':c.vehicle==='van'||c.vehicle==='truck');
+  (c.kind==='wreck'?c.vehicle==='tow':c.kind==='car'?c.vehicle==='flatbed':(c.kind==='bulk'||c.kind==='rubble'||c.kind==='sealed')?c.vehicle==='truck':c.vehicle==='van'||c.vehicle==='truck');
 };
 const clamp=(v:number,l:number,h:number)=>Math.min(h,Math.max(l,v));
 const normYaw=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
@@ -110,6 +110,11 @@ function cargoArt(kind:RoadCargoKind){
   for(let i=0;i<6;i++){const x=(i%2-.5)*.65,z=(Math.floor(i/2)-1)*.74;
    box(group,x,.28,z,.61,.56,.69,0xb69568);
    box(group,x,.568,z,.10,.02,.69,0x7c694e);}
+ }else if(kind==='sealed'){
+  box(group,0,.10,0,1.84,.20,2.32,0x596b70);
+  for(let i=0;i<6;i++){const x=(i%2-.5)*.80,z=(Math.floor(i/2)-1)*.70;
+   box(group,x,.46,z,.72,.52,.63,0xc79a48);box(group,x,.76,z,.76,.10,.67,0x555d5d);box(group,x,.53,z+.32,.42,.21,.016,0xf0d27b);
+  }
  }else if(kind==='tires'){
   box(group,0,.08,0,1.48,.16,2.30,0x817257);
   const tireColor=0x303634;

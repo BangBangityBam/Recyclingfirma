@@ -69,3 +69,6 @@ for(const type of ['van','truck']){
  assert(tireVan.cargo.kind==='tires');const restore=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});assert(restore.restore(tireVan.serialize(),all));assert.equal(restore.cargo.kind,'tires');
 }
 console.log('PASS tire stacks fit van and truck, separate persisted cargo type');
+const sealedTruck=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});assert(!sealedTruck.startLoad({jobId:'sealed',kind:'sealed',vehicle:'van'},all));assert(sealedTruck.select('truck',all,{x:0,z:0,yaw:0}));assert(sealedTruck.startLoad({jobId:'sealed',kind:'sealed',vehicle:'truck'},all));for(let i=0;i<80;i++)sealedTruck.advanceCargo(.1);assert.equal(sealedTruck.cargo.kind,'sealed');
+const sealedBounds=new T.Box3().setFromObject(sealedTruck.model);assert(sealedBounds.max.x-sealedBounds.min.x<=sealedTruck.spec.width+.1);assert(sealedBounds.max.z-sealedBounds.min.z<=sealedTruck.spec.depth+.1);
+console.log('PASS sealed container truck-only cargo within footprint');
