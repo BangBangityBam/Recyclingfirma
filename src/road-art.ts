@@ -6,7 +6,7 @@ export const roadSurface=(floor:T.Mesh,index:number):Surface=>{
  const w=floor.scale.x,d=floor.scale.z;
  return {x:floor.position.x-w/2,z:floor.position.z-d/2,w,d,index};
 };
-const asphalt=0x4c565b,concrete=0x869395,white=0xe4ded0;
+const asphalt=0x364c60,concrete=0x95acb4,white=0xe4ded0;
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 const coreWidth=5.25;
 export function roadBands(s:Surface){
@@ -48,8 +48,8 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   // Expansion joints and subtle alternating slabs on the pedestrian shoulders.
   for(let u=x;u<x+w;u+=2.15){
    for(const [a,b] of [[z,band.lo],[band.hi,z+d]]){
-    rect(u,a,Math.min(2.12,x+w-u),b-a,Math.floor((u-x)/2.15)%2?'#929b9d':'#98a2a1');
-    rect(u,a,.035,b-a,'#58686d');
+    rect(u,a,Math.min(2.12,x+w-u),b-a,Math.floor((u-x)/2.15)%2?'#9bb3bc':'#a5bbc2');
+    rect(u,a,.035,b-a,'#597686');
     rect(u+.036,a,.025,b-a,'#c2cbca');
    }
   }
@@ -69,7 +69,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   // Only the upward face has road UVs; vertical exposed edges are concrete.
   floor.material=[base,base,top,base,base,base];
   // Trees beyond the perimeter, leaving both side roads open.
-  const trees=new T.InstancedMesh(new T.ConeGeometry(1,1,7),new T.MeshLambertMaterial(),64);
+  const trees=new T.InstancedMesh(new T.SphereGeometry(.5,10,7).scale(2,1,2),new T.MeshLambertMaterial(),64);
   let n=0;
   for(const zz of [-2,15])for(let xx=Math.max(12,x);xx<x+w;xx+=2.6){
    if(n+2>64||(zz<0?xx<24:xx>32&&xx<48)||xx-1.8<HALL.maxX+.16&&xx+1.8>HALL.minX&&zz+1.8>HALL.minZ&&zz-1.8<HALL.maxZ)continue;
@@ -77,7 +77,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
    for(const j of [0,1]){
     const r=1.8-j*.48;
     trees.setMatrixAt(n,new T.Matrix4().makeScale(r,h*.79,r).setPosition(xx,h*(.35+j*.26),zz+Math.sin(xx)));
-    trees.setColorAt(n++,new T.Color(j?0x4a9378:0x25665a));
+    trees.setColorAt(n++,new T.Color(j?0x4ebd83:0x207566));
    }
   }
   trees.count=n;groups[i].add(trees);

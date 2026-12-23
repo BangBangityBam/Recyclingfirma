@@ -1,3 +1,4 @@
+import {clientFront} from './park-finish';
 // The outside region is a real drivable road network, not a teleport or
 // a menu. Distances are kilometres along its axis-aligned centreline.
 import type * as T from 'three';
@@ -76,7 +77,7 @@ export function outsideSpace(x:number,z:number,margin=0):boolean|null{
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
-export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
+export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false){
  root.name='Außenwelt · Kundenstrecken';root.userData.exterior=true;
  // Continuous land under the visible travel corridor (rendering only;
  // traffic and loose-item physics are confined to actual paved surfaces).
@@ -89,13 +90,14 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
   const mesh=solid?solid(x,-.20,z,r.w,.4,r.d,c).mesh:box(root,x,-.20,z,r.w,.4,r.d,c);
   root.add(mesh);mesh.userData.shell=true;
  }
- for(const r of roadRects)floor(r,0x59656b);
+ for(const r of roadRects)floor(r,0x364c60);
  floor(ROAD_DEPOT_LOT,0x87938e);floor(DRIVER_DEPOT_LOT,0x87938e);
  for(const site of CUSTOMER_SITES){
   floor(site.lot,site.lotColor);
   for(const b of site.buildings){
    // Actual physical collider is installed by fitObstacles, with exactly
    // the same footprint/height as this visible simple shell.
+   if(webgl){clientFront(root,box,b,site.id,site.z<site.roadZ);continue;}
    box(root,b.x,b.h/2,b.z,b.w,b.h,b.d,b.color);
    box(root,b.x,b.h-.15,b.z,b.w,.30,b.d,0x49565a);
    const front=b.z+(site.z<site.roadZ?1:-1)*(b.d/2+.015);

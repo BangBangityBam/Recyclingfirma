@@ -1,3 +1,4 @@
+import {worksFront,bayPaint} from './park-finish';
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
 import type {Rect,Point} from './campus';
@@ -110,44 +111,48 @@ export function parkBlocked(x:number,z:number,margin:number){
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
 type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,yaw:number,flat?:boolean)=>void;
-export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
+export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,webgl=false){
  root.name='Industriepark · Masterplan';parkMotion.length=0;
  const slab=(r:Rect,c:number)=>{const m=solid(r.x+r.w/2,-.20,r.z+r.d/2,r.w,.4,r.d,c).mesh;root.add(m);m.userData.shell=true;};
  // Keep the base landscape below the pavement. No z-fighting and no voids.
  box(root,PARK.x+PARK.cols*PARK.dx/2,-.67,PARK.z+PARK.rows*PARK.dz/2,PARK.cols*PARK.dx+36,.45,PARK.rows*PARK.dz+36,0x849578).userData.shell=true;
  box(root,PARK_ACCESS_X,-.67,-113,24,.45,234,0x849578).userData.shell=true;
  for(const r of PARK_ROADS){
-  slab(r,0x4d595e);
+  slab(r,0x364c60);
   const horizontal=r.w>r.d,len=horizontal?r.w:r.d;
   // One restrained line along each road edge; intersection paint stops.
   if(horizontal){
    for(let col=0;col<PARK.cols;col++){
     const a=roadX(col)+half,b=roadX(col+1)-half,c=(a+b)/2;
-    for(const side of [-1,1])box(root,c,.008,r.z+r.d/2+side*5.35,b-a,.012,.12,0xd8d7cb).userData.shell=true;
-    for(let u=a+5;u<b-2;u+=9)box(root,u,.008,r.z+r.d/2,3,.012,.13,0xd8d7cb).userData.shell=true;
+    for(const side of [-1,1])box(root,c,.008,r.z+r.d/2+side*5.35,b-a,.012,.12,0xfff1c9).userData.shell=true;
+    for(let u=a+5;u<b-2;u+=9)box(root,u,.008,r.z+r.d/2,3,.012,.13,0xfff1c9).userData.shell=true;
    }
   }else{
-   for(const side of [-1,1])box(root,r.x+r.w/2+side*5.35,.008,r.z+len/2,.12,.012,len,0xd8d7cb).userData.shell=true;
-   for(let u=5;u<len-2;u+=9)box(root,r.x+r.w/2,.008,r.z+u,.13,.012,3,0xd8d7cb).userData.shell=true;
+   for(const side of [-1,1])box(root,r.x+r.w/2+side*5.35,.008,r.z+len/2,.12,.012,len,0xfff1c9).userData.shell=true;
+   for(let u=5;u<len-2;u+=9)box(root,r.x+r.w/2,.008,r.z+u,.13,.012,3,0xfff1c9).userData.shell=true;
   }
  }
  const categoryColor:Record<string,number>={'Verwaltung':0x56788c,'Service':0x617d72,'Logistik':0x977942,'Verarbeitung':0x587c82,'Produktion':0x736687};
  for(const p of PARK_PLOTS){
   const {lot,apron,building:b,entry}=p;
-  slab(lot,0xa3aaa4);
+  slab(lot,0x97aeb4);
   // Aprons and walk lanes are flush paint, not raised steps.
-  box(root,apron.x+apron.w/2,.004,apron.z+apron.d/2,apron.w,.006,apron.d,0x909b99).userData.shell=true;
+  box(root,apron.x+apron.w/2,.004,apron.z+apron.d/2,apron.w,.006,apron.d,0x718ca0).userData.shell=true;
   box(root,p.walk.x+p.walk.w/2,.004,p.walk.z+p.walk.d/2,p.walk.w,.006,p.walk.d,0xc6c9bb).userData.shell=true;
   const color=categoryColor[p.category];
   if(p.status==='parking'){
+   if(webgl)bayPaint(root,entry.x,entry.z-7);
    sign(root,'04 · FAHRZEUGPARKPLATZ',entry.x,.024,b.z+2,24,1.45,0,true);
    for(const slot of PARK_FLEET_SLOTS){for(const side of [-1,1])box(root,slot.x+side*4,.008,slot.z,.10,.012,10,0xd6c486);box(root,slot.x,.008,slot.z-5,8,.012,.10,0xd6c486);}
   }else if(p.status!=='reserved'){
    const x=b.x+b.w/2,z=b.z+b.d/2,h=p.status==='office'?5.5:8.5;
-   box(root,x,h/2,z,b.w,h,b.d,color).name='Halle '+p.id;
-   box(root,x,h+.18,z,b.w,.36,b.d,0x3a4e59);
-   // All signage and shutters are inside the same footprint.
-   for(const u of [-12,0,12]){box(root,x+u,1.95,b.z+b.d-.018,6,3.9,.032,0x42545f);box(root,x+u,4.14,b.z+b.d-.016,6.2,.32,.032,0xc9cfc8);}
+   if(webgl)worksFront(root,box,x,z,h,p.id,p.status);
+   else{
+    box(root,x,h/2,z,b.w,h,b.d,color).name='Halle '+p.id;
+    box(root,x,h+.18,z,b.w,.36,b.d,0x3a4e59);
+    // All signage and shutters are inside the same footprint.
+    for(const u of [-12,0,12]){box(root,x+u,1.95,b.z+b.d-.018,6,3.9,.032,0x42545f);box(root,x+u,4.14,b.z+b.d-.016,6.2,.32,.032,0xc9cfc8);}
+   }
    sign(root,String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase(),x,h-.48,b.z+b.d+.025,28,1.05,0);
   }else{
    // Floor outlines and a small, non-obstructive ground sign identify
@@ -162,7 +167,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   // Delineated staging bays, parallel to their hall rather than random props.
   for(const side of [-1,1])for(let i=0;i<3;i++){
    const x=entry.x+side*(5+i*5);
-   box(root,x,.013,apron.z+apron.d/2,.10,.008,apron.d-3,0xe0c179).userData.shell=true;
+   box(root,x,.013,apron.z+apron.d/2,.10,.008,apron.d-3,0xffce66).userData.shell=true;
   }
  }
  // Visible production equipment on each active hall's service apron.

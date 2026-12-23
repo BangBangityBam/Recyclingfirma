@@ -452,7 +452,7 @@ if(productionLayout.industry)for(const [zone,paint] of [[C_METAL,0x788582],[C_RE
 const industryFloor=solid(60.55,-.2,7.66,25.13,.40,10.98,0x747e78);industryScene.add(industryFloor.mesh);
 const industryGate=solid(INDUSTRY_GATE_X,2.65,GATE_Z,.30,5.3,5.2,0x596155);
 depotScene.add(industryGate.mesh);gateSigns(depotScene,INDUSTRY_GATE_X,'INDUSTRIEHOF','UMSCHLAGLAGER');
-laneDashes(industryScene,box,GATE_Z,productionLayout.industry?[[48.4,72.55,0]]:[[48.4,53.10,0],[58.17,64.02,0]]);
+laneDashes(industryScene,box,GATE_Z,[[48.4,53.10,0],[58.17,64.02,0],[69.85,72.55,0]]);
 for(const z of [3.14,10.96])box(depotScene,INDUSTRY_GATE_X,2.65,z,.27,5.25,1.94,0x4b5957);
 for(const z of [2.23,13.09])box(industryScene,60.55,.79,z,24.86,.12,.13,0x4d5b56);
 for(const z of [2.23,13.09])for(let x=49;x<=73;x+=4)box(industryScene,x,.5,z,.14,1,.14,0x4d5b56);
@@ -599,8 +599,8 @@ const mini=new SortMini(box,(cash,won)=>{
  persist();sound.play(won?'tick_3':'tick_1',.66,0,won?1.28:.85);
 });
 const lineArt=buildCampus([yardScene,depotScene,industryScene],phys,fullHall);
-const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid);
-const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate);
+const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid,fullHall);
+const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate,fullHall);
 for(const [i,update] of parkMotion.entries()){const old=workMotion[i];workMotion[i]=(progress,stock,active=progress>0)=>{old?.(progress,stock,active);update(progress,stock,active);};}
 buildCompactStorage([yardScene,depotScene,industryScene],fullHall);
 const atmosphere=new Atmosphere(scene,skyDome,hemisphere,sun,[yardScene,depotScene,industryScene],fullHall);
