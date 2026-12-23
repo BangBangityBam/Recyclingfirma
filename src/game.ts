@@ -14,7 +14,7 @@ import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
 import type {MobileCrane} from './mobile-crane';
 import {buildCampus,workMotion} from './campus-art';
-import {terminal,selection} from './terminal';
+import {terminal,selection,meter} from './terminal';
 import {districts,docks,sectorAt,type Dock} from './campus';
 import {concrete,fitHall,contactShadows} from './hall-art';
 import {wayfindingSign,laneDashes} from './wayfinding';
@@ -836,10 +836,13 @@ cartonSwitch.visible=!!save.cartonAuto;
 const barriers=phys.bodies.filter(b=>b.type===P.Body.STATIC&&b.shapes.length===1&&
  b.shapes[0] instanceof P.Box&&b.position.y>0&&b.quaternion.w===1);
 for(const wall of barriers)wall.updateAABB();
-type Terminal=ReturnType<typeof terminal>&{labels:Partial<Record<UpgradeKey,string>>,recipe?:number};
+type Terminal=ReturnType<typeof terminal>&{labels:Partial<Record<UpgradeKey,string>>,recipe?:number,gauge?:ReturnType<typeof meter>};
 const terminals:Terminal[]=[];
 function stationScreen(parent:T.Object3D,x:number,z:number,yaw:number,name:string,labels:Terminal['labels'],recipe?:number){
- terminals.push({...terminal(parent,x,z,yaw,name),labels,recipe});
+ const t:Terminal={...terminal(parent,x,z,yaw,name),labels,recipe};
+ if(labels.size||labels.cartonAuto||labels.belt||labels.depotPress||labels.carPress)
+  t.gauge=meter(t.face.parent!,0,2.025);
+ terminals.push(t);
 }
 const back=Math.PI,west=-back/2;
 stationScreen(scene,-1.22,-5.02,0,'Metallpresse',{size:'Volumen',speed:'Tempo',auto:'Automatik'});
@@ -849,7 +852,7 @@ stationScreen(scene,5.6,-8.2,0,'Sortierband',{belt:'Bauen'});
 stationScreen(scene,8.25,-8.5,0,'Sammler',{collector:'Roboter'});
 stationScreen(scene,-7.5,-7.8,0,'Förderband',{bandbau:'Werkbank'});
 stationScreen(scene,-9.23,-1.12,-west,'Werkzeuge',{magnet:'Magnetstärke',tablet:'Tablet'});
-stationScreen(scene,9.35,4.59,west,'Rollwagen',{cart:'Kaufen'});
+stationScreen(scene,9.35,5.15,west,'Rollwagen',{cart:'Kaufen'});
 stationScreen(scene,-7.9,9.22,back,'Gully',{trap:'Lebendfalle'});
 stationScreen(yardScene,16.72,10,back,'Fuhrpark',{utility:'Transporter',pickup:'Pickup',utilityBed:'Ladefläche'});
 stationScreen(yardScene,13.46,10,back,'Hofhelfer',{helper:'Einstellen',helperRack:'Doppelgriff'});
@@ -857,7 +860,7 @@ stationScreen(depotScene,33.55,9.55,back,'Lagerpresse',{depotPress:'Bauen',depot
 stationScreen(industryScene,71.18,8.54,back,'Kfz-Presse',{carPress:'Bauen'});
 stationScreen(industryScene,60.86,3.47,0,'Sortierspiel',{miniUpgrade:'Tempo'});
 stationScreen(industryScene,56.12,11.71,back,'Sperrgut',{bulkLicense:'Krallenkräne'});
-stationScreen(scene,GATE_X-.58,3.45,west,'Anlieferhof',{yard:'Öffnen'});
+stationScreen(scene,GATE_X-.58,3.45,west,'Hof A · Anlieferhof',{yard:'Hof A öffnen'});
 stationScreen(yardScene,DEPOT_GATE_X-.5,3.45,west,'Umschlaglager',{depot:'Öffnen'});
 stationScreen(depotScene,INDUSTRY_GATE_X-.5,3.45,west,'Industriehof',{industry:'Öffnen'});
 recipes.forEach((r,i)=>{
@@ -865,6 +868,20 @@ recipes.forEach((r,i)=>{
  stationScreen([yardScene,depotScene,industryScene][zone],a.x+7,i===2?a.z-.34:a.z+a.d+.34,i===2?back:0,r.building,{},i);
 });
 stationScreen(industryScene,220,-1,west,'Windpark',{},4);
+const yardTerminal=terminals.find(t=>t.labels.yard)!;
+const displayFor=(key:UpgradeKey)=>terminals.find(t=>t.labels[key])!.gauge!;
+const pressMeter=displayFor('size'),paperMeter=displayFor('cartonAuto'),beltMeter=displayFor('belt');
+const depotMeter=displayFor('depotPress'),carMeter=displayFor('carPress');
+const fiberMeter=meter(fiberLine.root,0,2.21,.53),plasticMeter=meter(plasticLine.root,0,2.21,.53);
+function refreshMeters(){
+ pressMeter.show(volume,capacity(),!!cycle);
+ paperMeter.show(paperLine.load.length,paperLine.capacity,paperLine.running);
+ beltMeter.show(sorter.volume,save.belt?sorter.capacity:0,sorter.moving,sorter.blocked);
+ depotMeter.show(depotPress.volume,save.depotPress?depotPress.capacity:0,depotPress.running);
+ carMeter.show(save.carPress&&loadedWreck()?1:0,save.carPress?1:0,carTime>0);
+ fiberMeter.show(fiberLine.queue.length,fiberLine.capacity,fiberLine.running);
+ plasticMeter.show(plasticLine.queue.length,plasticLine.capacity,plasticLine.running);
+}
 const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
@@ -1089,7 +1106,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v98';
+q('gameTitle').textContent='RECYCLINGHALLE · v99';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q wirft.';
@@ -1102,7 +1119,7 @@ const paused=()=>workDialog.open||yardPlan.open||helperMenu.open||bulkMenu.open|
 let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
 function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;}
 function playAreaReveal(key:'yard'|'depot'|'industry'){
- clearInput();shop.close();
+ clearInput();shop.close();q('yardBeacon').hidden=q('yardGuide').hidden=true;
  const area=key==='industry'?industryScene:key==='depot'?depotScene:yardScene, door=key==='industry'?industryGate:key==='depot'?depotGate:gate, x=door.mesh.position.x;
  area.visible=false;exitDoor(door,0);
  exitCam.position.set(x-5.73,2.34,GATE_Z);exitCam.lookAt(x,2.55,GATE_Z);
@@ -1178,6 +1195,20 @@ function openPlan(){
 q('planButton').onclick=openPlan;
 q('closePlan').onclick=closePlan;
 q('clearGoal').onclick=()=>{destination=undefined;closePlan();};
+function guideYard(){
+ const badge=q('yardBeacon'),guide=q('yardGuide');
+ badge.hidden=true;
+ if(save.yard||save.cash<45||!stage(save,works,'yard').ready||pets.carrying||paused()||buildingBelt||cart.pushing||tabletHeld)return;
+ const target=yardTerminal.center;
+ const dir=forward(),route=routeTo(pos,target,Math.atan2(-dir.x,-dir.z));
+ guide.hidden=false;
+ q('yardNeedle').style.transform='rotate('+route.angle+'rad)';
+ q('yardGoalName').textContent='Bildschirm links am Tor A · '+route.metres+' m';
+ const p=target.clone().add(V(0,.59,0)).project(camera);
+ if(p.z<1&&p.z>-1&&Math.abs(p.x)<.84&&Math.abs(p.y)<.82){
+  badge.style.left=(50+50*p.x)+'%';badge.style.top=(50-50*p.y)+'%';badge.hidden=false;
+ }
+}
 function guideToLine(){
  const el=q('yardGuide');
  el.hidden=!destination;
@@ -1262,7 +1293,7 @@ lookInput.oninput=()=>{prefs.sensitivity=Number(lookInput.value);refreshPrefs(tr
 bobInput.onchange=()=>{prefs.bob=bobInput.checked;refreshPrefs(true);};
 lowResInput.onchange=()=>{prefs.lowRes=lowResInput.checked;resize();refreshPrefs(true);};refreshPrefs();
 function markFocus(){
- if(document.pointerLockElement===q('view'))hadPointer=true;
+ if(document.pointerLockElement===q('view')){dragLook=null;hadPointer=true;}
  else if(hadPointer){hadPointer=false;showPause();}
 }
 let hadPointer=false;
@@ -2039,10 +2070,11 @@ function steelCount(){
  s.body.position.x>STEEL_BAY.minX&&s.body.position.x<STEEL_BAY.maxX&&s.body.position.z>STEEL_BAY.minZ&&s.body.position.z<STEEL_BAY.maxZ).length;
 }
 const carPressAimed=()=>!!save.carPress&&aimed(carPanel,2.85);
+function loadedWreck(){return carLoad??items.find(s=>isWreck(s.kind)&&!s.gone&&s.mode==='loose'&&
+   Math.hypot(s.body.position.x-CAR_BAY.x,s.body.position.z-CAR_BAY.z)<.92&&s.body.position.y<1.15);}
 function handleCarPress(){
  if(carTime>0){msg('Die Kfz-Presse läuft.');return;}
- const wreck=carLoad??items.find(s=>isWreck(s.kind)&&!s.gone&&s.mode==='loose'&&
-   Math.hypot(s.body.position.x-CAR_BAY.x,s.body.position.z-CAR_BAY.z)<.92&&s.body.position.y<1.15);
+ const wreck=loadedWreck();
  if(wreck){
   if(wreck.mode==='loose')phys.removeBody(wreck.body);
   carLoad=wreck;wreck.mode='carPress';wreck.mesh.position.copy(carBed);
@@ -2919,7 +2951,7 @@ function handFocus(enabled=true,onlyLoad=false){
  const station=enabled&&!buffer?stationTarget():null;
  const bay=enabled?loadBay(station,buffer??null):null;
  const hit=enabled&&!onlyLoad?aimHand():null;
- if(!bay?.items.length)return {buffer,station,bay,hit,item:null};
+ if(!bay?.items.length)return {buffer,station,bay,hit,item:null,direct:false};
  // Prefer actual visible geometry. With no mesh hit, prioritise the sorting error.
  handRaycaster.set(camera.position,forward());handRaycaster.far=4.6;
  let direct:Scrap|null=null,distance=Infinity;
@@ -2929,8 +2961,8 @@ function handFocus(enabled=true,onlyLoad=false){
   if(handHits.length&&handHits[0].distance<distance){direct=item;distance=handHits[0].distance;}
  }
  const wrong=bay.material&&bay.items.findLast(s=>s.material!==bay.material);
- if(hit&&hit.distance<distance)return {buffer,station,bay,hit,item:null};
- return {buffer,station,bay,hit:null,item:direct||wrong||bay.items.at(-1)!};
+ if(hit&&hit.distance<distance)return {buffer,station,bay,hit,item:null,direct:false};
+ return {buffer,station,bay,hit:null,distance,direct:!!direct,item:direct||wrong||bay.items.at(-1)!};
 }
 function retrieveLoad(side?:Hand,focus?:ReturnType<typeof handFocus>){
  if(pets.carrying||!running||paused()||buildingBelt||tabletHeld||tool||clawActive||crane.working||utility.driving||cart.pushing)return;
@@ -3134,11 +3166,16 @@ function aimTerminal(){
  let best:Terminal|undefined;
  screenRay.set(camera.position,forward());screenRay.far=3.1;
  for(const t of terminals){
-  if(!t.parent.visible||camera.position.distanceToSquared(t.center)>12)continue;
-  const hit=screenRay.intersectObject(t.face,false)[0];
+  if(!t.parent.visible||camera.position.distanceToSquared(t.center)>15)continue;
+  t.gauge?.face.updateWorldMatrix(true,false);
+  const hit=screenRay.intersectObject(t.face,false)[0]??
+   (t.gauge?.root.visible?screenRay.intersectObject(t.gauge.face,false)[0]:undefined);
   if(hit){best=t;screenRay.far=hit.distance;}
  }
- if(best&&handMode()&&(aimHand()?.distance??Infinity)<screenRay.far)return;
+ if(best&&handMode()){
+  const target=handFocus();
+  if((target.hit?.distance??Infinity)<screenRay.far||target.direct&&(target.distance??Infinity)<screenRay.far)return;
+ }
  return best;
 }
 const highlight=selection(scene,fullHall);
@@ -3146,8 +3183,8 @@ function updateSelection(){
  const enabled=running&&!paused()&&handMode()&&held.length<2&&!pets.carrying&&!petAimed()&&
   (held.length||!gripAimed())&&!aimTerminal();
  if(!enabled){highlight();return;}
- const {hit,item,bay}=handFocus();
- highlight(hit?.pile?bulkPile.visiblePiece(hit.pile):hit?.scrap?.mesh??(!bay?.busy?item?.mesh:undefined));
+ const {hit,item,bay,direct}=handFocus();
+ highlight(hit?.pile?bulkPile.visiblePiece(hit.pile):hit?.scrap?.mesh??(direct&&!bay?.busy?item?.mesh:undefined));
 }
 function purchaseTip(key:UpgradeKey){
  const tips:Record<UpgradeKey,string>={
@@ -3457,19 +3494,23 @@ view.onpointerdown=e=>{
  if(e.pointerType==='mouse'||(!touch&&!e.pointerType)){
   if(e.button!==0&&e.button!==2)return;
   e.preventDefault();
-  if(!touch&&!document.pointerLockElement)lock();
   const manual=handMode();
   if(manual)useHand(e.button===0?0:1);
   if(e.button===0){
    if(!manual)interact(true);
-   if(document.pointerLockElement!==view){dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;view.setPointerCapture?.(e.pointerId);}
+   if(!paused()&&!document.pointerLockElement){
+    dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+    // Pointer capture is unavailable while the browser grants a mouse lock.
+    try{view.setPointerCapture?.(e.pointerId);}catch{dragLook=null;}
+   }
   }else if(!manual)drop(false);
+  if(!paused()&&!touch&&!document.pointerLockElement)lock();
   persist();return;
  }
  dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;view.setPointerCapture(e.pointerId);
 };
 view.onpointermove=e=>{
- if(dragLook!==e.pointerId||paused())return;
+ if(dragLook!==e.pointerId||paused()||document.pointerLockElement===view)return;
  look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
 };
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;};
@@ -3641,8 +3682,8 @@ function updateDriveRoute(){
 }
 function hud(){
  const free=!tabletHeld&&!buildingBelt&&!utility.driving&&!cart.pushing&&!clawActive&&!crane.working;
- const {hit,buffer,bay,item,station:handStation}=handFocus(handMode()&&!paused());
- guideToLine();updateDriveRoute();updateBeltRoute();updateBeltPlan(buildingBelt&&!paused());
+ const {hit,buffer,bay,item,direct,station:handStation}=handFocus(handMode()&&!paused());
+ guideToLine();guideYard();refreshMeters();updateDriveRoute();updateBeltRoute();updateBeltPlan(buildingBelt&&!paused());
  const residue=industrialLineAimed();
  const line=!hit&&!utility.driving&&!cart.pushing&&!held.length&&!mag.length&&lineAimed();
  const dock=!hit&&!utility.driving&&dockAimed();
@@ -3670,7 +3711,7 @@ function hud(){
  q('pileHud').textContent=chutePending?'Trichter · noch '+chutePending+(chutePending===1?' Teil':' Teile'):'Teile am Boden · '+floorCount.toLocaleString('de-DE')+' / 10.000';
  const goal=works.order,work=q('workGoal');
  const working=works.left.findIndex(t=>t>0);
- const task=!save.yard?(save.earnedMetal<8||save.earnedPaper<6?'Hof A · Metall '+Math.min(8,save.earnedMetal)+'/8 · Karton '+Math.min(6,save.earnedPaper)+'/6':save.cash>=45?'Hof A am Bildschirm öffnen':'Hof A · '+money(save.cash)+' / $45'):
+ const task=!save.yard?(save.earnedMetal<8||save.earnedPaper<6?'Hof A · Metall '+Math.min(8,save.earnedMetal)+'/8 · Karton '+Math.min(6,save.earnedPaper)+'/6':save.cash>=45?(touch?'Upgrades → Hof A öffnen · $45':'E drücken → Hof A öffnen · $45'):'Hof A · '+money(save.cash)+' / $45'):
   works.canBuild(save)?'Windrad '+(works.turbines+1)+' bauen':
   working>=0?goods[working+3]+' · '+Math.ceil(works.left[working]/works.speed)+' s':
   works.stock[goal.index+3]>0?'Export · '+goods[goal.index+3]+' +$'+works.price(save,goal.index):
@@ -3755,7 +3796,7 @@ function hud(){
  const heavy=item&&(item.mass>2||item.volume>2);
  const fits=!!nearLoad&&(heavy||canLift({kind:item.kind,scrap:item,pile:null,distance:0}));
  const marker=q('focusLabel'),kind=item?.kind??hit?.kind;
- marker.hidden=grip||kind===undefined||held.length===2;
+ marker.hidden=grip||!!item&&!direct||kind===undefined||held.length===2;
  if(!marker.hidden){
   const name=kind===6?'Kunststoff':kind===5?'Karton':kind===7?'Papier':(kind??0)>=11?'Sperrgut':(kind??0)>=8?'Autowrack':'Metall';
   const note=item&&bay?.busy?'Läuft':heavy?'Abstellen':item&&!fits?'Hand frei machen':hit&&!canLift(hit)?(types[hit.kind].mass>2?'Zu schwer':'Hand frei machen'):wrong?'Fehlwurf':'';
@@ -3830,9 +3871,11 @@ function hud(){
   else if(free&&petAimed()&&!held.length&&!mag.length)q('action').textContent='Aufnehmen';
  }
  const screen=aimTerminal();
+ q('hint').setAttribute('data-terminal',screen?'yes':'no');
  if(screen){
   marker.hidden=true;q('action').textContent='Upgrades';
-  q('hint').textContent=(touch?'': 'E/U · ')+screen.name+' · Upgrades';
+  q('hint').textContent=screen===yardTerminal&&!save.yard?
+   (touch?'Upgrades antippen':'E drücken')+' · Hof A für $45 öffnen':(touch?'': 'E/U · ')+screen.name+' · Upgrades';
  }
 }
 function drawSigns(){
@@ -4209,7 +4252,7 @@ requestAnimationFrame(()=>{
  try{
   q('startupStatus').textContent='Startszene wird vorbereitet …';
   bulkPile.sync(camera.position);
-  renderWorld(camera);
+  refreshMeters();renderWorld(camera);
   menuFrameDirty=false;
  }catch(error){
   console.error(error);

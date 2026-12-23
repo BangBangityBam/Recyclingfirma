@@ -48,3 +48,35 @@ export function selection(scene:T.Scene,webgl:boolean){
   for(let i=count;i<pool.length;i++)pool[i].visible=false;
  };
 }
+
+// The sign shares the terminal's mounting rail. Upload pixels only on changes.
+export function meter(parent:T.Object3D,x=0,y=.58,z=0){
+ const root=new T.Group();
+ parent.add(root);root.position.set(x,y,z);
+ const frame=new T.Mesh(new T.BoxGeometry(1.34,.535,.13),new T.MeshLambertMaterial({color:0x152c3c}));
+ root.add(frame);
+ const canvas=document.createElement('canvas');canvas.width=640;canvas.height=240;
+ const c=canvas.getContext('2d')!,map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ const face=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map}));
+ face.userData.display=canvas;face.scale.set(1.28,.48,1);face.position.z=.073;root.add(face);
+ let prev='';
+ function show(n:number,max:number,running:boolean,blocked=false){
+  root.visible=max>0;
+  const key=[n,max,running,blocked].join('/');
+  if(!max||key===prev)return;
+  prev=key;
+  const full=n>=max;
+  const accent=blocked?'#ff915c':running?'#70d4ff':full?'#ffcf43':'#55f1c0';
+  c.fillStyle='#071e32';c.fillRect(0,0,640,240);
+  c.fillStyle='white';c.textAlign='left';c.font='bold 108px sans-serif';
+  c.fillText(n+'/'+max,22,125,308);
+  c.fillStyle=accent;c.textAlign='right';c.font='bold 68px sans-serif';
+  c.fillText(blocked?'STAU':running?'LÄUFT':full?'VOLL':n?'BEREIT':'LEER',614,112,264);
+  c.fillStyle='#385568';c.fillRect(24,161,592,52);
+  c.fillStyle=accent;c.fillRect(24,161,592*Math.min(1,n/max),52);
+  c.fillStyle='#071e32';
+  for(let i=1;i<max;i++)c.fillRect(22+592*i/max,161,4,52);
+  map.needsUpdate=true;
+ }
+ return {show,face,root};
+}

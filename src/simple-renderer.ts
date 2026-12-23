@@ -88,9 +88,19 @@ export class SimpleRenderer {
   for(const face of list){
    if(face.screen){
     const canvas=face.screen;
-    const [a,b,,d]=face.points.map(p=>({x:w*.5-zoom*p.x/p.z,y:h*.5-zoom*p.y/p.z}));
-    c.save();c.transform((b.x-a.x)/canvas.width,(b.y-a.y)/canvas.width,(d.x-a.x)/canvas.height,(d.y-a.y)/canvas.height,a.x,a.y);
-    c.drawImage(canvas,0,0);c.restore();continue;
+    const [a,b,r,d]=face.points.map(p=>({x:w*.5-zoom*p.x/p.z,y:h*.5+zoom*p.y/p.z}));
+    // Project both halves independently to keep all corners on the housing.
+    for(const [origin,right,down,flip] of [[a,b,d,false],[r,d,b,true]] as const){
+     c.save();c.beginPath();c.moveTo(origin.x,origin.y);
+     const pad=1/Math.max(1,Math.min(Math.hypot(right.x-origin.x,right.y-origin.y),Math.hypot(down.x-origin.x,down.y-origin.y)));
+     c.lineTo(right.x+pad*(right.x-origin.x),right.y+pad*(right.y-origin.y));
+     c.lineTo(down.x+pad*(down.x-origin.x),down.y+pad*(down.y-origin.y));c.closePath();c.clip();
+     c.transform((right.x-origin.x)/canvas.width,(right.y-origin.y)/canvas.width,
+      (down.x-origin.x)/canvas.height,(down.y-origin.y)/canvas.height,origin.x,origin.y);
+     if(flip){c.translate(canvas.width,canvas.height);c.rotate(Math.PI);}
+     c.drawImage(canvas,0,0);c.restore();
+    }
+    continue;
    }
    c.beginPath();
    for(let i=0;i<face.points.length;i++){

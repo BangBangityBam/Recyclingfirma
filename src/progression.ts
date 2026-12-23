@@ -49,7 +49,8 @@ export function drawStage(root:HTMLElement,c:Company,w:Works){
  head.textContent=title+' · '+p.completed+'/'+p.required+' Ziele'+(key==='master'?' · Windräder '+w.turbines+'/3':' · $'+p.price);
  hint.textContent=key==='master'?(p.ready?'Meisterbetrieb erreicht! Jeder Generator bringt jetzt $160.':
   'Baue drei Windräder und erfülle zwei Ziele. Dann bringt jeder Generator $160 statt $128.'):
-  key==='yard'?'Verarbeite beide Materialien. Kaufe den Hof am Upgrade-Bildschirm.':
+  key==='yard'?(p.ready?(c.cash>=p.price?'Wähle „Hof A öffnen“ am Tor oder „Anlieferhof erweitern“ in der Übersicht.':'Dir fehlen noch $'+(p.price-c.cash)+'. Verkaufe weitere Teile.'):
+  'Verarbeite Metall und Karton. Der Bildschirm für Hof A steht links am grünen Tor.'):
   (key==='depot'?'Kaufe den Transporter. ':'Baue die Lagerpresse XL. ')+
   'Wähle '+p.required+' Ziele. Jedes weitere spart $'+p.discount+' beim Kauf.';
  const list=document.createElement('ul');
