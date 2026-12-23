@@ -9,14 +9,14 @@
     "test": "node tests/works.test.cjs && node tests/campus.test.cjs && node tests/game.test.cjs",
     "postbuild": "node version-assets.cjs",
     "test:v100": "node tests/contact-rest.test.cjs && node tests/rats.test.cjs && node tests/tool-inventory.test.cjs && node tests/tool-inventory-ui.test.cjs && node tests/achievement-map.test.cjs && node tests/game.test.cjs --rat-retrieval && node tests/game.test.cjs --v100-tools",
-    "test:audio": "node tests/soundtrack.test.cjs && node tests/game.test.cjs --cart-audio",
+    "test:audio": "node tests/soundtrack.test.cjs && node tests/game.test.cjs --soundtrack-settings && node tests/game.test.cjs --cart-audio",
     "test:visual-controls": "node tests/fixed-labels.test.cjs && node tests/game.test.cjs --pointer-lock-resume && node tests/game.test.cjs --hand-motion && node tests/game.test.cjs --machine-geometry",
     "test:bugfixes": "node tests/game.test.cjs --station-approach && node tests/game.test.cjs --cart-gate && node tests/game.test.cjs --cargo-visuals && node tests/game.test.cjs --audio-lifecycle",
     "test:outdoor": "node tests/game.test.cjs --safe-cab-exit && node tests/game.test.cjs --crane-traffic && node tests/game.test.cjs --late-economy && node tests/game.test.cjs --outdoor-audio && node tests/game.test.cjs --yard-machine-loads && node tests/workshop-geometry.test.cjs",
     "test:cameras": "node tests/game.test.cjs --vehicle-cameras",
     "test:long-shift": "node tests/game.test.cjs --long-shift-stock && node tests/game.test.cjs --vehicle-entry-target && node tests/game.test.cjs --carton-feed-geometry",
     "test:graphics": "node tests/campus-buildings.test.cjs && node tests/game.test.cjs --sorter-grounding && node tests/game.test.cjs --vehicle-graphics && node tests/workshop-geometry.test.cjs && node tests/game.test.cjs --depot-console && node tests/game.test.cjs --helper-vehicle-clearance && node tests/game.test.cjs --helper-standard-parking",
-    "test:animations": "node tests/game.test.cjs --vehicle-motion-art && node tests/game.test.cjs --round-machine-motion && node tests/warehouse-facades.test.cjs && node tests/workshop-geometry.test.cjs && node tests/crane-helper-animation.test.cjs && node tests/animal-animation.test.cjs && node tests/collector-owner-art.test.cjs && node tests/big-scrap-machines.test.cjs && node tests/outdoor-art.test.cjs && node tests/mini-sort-art.test.cjs && node tests/built-belt-art.test.cjs && node tests/game.test.cjs --built-belt-art"
+    "test:animations": "node tests/game.test.cjs --vehicle-motion-art && node tests/game.test.cjs --round-machine-motion && node tests/warehouse-facades.test.cjs && node tests/workshop-geometry.test.cjs && node tests/crane-helper-animation.test.cjs && node tests/animal-animation.test.cjs && node tests/collector-owner-art.test.cjs && node tests/big-scrap-machines.test.cjs && node tests/outdoor-art.test.cjs && node tests/mini-sort-art.test.cjs && node tests/built-belt-art.test.cjs && node tests/game.test.cjs --built-belt-art && node tests/game.test.cjs --roof-feed-art"
   },
   "keywords": [],
   "author": "",

@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -89,6 +89,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
   const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
+  const mediaElements=[];
+  if(process.argv[2]==='--soundtrack-settings'){
+   sandbox.document.body=el('body');
+   sandbox.document.createElement=tag=>{
+    if(tag!=='audio')return el(tag);
+    const media=Object.assign(el(tag),{paused:true,ended:false,currentTime:0,plays:0,loads:0,
+      play(){this.paused=false;this.plays++;return Promise.resolve();},
+      pause(){this.paused=true;},load(){this.ended=false;this.currentTime=0;this.loads++;}});
+    mediaElements.push(media);return media;
+   };
+  }
   const lockCalls=[],docEvents=new Map(),pendingEvents=[];
   if(desktop){
    sandbox.matchMedia=()=>({matches:false});sandbox.innerWidth=1280;sandbox.innerHeight=720;
@@ -102,8 +113,59 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
+  return {runtime:sandbox.inspect,mediaElements,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--soundtrack-settings'){
+  releaseAudio();releaseLateSound();
+  const prefkey='recyclinghalle-settings-01';
+  const prefs=new Map([[prefkey,JSON.stringify({volume:70,music:25,sensitivity:100,bob:true,lowRes:false})]]);
+  const run=await boot(prefs,()=>.43,'?playtest=1',true),g=run.runtime,a=run.mediaElements[0];
+  assert.equal(run.mediaElements.length,1);assert.equal(run.byId('musicTrackSetting').value,'backed-vibes');assert.equal(a.src,'./audio/music.mp3');
+  assert.equal(a.volume,.25);assert.equal(a.plays,1);
+  const choose=value=>{run.byId('musicTrackSetting').value=value;run.byId('musicTrackSetting').onchange();};
+  choose('funkorama');assert.match(a.src,/funkorama/);assert.equal(run.byId('currentMusic').textContent,'Funkorama');assert.equal(JSON.parse(prefs.get(prefkey)).musicTrack,'funkorama');
+  a.currentTime=55;run.byId('musicSetting').value='35';run.byId('musicSetting').oninput();assert.equal(a.currentTime,55);assert.equal(a.volume,.35);assert.equal(g.mix.volume,.70);
+  run.byId('mute').onclick();assert(a.paused);const plays=a.plays;choose('lobby-time');assert(a.paused);assert.equal(a.plays,plays);
+  run.byId('mute').onclick();assert(!a.paused);assert.equal(a.plays,plays+1);
+  run.dispatchWindow('pagehide');assert(a.paused);run.dispatchWindow('pageshow');assert(!a.paused);
+  choose('rotation');assert(!a.loop);a.ended=true;a.paused=true;a.onended();assert.equal(run.byId('currentMusic').textContent,'Funkorama');
+  assert.equal(JSON.parse(prefs.get(prefkey)).musicTrack,'rotation');assert.equal(run.mediaElements.length,1);
+  const mobile=await boot(prefs,()=>.43,'?playtest=1&touch=1');
+  assert.equal(mobile.byId('musicTrackSetting').value,'rotation');assert.equal(mobile.mediaElements.length,1);assert(!mobile.mediaElements[0].loop);assert.equal(mobile.mediaElements[0].volume,.35);
+  mobile.byId('musicTrackSetting').value='bossa-antigua';mobile.byId('musicTrackSetting').onchange();
+  assert.match(mobile.mediaElements[0].src,/bossa-antigua/);assert.equal(JSON.parse(prefs.get(prefkey)).musicTrack,'bossa-antigua');
+  const reopened=await boot(prefs,()=>.43,'?playtest=1');assert.match(reopened.mediaElements[0].src,/bossa-antigua/);
+  assert.equal(reopened.byId('musicTrackSetting').value,'bossa-antigua');
+  console.log('PASS: actual game options selection, legacy prefs, volume independent, mute, pagehide/pageshow, rotation, mobile and reload, one media element');return;
+ }
+ if(process.argv[2]==='--roof-feed-art'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,art=g.roofFeedArt;
+  g.save.chuteAutoOn=0;g.save.collectorOn=0;
+  const bounds=o=>new g.T.Box3().setFromObject(o,true);
+  assert.equal(art.shutters.length,4);assert.equal(art.extension.visible,true);
+  assert(art.shutters.every(s=>Math.abs(s.rotation.x)<1e-6));
+  assert(bounds(art.root).min.y<5.85,'closed feeder has no lower chute');
+  assert(bounds(art.root).max.y<=7.251,'hopper goes through ceiling');
+  const upper=new g.T.Box3();art.root.traverse(o=>{if(o.name.includes('Kenney Factory Kit / hopper'))upper.union(bounds(o));});
+  assert(upper.min.y>6.80,'hopper geometry overlaps original release area');
+  const before=g.state().chutePending,cash=g.save.cash;
+  g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
+  assert.equal(before,0);assert.equal(g.state().chutePending,499,'manual button no longer releases first item');
+  run.tick(10);assert(g.state().chutePending<499);assert.equal(g.save.cash,cash);
+  assert(art.shutters.every(s=>s.rotation.x< -2.1),'radial feeder not open during actual delivery');
+  assert(bounds(art.root).min.y>6.80,'moving shutters intrude into max original 6.77 m release envelope');
+  const drive=art.drives[0],q=drive.quaternion.clone();run.tick(8);assert(Math.abs(q.dot(drive.quaternion))<.999,'drive does not turn while material is flowing');
+  const count=g.state().chutePending;art.update(.25,count,true);const idle=drive.quaternion.clone();art.update(.25,count,true);
+  assert(Math.abs(idle.dot(drive.quaternion))>.999999,'motor turns against back pressure');
+  assert.equal(art.lamps[0].material.color.getHex(),0xf18a42);assert(art.shutters.every(s=>s.rotation.x< -2.1));
+  art.update(.01,0,true);for(let i=0;i<16;i++)art.update(.052,0,true);art.update(.15,0,true);
+  assert(art.shutters.every(s=>s.rotation.x> -2.1&&s.rotation.x<0),'shutters have no eased close pose');
+  art.update(.75,0,false);assert(art.shutters.every(s=>Math.abs(s.rotation.x)<1e-6));
+  assert.equal(art.lamps[0].material.color.getHex(),0x69dd9a);
+  art.pulse();art.update(.03,0,true);assert(art.shutters.every(s=>s.rotation.x< -2.1),'bonus delivery not visible');
+  console.log('PASS: real crosshair delivery, 500-part order unchanged, 4 roof shutters clear of release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
+ }
  if(process.argv[2]==='--vehicle-motion-art'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,v=g.utility;

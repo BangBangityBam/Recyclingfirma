@@ -36,6 +36,7 @@ import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT
 import {IndustrialCrane,STEEL_BAY,CAR_BAY,CAR_PANEL,CAR_ARRIVAL,isFerrous,isWreck} from './industrial-crane';
 import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bulk-pile';
 import {HALL,CHUTE,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
+import {RoofFeedArt} from './roof-feed-art';
 import {routeTo} from './transport-route';
 import {DepotPress} from './depot-press';
 import {VehicleCameras,CAMERA_LABEL} from './vehicle-cameras';
@@ -47,7 +48,7 @@ import {BADGES,BADGE_MASK,PRODUCTION_BADGE, descriptions, hasBadge, money, redee
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {Mix} from './mix';
-import {Soundtrack} from './soundtrack';
+import {Soundtrack,musicChoice,type MusicChoice} from './soundtrack';
 import {RatSystem} from './rats';
 import {Utility} from './utility';
 import {Cart} from './cart';
@@ -96,17 +97,18 @@ function persist(){
   q('saveError').hidden=false;
  }
 }
-const prefs={volume:70,music:20,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
+const prefs={volume:70,music:20,musicTrack:'backed-vibes' as MusicChoice,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
 try{
  const stored=JSON.parse(localStorage.getItem('recyclinghalle-settings-01')||'null');
  if(stored&&Number.isFinite(stored.volume)&&Number.isFinite(stored.sensitivity)&&typeof stored.bob==='boolean'){
   prefs.volume=Math.max(0,Math.min(100,stored.volume));prefs.sensitivity=Math.max(35,Math.min(185,stored.sensitivity));prefs.bob=stored.bob;
   prefs.music=Number.isFinite(stored.music)?Math.max(0,Math.min(100,stored.music)):20;
+  prefs.musicTrack=musicChoice(stored.musicTrack);
   prefs.lowRes=stored.lowRes===true;prefs.toggleSprint=stored.toggleSprint===true;
  }
 }catch{}
 const sound=new Mix();sound.setVolume(prefs.volume/100);
-const soundtrack=new Soundtrack();soundtrack.setVolume(prefs.music/100);
+const soundtrack=new Soundtrack(undefined,title=>{q('currentMusic').textContent=title;});soundtrack.setVolume(prefs.music/100);soundtrack.setTrack(prefs.musicTrack);
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(71,1,.035,155);
 const regularSky=new T.Color(0x7bbcd3),yardSky=new T.Color(0x83b9d1),industrySky=new T.Color(0x93bccf);
 scene.background=regularSky.clone();
@@ -511,27 +513,14 @@ for(const x of [-29,-10,8])box(hallDecor,x,.002,floorZ,.032,.004,hallLength,0x9e
 }
 const intake=new Intake();
 const intakeTarget=V(INTAKE.x,.38,INTAKE.z), paperTarget=V(PAPER_BIN.x,.77,PAPER_BIN.z);
-box(scene,INTAKE.x,.20,INTAKE.z,.23,.40,.24,0x485955);
-box(scene,INTAKE.x,.41,INTAKE.z,.44,.12,.42,0xdeb76b);
+const roofFeedArt=new RoofFeedArt(scene,box);
 const roofAutoTarget=V(INTAKE.x+1.60,.66,INTAKE.z);
 const roofAutoSwitch=new T.Group();roofAutoSwitch.position.set(roofAutoTarget.x,0,roofAutoTarget.z);
 scene.add(roofAutoSwitch);roofAutoSwitch.visible=!!save.chuteAuto;
 box(roofAutoSwitch,0,.25,0,.24,.51,.25,0x435453);
 box(roofAutoSwitch,0,.57,0,.51,.25,.34,0x467a71);
 const roofAutoLamp=box(roofAutoSwitch,0,.73,0,.16,.10,.16,0xe3b377);
-const roofChute=new T.Group();roofChute.position.set(CHUTE.x,CHUTE.y,CHUTE.z);scene.add(roofChute);
-box(roofChute,0,1.74,0,1.80,.28,1.80,0x427783);
-const originalChute=new T.Group();roofChute.add(originalChute);
-if(renderer instanceof SimpleRenderer){
- for(const side of [-1,1]){
-  box(originalChute,side*.63,.88,0,.12,1.24,1.73,0x487b89).rotation.z=-side*.46;
-  box(originalChute,0,.88,side*.63,1.73,1.24,.12,0x4b93a2).rotation.x=side*.46;
- }
-}else factoryModel(originalChute,'hopper-high-square',0,.02,0,1.80,1.72,1.80,0,0x557aaf);
-const chuteExtension=new T.Group();roofChute.add(chuteExtension);chuteExtension.visible=!!save.chuteUpgrade;
-if(renderer instanceof SimpleRenderer){
- for(const side of [-1,1])box(chuteExtension,side*1,.85,0,.15,1.22,1.97,0x5a99a1).rotation.z=-side*.24;
-}else factoryModel(chuteExtension,'hopper-square',0,.32,0,2.12,1.31,2.12,0,0x6d8bc6);
+const chuteExtension=roofFeedArt.extension;chuteExtension.visible=!!save.chuteUpgrade;
 for(let i=0;i<8;i++){
  const a=i*Math.PI/4;
  const stripe=box(scene,CHUTE.x+Math.cos(a)*3.1,.013,CHUTE.z+Math.sin(a)*3.1,1.10,.021,.08,0xa99c65);
@@ -1236,6 +1225,7 @@ function starterStock(){
  }
 }
 function deliverFromRoof(batch:readonly number[]){
+ roofFeedArt.pulse();
  const phase=Math.random()*Math.PI*2;
  for(const [i,kind] of batch.entries()){
   const p=chuteLaunch(i,batch.length,phase,Math.random);
@@ -1260,7 +1250,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.17';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.18';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1450,16 +1440,19 @@ q('reportHome').onclick=q('reportPause').onclick=openShiftReport;
 q('reportBack').onclick=()=>closeGameplayDialog(shiftReport);
 q('settingsBack').onclick=()=>closeGameplayDialog(settings);q('helpBack').onclick=()=>closeGameplayDialog(help);
 const volumeInput=q<HTMLInputElement>('volumeSetting'), musicInput=q<HTMLInputElement>('musicSetting'), lookInput=q<HTMLInputElement>('lookSetting'), bobInput=q<HTMLInputElement>('bobSetting'),lowResInput=q<HTMLInputElement>('lowResSetting');
+const musicTrackInput=q<HTMLSelectElement>('musicTrackSetting');
 const toggleSprint=q<HTMLInputElement>('toggleSprint');
 toggleSprint.onchange=()=>{sprint.reset();prefs.toggleSprint=toggleSprint.checked;refreshPrefs(true);};
 function refreshPrefs(write=false){
  toggleSprint.checked=prefs.toggleSprint;
+ musicTrackInput.value=prefs.musicTrack;
  volumeInput.value=String(prefs.volume);musicInput.value=String(prefs.music);lookInput.value=String(prefs.sensitivity);bobInput.checked=prefs.bob;lowResInput.checked=prefs.lowRes;
- q('volumeNumber').textContent=prefs.volume+' %';q('musicNumber').textContent=prefs.music+' %';q('lookNumber').textContent=prefs.sensitivity+' %';sound.setVolume(prefs.volume/100);soundtrack.setVolume(prefs.music/100);
+ q('volumeNumber').textContent=prefs.volume+' %';q('musicNumber').textContent=prefs.music+' %';q('lookNumber').textContent=prefs.sensitivity+' %';sound.setVolume(prefs.volume/100);soundtrack.setTrack(prefs.musicTrack);soundtrack.setVolume(prefs.music/100);q('currentMusic').textContent=soundtrack.title;
  if(write)try{localStorage.setItem('recyclinghalle-settings-01',JSON.stringify(prefs));}catch{}
 }
 volumeInput.oninput=()=>{prefs.volume=Number(volumeInput.value);refreshPrefs(true);};
 musicInput.oninput=()=>{prefs.music=Number(musicInput.value);refreshPrefs(true);};
+musicTrackInput.onchange=()=>{prefs.musicTrack=musicChoice(musicTrackInput.value);refreshPrefs(true);};
 lookInput.oninput=()=>{prefs.sensitivity=Number(lookInput.value);refreshPrefs(true);};
 bobInput.onchange=()=>{prefs.bob=bobInput.checked;refreshPrefs(true);};
 lowResInput.onchange=()=>{prefs.lowRes=lowResInput.checked;resize();refreshPrefs(true);};refreshPrefs();
@@ -4341,7 +4334,7 @@ function frame(t:number){
  reveal.tick(dt);
  if(running&&!inReveal&&!paused()){
   if(sprintBlocked())sprint.reset();
-  now+=dt;if(save.yard)tickLines();utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();tickCarPress(dt);if(save.industry)tickResidues(dt);
+  now+=dt;if(save.yard)tickLines();utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();roofFeedArt.update(dt,chutePending,now<intake.cooldownUntil);tickCarPress(dt);if(save.industry)tickResidues(dt);
   let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
   let z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;
   const movement=V(x,0,z);if(movement.lengthSq()>1)movement.normalize();
