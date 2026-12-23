@@ -1,5 +1,6 @@
 import {districts,type Point,type Sector} from './campus';
 import {routeTo} from './transport-route';
+import {LOGISTICS_BAYS} from './yard-logistics';
 import {storageZones} from './campus-storage';
 
 let last='';
@@ -24,6 +25,7 @@ export function siteMap(s:Sector|undefined,p:Point,yaw:number,goal?:(Point&{labe
  g.fillStyle='#24394a';
  for(const a of islands)g.fillRect(X(a.x),Z(a.z),a.w*scale,a.d*scale);
  g.fillStyle='#526970';for(const a of storageZones.filter(z=>z.sector===s))g.fillRect(X(a.x-a.w/2),Z(a.z-a.d/2),a.w*scale,a.d*scale);
+ for(const hub of LOGISTICS_BAYS.filter(b=>b.sector===s.key)){g.fillStyle='#85c4a6';g.fillRect(X(hub.rect.x),Z(hub.rect.z),hub.rect.w*scale,hub.rect.d*scale);g.fillStyle='#13252a';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('LADEN',X(hub.park.x),Z(hub.park.z));}
  g.strokeStyle=paint;g.lineWidth=5;g.strokeRect(28,28,264,264);
  g.font='bold 27px sans-serif';g.textAlign='center';
  for(const d of docks){

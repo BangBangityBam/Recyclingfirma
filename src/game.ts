@@ -28,6 +28,7 @@ import {stage,drawStage} from './progression';
 import {Works,goods,recipes} from './works';
 import {worksScreen} from './works-ui';
 import {drawPlan} from './yard-plan';
+import {LOGISTICS_BAYS,logisticsSlot,inLogisticsBay,logisticsStockNear} from './yard-logistics';
 import {depotRampWait,industryRampWait,lines,lineFor,stages,insidePad,type Line} from './yard-lines';
 import {siteMap} from './site-map';
 import {roadArt} from './road-art';
@@ -471,6 +472,34 @@ for(const z of [1.75,13.62]){
  }
 }
 
+// Separate loading/stock yards, not another delivery pile on the through road.
+const freightHubs=LOGISTICS_BAYS.map((b,i)=>{
+ const parent=i===0?yardScene:depotScene,r=b.rect;
+ const root=new T.Group();root.name=b.name;parent.add(root);
+ // Campus pavement is at .006; all paint is separated in height and
+ // lies within the already solid district floor. No raised driving lip.
+ box(root,r.x+r.w/2,.009,r.z+r.d/2,r.w,.004,r.d,0x718482).name=b.name+' · Ladehof';
+ const stockX=b.stock.x+.72,stockZ=b.stock.z+1.40;
+ box(root,stockX,.013,stockZ,2.7,.004,4.2,0x51676d).name=b.name+' · Materialfläche';
+ for(const z of [stockZ-2.10,stockZ+2.10])box(root,stockX,.017,z,2.7,.004,.09,0xf4ca70);
+ for(const x of [stockX-1.35,stockX+1.35])box(root,x,.017,stockZ,.09,.004,4.2,0xf4ca70);
+ // Loader pad is beside the stock, with a drive-out lane to the south/north.
+ const bay=truckBay(root,b.park.x,b.park.z,2.55,4.2);
+ for(const stripe of bay.stripes)stripe.position.y+=.014;
+ fixedNameplate(root,'LADEN',b.park.x,.023,b.park.z-1.56,1.65,.44,0,true);
+ fixedNameplate(root,'MATERIAL',stockX,.023,stockZ+1.76,2.0,.42,0,true);
+ const laneEnd=b.park.z+Math.sign(b.approach.z-b.park.z)*2.1,laneLength=Math.abs(b.approach.z-laneEnd);
+ box(root,b.park.x,.010,(b.approach.z+laneEnd)/2,3.6,.004,laneLength,0x667d80).name='Ladehof · Zufahrt';
+ for(const side of [-1,1])box(root,b.park.x+side*1.74,.014,(b.approach.z+laneEnd)/2,.10,.004,laneLength,0xd8e0d9);
+ const control=(p:{x:number,z:number},name:string)=>{
+  box(root,p.x,.50,p.z,.28,1,.28,0x465b65);
+  box(root,p.x,1.03,p.z,.70,.32,.44,0xd7b15e);
+  fixedNameplate(root,name,p.x,1.03,p.z+.229,.62,.21,0);
+  return V(p.x,1.03,p.z);
+ };
+ const panel=control(b.panel,i===0?'ANNAHME':'LADERAMPE'),xl=b.xl?control(b.xl,'XL-LIEFERUNG'):null;
+ return {b,bay,root,panel,xl,park:V(b.park.x,0,b.park.z)};
+});
 const bulkLoader=new ClawStation<Scrap>(industryScene,box,BULK_LOAD);
 const bulkReceiver=new ClawStation<Scrap>(depotScene,box,BULK_UNLOAD);
 let clawActive:ClawStation<Scrap>|null=null;
@@ -1162,6 +1191,7 @@ function fitObstacles(){
   for(const rig of [bulkLoader,bulkReceiver])add(0,0,2.24,2.98,1.8,rig.carrier,false);
   add(SOFA_ORDER.x,SOFA_ORDER.z,.41,.37,1.01);
  }
+ for(const hub of freightHubs)if(save[hub.b.sector])for(const p of [hub.panel,hub.xl])if(p)add(p.x,p.z,.70,.44,1.24);
  if(save.yard){
   add(JOB_BOARD.x,JOB_BOARD.z,1.06,.24,1.665);
   add(yReceive.x,yReceive.z,yReceive.w,yReceive.d,yReceive.h);
@@ -1394,7 +1424,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.4-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.5-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1943,7 +1973,8 @@ function utilityAimed(){
 }
 const vanDock=(p:T.Vector3,dist:number)=>utility.model.position.distanceTo(p.clone().setY(0))<dist;
 const padAt=(p:{x:number,z:number})=>docks.find(d=>save[d.sector.key]&&Math.hypot(d.x-p.x,d.z-p.z)<3.9);
-const vanLoadSite=()=>padAt(utility.model.position)?'remote':vanDock(yardControl,3.9)?'yard':save.depot&&vanDock(depotControl,3.9)?'ramp':null;
+const hubLoad=()=>freightHubs.find(h=>save[h.b.sector]&&vanDock(h.park,2.05));
+const vanLoadSite=()=>hubLoad()?'hub':padAt(utility.model.position)?'remote':vanDock(yardControl,3.9)?'yard':save.depot&&vanDock(depotControl,3.9)?'ramp':null;
 const vanLoading=()=>!!vanLoadSite();
 const PARK_SPEED=.30;
 const parkedForFreight=()=>Math.abs(utility.speed)<=PARK_SPEED;
@@ -2176,9 +2207,11 @@ const stockIn=(min:number,max:number)=>items.reduce((count,s)=>{
 const inHall=()=>stockIn(-Infinity,GATE_X+.28);
 const inYard=()=>stockIn(GATE_X+.28,DEPOT_GATE_X);
 const inDepot=()=>stockIn(DEPOT_GATE_X,INDUSTRY_GATE_X);
-const yardAimed=()=>!!save.yard&&(preciseControl(yardReceiving,2.66)||aimed(yardControl,3.5));
-const xlAimed=()=>!!save.yard&&aimed(xlControl,2.6);
-const depotAimed=()=>!!save.depot&&aimed(depotPanel,2.85);
+const aimedHub=()=>freightHubs.find(h=>save[h.b.sector]&&preciseControl(h.panel,2.8));
+const aimedXLHub=()=>freightHubs.find(h=>save[h.b.sector]&&h.xl&&preciseControl(h.xl,2.8));
+const yardAimed=()=>!!save.yard&&(aimedHub()?.b.sector==='yard'||preciseControl(yardReceiving,2.66)||aimed(yardControl,3.5));
+const xlAimed=()=>!!save.yard&&(!!aimedXLHub()||aimed(xlControl,2.6));
+const depotAimed=()=>!!save.depot&&(aimedHub()?.b.sector==='depot'||aimed(depotPanel,2.85));
 const jobAimed=()=>!!save.yard&&aimed(jobBoard,2.75);
 q('achievementBack').onclick=()=>closeGameplayDialog(achievementsMenu);
 q('quickClose').onclick=closeQuickMenu;
@@ -2751,31 +2784,37 @@ function tickLines(){
  }
  if(changed)persist();
 }
+function hubOccupied(hub:typeof freightHubs[number]){return items.some(s=>!s.gone&&s.mode==='loose'&&logisticsStockNear(hub.b,s.body.position.x,s.body.position.z));}
 function orderYard(){
+ const hub=aimedHub()??(save.utility&&preciseControl(yardReceiving,2.66)?freightHubs[0]:undefined);
+ if(hub&&hubOccupied(hub)){msg('Räum zuerst die Materialfläche im Ladehof frei.');return;}
  const total=liveStock(), local=inYard();
  const gift=remainingFloor()>=8?bonusShipment(local,46,total):null,batch=gift??(remainingFloor()>=12&&total<=MAX_LIVE_STOCK-12?yardArrival.request(now,local,save.job):[]);
  if(!batch.length){msg('Noch nicht bereit: Lass etwas Zeit oder verarbeite vorhandenes Material.');return;}
- for(const [i,kind] of batch.entries()){const at=yardSlot(i);spawn(kind,at.x,at.z,.49+i*.035);}
- persist();emit('bin_heavy',yardControl,.75,.88);msg((gift?'Bonuspalette: ':'Anlieferhof: ')+batch.length+' Teile eingetroffen.'+(!gift&&(save.job===DEPOT_JOB||save.job===BUSINESS_JOB)?' Stahlauftrag: Mit dem Transporter zur Lagerpresse bringen.':!gift&&save.job===FLEET_JOB?' Stell den Transporter daneben und lade mit Q oder Laden/Abladen.':!gift&&save.job===PICKUP_JOB?' Pickup am Anlieferplatz beladen und zur Lagerpresse fahren.':''));
+ for(const [i,kind] of batch.entries()){const at=hub?logisticsSlot(hub.b,i):yardSlot(i);spawn(kind,at.x,at.z,.49+i*.035);}
+ persist();emit('bin_heavy',hub?.panel??yardControl,.75,.88);msg((hub?hub.b.name+' · ':gift?'Bonuspalette: ':'Anlieferhof: ')+batch.length+' Teile eingetroffen.'+(!gift&&(save.job===DEPOT_JOB||save.job===BUSINESS_JOB)?' Stahlauftrag: Mit dem Transporter zur Lagerpresse bringen.':!gift&&save.job===FLEET_JOB?' Stell den Transporter daneben und lade mit Q oder Laden/Abladen.':!gift&&save.job===PICKUP_JOB?' Pickup am Anlieferplatz beladen und zur Lagerpresse fahren.':''));
 }
 function orderXL(){
+ const hub=aimedXLHub();
  if(!xlUnlocked()){msg('XL-Lieferung: Du brauchst das große Ladebett und die Lagerpresse XL.');return;}
  if(now<xlReadyAt){msg('Nächste XL-Lieferung in '+Math.ceil(xlReadyAt-now)+' s.');return;}
- const occupied=items.some(s=>!s.gone&&s.mode==='loose'&&s.body.position.x>17.75&&s.body.position.x<21.25
-    &&s.body.position.z>5.14&&s.body.position.z<7.71);
+ const occupied=items.some(s=>!s.gone&&s.mode==='loose'&&(hub?logisticsStockNear(hub.b,s.body.position.x,s.body.position.z):s.body.position.x>17.75&&s.body.position.x<21.25
+    &&s.body.position.z>5.14&&s.body.position.z<7.71));
  if(occupied||remainingFloor()<XL_SHIPMENT.length||inYard()>46-XL_SHIPMENT.length||liveStock()>MAX_LIVE_STOCK-XL_SHIPMENT.length){msg('Räum zuerst den markierten Anlieferplatz frei.');return;}
  xlReadyAt=now+XL_WAIT;
- for(const [i,kind] of XL_SHIPMENT.entries()){const at=yardSlot(i);spawn(kind,at.x,at.z,.53+i*.036);}
- persist();emit('bin_heavy',yardControl,.92,.80);
+ for(const [i,kind] of XL_SHIPMENT.entries()){const at=hub?logisticsSlot(hub.b,i):yardSlot(i);spawn(kind,at.x,at.z,.53+i*.036);}
+ persist();emit('bin_heavy',hub?.xl??yardControl,.92,.80);
  msg('XL-Metalllieferung: 30 Volumen. Am Anlieferplatz laden und zur Lagerpresse XL fahren.');
 }
 function orderDepot(){
+ const hub=aimedHub();
+ if(hub&&hubOccupied(hub)){msg('Räum zuerst die Materialfläche im Ladehof frei.');return;}
  const local=inDepot(),wait=depotReady-now;
  if(wait>0){msg('Nächste Lieferung in '+Math.ceil(wait)+' s.');return;}
  if(remainingFloor()<DEPOT_MIX.length||local>46-DEPOT_MIX.length||liveStock()>MAX_LIVE_STOCK-DEPOT_MIX.length){msg('Die Rampe braucht Platz oder eine kurze Pause.');return;}
  depotReady=now+20;deliveryVisualTotal[1]=20;
- for(const [i,kind] of DEPOT_MIX.entries())spawn(kind,42.8+(i%4)*.72,5.7+Math.floor(i/4)*.70,.49+i*.026);
- persist();emit('bin_heavy',depotControl,.77,.90);msg('Umschlaglager'+' · '+DEPOT_MIX.length+' Teile · Am besten mit dem Transporter laden.');
+ for(const [i,kind] of DEPOT_MIX.entries()){const at=hub?logisticsSlot(hub.b,i):{x:42.8+(i%4)*.72,z:5.7+Math.floor(i/4)*.70};spawn(kind,at.x,at.z,.49+i*.026);}
+ persist();emit('bin_heavy',hub?.panel??depotControl,.77,.90);msg((hub?hub.b.name:'Umschlaglager · Kleinrampe')+' · '+DEPOT_MIX.length+' Teile · Am besten mit dem Transporter laden.');
 }
 function remainingFloor(){
  return Math.max(0,FLOOR_LIMIT-bulkPile.total-liveStock()-chutePending);
@@ -4932,6 +4971,10 @@ function transportTarget(){
  if(utility.cargo.some(s=>isBulky(s.kind)))return {name:'Sperrgut-Entladekran',x:bulkReceiver.park.x,z:bulkReceiver.park.z,ready:vanDock(bulkReceiver.park,1.45),action:'Abstellen'};
  const metal=utility.cargo.some(s=>s.material==='metal'), paper=utility.cargo.some(s=>s.material==='paper');
  const area=sectorAt(pos.x,pos.z);
+ if(!metal&&!paper){
+  const hub=freightHubs.filter(h=>save[h.b.sector]&&items.some(s=>!s.gone&&s.mode==='loose'&&ordinaryFreight(s)&&logisticsStockNear(h.b,s.body.position.x,s.body.position.z))).sort((a,b)=>a.park.distanceToSquared(pos)-b.park.distanceToSquared(pos))[0];
+  if(hub)return {name:hub.b.name,x:hub.park.x,z:hub.park.z,ready:hubLoad()===hub,action:'Laden'};
+ }
  if(area&&!metal&&!paper){
   const pad=docks.filter(p=>p.sector===area).sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
   return {name:'Rampe '+pad.label,x:pad.x,z:pad.z,ready:padAt(pos)===pad,action:'Laden'};
@@ -4950,7 +4993,7 @@ function freightFeedback(){
  const travel=()=>({text:'Zur Haltezone fahren',state:'approach',bay:null,label:'Zur Haltezone',disabled:true});
  if(utility.cargo.some(s=>isBulky(s.kind)))return {text:'Sperrgut mit dem Entladekran abladen',state:'waiting',bay:null,label:'Kran nötig',disabled:true};
  const loadSite=vanLoadSite();
- const bay=loadSite==='yard'?yardBay:!loadSite&&save.depotPress&&vanDock(depotDock,1.9)?pressBay:null;
+ const bay=loadSite==='hub'?hubLoad()?.bay??null:loadSite==='yard'?yardBay:!loadSite&&save.depotPress&&vanDock(depotDock,1.9)?pressBay:null;
  const stop=(action:string)=>({text:'Anhalten zum '+action,state:'stop',bay,label:'Anhalten',disabled:true});
  const ready=(action:string)=>({text:'Bereit zum '+action,state:'ready',bay,label:action,disabled:false});
  const blocked=(why:string)=>({text:why,state:'waiting',bay,label:'Warten',disabled:true});
@@ -4980,7 +5023,7 @@ function updateDriveRoute(){
  el.hidden=indicator.hidden=!utility.driving;
  const status=utility.driving?freightFeedback():null;
  pressBay.group.visible=!!save.depotPress;
- for(const bay of [yardBay,pressBay]){
+ for(const bay of [yardBay,pressBay,...freightHubs.map(h=>h.bay)]){
   const color=status?.bay===bay?(status.state==='ready'?0x6fe5aa:status.state==='stop'?0xff963e:0xe9c263):0xe9c263;
   for(const stripe of bay.stripes)stripe.material=mat(color);
  }
@@ -5087,7 +5130,7 @@ function hud(){
  else if(xlAimed())text=xlUnlocked()?'XL-Metalllieferung · 30 Volumen':'XL-Lieferung · Großes Ladebett + Lagerpresse XL nötig';
  else if(depotAimed())text='Umschlaglager · Mischladung anfordern';
  else if(jobAimed())text='Auftragstafel · Optionalen Recyclingauftrag wählen';
- else if(yardAimed()&&(tool||!inHandRange()))text='Anlieferhof · Größere Ladung rufen';
+ else if(yardAimed()&&(tool||!inHandRange()))text=aimedHub()||save.utility&&preciseControl(yardReceiving,2.66)?'Warenannahme Nord · Lieferung rufen':'Anlieferhof · Kleinabholung';
  else if(roofAutoAimed()&&!held.length&&!mag.length)text='Trichter-Automatik · '+(save.chuteAutoOn?'Ein':'Aus')+' · Umschalten';
  else if(intakeAimed()&&(tool||!inHandRange()))text=touch?'Dachtrichter · Lieferung auslösen':'E · Lieferung durch den Dachtrichter';
  else if(pressAimed()){
@@ -5678,7 +5721,7 @@ camera.position.copy(pos).add(V(0,1.66,0));camera.rotation.set(pitch,yaw,0,'YXZ'
 if(PLAYTEST){
  const target=(label:string,point:T.Vector3):QATarget=>({label,point:()=>point.clone()});
  const destinations:QATarget[]=[
-  target('Starthalle',V(-7,1.3,5)),target('Anlieferhof',V(18,1,6.85)),target('Anlieferhof · Bestellpult',yardReceiving),target('Umschlaglager',V(40,1,6.85)),target('Industriehof',V(114,1,7.5)),
+  target('Starthalle',V(-7,1.3,5)),target('Anlieferhof',V(18,1,6.85)),target('Anlieferhof · Bestellpult',yardReceiving),...freightHubs.map(h=>target(h.b.name,h.panel)),target('Umschlaglager',V(40,1,6.85)),target('Industriehof',V(114,1,7.5)),
   target('Metallpresse',pressPos),target('Kartonpresse',paperTarget),target('Dachtrichter',intakeTarget),target('Trichterautomatik',roofAutoTarget),
   target('Kartonautomatik',cartonControl),target('Sortierband',BELT_IN),target('Werkbank',benchTarget),target('Helfer',helperPanel),target('Sammler',collectorPanel),
   target('Lagerpresse',depotMachine),target('Kfz-Presse',carPanel),target('Magnetkran',cranePanel),target('Krallenkran Beladung',bulkLoader.panel),

@@ -1,4 +1,5 @@
 import {districts,type Point,type Rect} from './campus';
+import {LOGISTICS_BAYS} from './yard-logistics';
 import {HALL} from './hall';
 import {storageZones} from './campus-storage';
 import {lines,stages,type Line} from './yard-lines';
@@ -35,6 +36,7 @@ export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],
   for(const a of islands.slice(0,i===0?2:1)){
    rect(a,'#ffc44e');label('W',a.x+7,a.z+7,6,'#132b44');
   }
+  for(const hub of LOGISTICS_BAYS.filter(b=>b.sector===s.key)){rect(hub.rect,'#719d8b',color);label('Ladehof',hub.rect.x+hub.rect.w/2,hub.rect.z+hub.rect.d/2+1.5,4.0,'#102431');}
   for(const [j,p] of docks.entries()){
    const l=lines[i*3+j];
    rect({x:p.x-6,z:p.z-4.5,w:12,d:9},selected===l.id?'#ffdd70':enabled(l)?'#66f6ac':color);
