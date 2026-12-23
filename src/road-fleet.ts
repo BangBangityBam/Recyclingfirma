@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
+import {factoryModel} from './factory-art';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
 export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed'|'organics';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
@@ -27,7 +28,7 @@ const normYaw=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
 const clamp01=(v:number)=>clamp(v,0,1);
 const smooth=(v:number)=>{v=clamp01(v);return v*v*(3-2*v);};
 type Wheel={axle:T.Group;tire:T.Group;front:boolean;radius:number};
-type Art={group:T.Group;cab:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[]};
+type Art={group:T.Group;cab:T.Group;exterior:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[]};
 const MAT=new Map<number,T.MeshLambertMaterial>();
 function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
@@ -36,25 +37,31 @@ function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,
 }
 function wheel(p:T.Object3D,x:number,z:number,r:number,front:boolean):Wheel{
  const axle=new T.Group(),tire=new T.Group();p.add(axle);axle.position.set(x,r,z);axle.add(tire);
- const rubber=new T.Mesh(new T.CylinderGeometry(r,r,.23,14),new T.MeshLambertMaterial({color:0x272c30}));rubber.rotation.z=Math.PI/2;tire.add(rubber);
- const rim=new T.Mesh(new T.CylinderGeometry(r*.57,r*.57,.25,12),new T.MeshLambertMaterial({color:0x899394}));rim.rotation.z=Math.PI/2;tire.add(rim);
+ factoryModel(tire,r>.40?'car-wheel-truck':'car-wheel-pickup',0,-r,0,.23,r*2,r*2,x<0?Math.PI:0,0x272c30);
  return {axle,tire,front,radius:r};
 }
 function build(type:RoadVehicle):Art{
- const s=ROAD_VEHICLES[type],group=new T.Group(),cab=new T.Group(),bed=new T.Group(),ramp=new T.Group(),wheels:Wheel[]=[];
- group.add(cab,bed);const w=s.width,d=s.depth,metal=0x4f5e62,dark=0x263337;
+ const s=ROAD_VEHICLES[type],group=new T.Group(),cab=new T.Group(),exterior=new T.Group(),bed=new T.Group(),ramp=new T.Group(),wheels:Wheel[]=[];
+ group.add(cab,exterior,bed);const w=s.width,d=s.depth,metal=0x4f5e62,dark=0x263337;
  const cabLen=type==='van'?1.65:1.70,cabZ=-d/2+cabLen*.5;
  const r=type==='van'?.34:.45;
  box(group,0,r+.16,0,w*.86,.24,d*.91,dark);
  box(cab,0,s.bedY+.18,cabZ,w*.88,.73,cabLen,s.color);
  const roof=s.seatY+.37;
  const roofMesh=box(cab,0,roof,cabZ,w*.86,.11,cabLen,s.color);
+ // The same CC0 Kenney cab family used by the established yard transporter.
+ // Keep the interior separate so opaque windows never obstruct cab view.
+ const nose=type==='van'?'car-delivery-cab':'car-pickup-cab';
+ const cabModel=factoryModel(exterior,nose,0,r-.05,cabZ,w*.9,roof+.055-(r-.05),cabLen*.98,Math.PI,s.color);
+ cabModel.material=new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(s.color).lerp(new T.Color(0xffffff),.68)});
+ cabModel.name='Straßenfahrzeug · modellierte Kabine '+type;cabModel.userData.ownedMaterial=true;cab.visible=false;
  // Open frame and translucent glass avoid blocked first-person view.
  for(const sign of [-1,1]){
   for(const z of [cabZ-cabLen*.43,cabZ+cabLen*.43])
    box(cab,sign*w*.40,(roof+s.bedY+.38)/2,z,.10,roof-s.bedY-.38,.12,s.color);
   box(cab,sign*w*.43,s.bedY+.44,cabZ,.10,.55,cabLen*.94,s.color);
   box(cab,sign*w*.27,s.bedY+.13,-d/2+.045,.28,.22,.09,0xf4e1b3);
+  box(exterior,sign*w*.27,s.bedY+.13,-d/2+.043,.28,.18,.076,0xf4e1b3);
   box(group,sign*w*.34,s.bedY-.10,d/2-.015,.23,.14,.06,0xb13328);
   box(cab,sign*w*.45,roof-.34,cabZ-.42,.13,.16,.23,metal);
   wheels.push(wheel(group,sign*w*.42,-d/2+cabLen*.58,r,true));
@@ -65,7 +72,9 @@ function build(type:RoadVehicle):Art{
  const steering=new T.Mesh(new T.TorusGeometry(.147,.024,6,16),new T.MeshLambertMaterial({color:dark}));
  steering.position.set(-w*.19,s.seatY-.27,s.seatZ-.46);steering.rotation.x=-.60;cab.add(steering);
  box(cab,0,s.seatY-.5,s.seatZ+.25,.48,.18,.52,0x3f4b4e);
- box(cab,0,s.bedY+.1,-d/2+.03,w*.86,.19,.13,metal);
+ box(group,0,s.bedY+.1,-d/2+.035,w*.86,.19,.07,metal);
+ box(exterior,0,s.bedY+.38,-d/2+.041,w*.47,.19,.052,dark);
+ for(let i=-2;i<=2;i++)box(exterior,i*w*.079,s.bedY+.38,-d/2+.011,.032,.14,.011,0x9cacaa);
  bed.position.set(0,s.bedY,s.bedZ);
  box(bed,0,-.065,0,w*.91,.13,s.deckDepth,metal);
  for(const sign of [-1,1])box(bed,sign*w*.42,.02,0,.06,.12,s.deckDepth,0x8f9c97);
@@ -75,6 +84,13 @@ function build(type:RoadVehicle):Art{
   // Visible open load compartment with side panels and a roof.
   for(const side of [-1,1])box(bed,side*w*.45,h*.5,0,.08,h,s.deckDepth,s.color);
   box(bed,0,h,0,w*.92,.10,s.deckDepth,s.color);
+  // Cargo-body panel divisions, loading-frame jambs and real reflectors.
+  for(const side of [-1,1]){
+   const x=side*(w*.45+.043);
+   for(const z of [-s.deckDepth*.3,0,s.deckDepth*.3])box(bed,x,h*.52,z,.022,h*.80,.06,metal);
+   box(bed,x,.18,0,.026,.13,s.deckDepth*.94,0xd8d1b5);
+   box(bed,side*w*.416,h*.5,s.deckDepth/2-.045,.06,h,.08,0xb8c4c3);
+  }
  }
  const back=s.deckDepth/2;
  bed.add(ramp);ramp.position.set(0,0,back);
@@ -89,20 +105,15 @@ function build(type:RoadVehicle):Art{
   const spool=new T.Mesh(new T.CylinderGeometry(.17,.17,.50,12),new T.MeshLambertMaterial({color:0x988e77}));spool.position.set(0,.28,-back+.45);spool.rotation.z=Math.PI/2;bed.add(spool);
   cable=box(group,0,.5,0,.032,1,.032,0x454c48);cable.visible=false;
  }
- return {group,cab,roof:roofMesh,bed,ramp,cable,wheels};
+ return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels};
 }
 function cargoArt(kind:RoadCargoKind){
  const group=new T.Group(),black=0x343d40;
  if(kind==='car'||kind==='wreck'){
   const w=1.59,len=3.62,color=kind==='wreck'?0x8c6b4e:0x467f98;
-  box(group,0,.30,0,w,.45,len,color);
-  box(group,0,.78,-.28,w*.79,.51,1.64,color);
-  box(group,0,.82,-1.12,w*.70,.30,.10,0x657e80);
-  box(group,0,.82,.57,w*.70,.30,.09,0x657e80);
-  for(const side of [-1,1]){
-   box(group,side*.63,.80,-.27,.08,.28,1.12,0x617c7d);
-   for(const z of [-1.12,1.12])wheel(group,side*.74,z,.31,false);
-  }
+  factoryModel(group,'car-wreck-sedan',0,.12,0,w,.98,len,Math.PI,color);
+  // The wheel datum stays identical to the loading ramp's support model.
+  for(const side of [-1,1])for(const z of [-1.12,1.12])wheel(group,side*.74,z,.31,false);
   if(kind==='wreck'){
    box(group,-.28,.63,-1.33,.88,.14,.78,0xa47949).rotation.y=.29;
    box(group,.34,.44,1.62,.86,.19,.35,black).rotation.x=.17;
@@ -158,7 +169,7 @@ export class RoadFleet{
  }
  get type(){return this.typeValue;}
  get spec(){return ROAD_VEHICLES[this.typeValue];}
- setCabView(inCab:boolean){this.cabView=inCab;this.art.roof.visible=!inCab;}
+ setCabView(inCab:boolean){this.cabView=inCab;this.art.cab.visible=inCab;this.art.exterior.visible=!inCab;this.art.roof.visible=!inCab;}
  get driving(){return this.drivingValue;}
  get cargo(){return this.cargoValue?{...this.cargoValue}:null;}
  get phase(){return this.phaseValue;}
@@ -168,7 +179,7 @@ export class RoadFleet{
  private replace(type:RoadVehicle){
   if(type===this.type)return;
   this.model.remove(this.art.group);
-  this.art.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});
+  this.art.group.traverse(o=>{if(o instanceof T.Mesh){if(!o.userData.fallbackMaterial)o.geometry.dispose();if(o.userData.ownedMaterial)(o.material as T.Material).dispose();}});
   this.typeValue=type;this.art=build(type);this.model.add(this.art.group);this.setCabView(this.cabView);
  }
  select(type:RoadVehicle,available:RoadAvailable,spawn:RoadPose=this.pose){
@@ -222,7 +233,7 @@ export class RoadFleet{
  }
  private clearCargoArt(){
   if(!this.cargoModel)return;
-  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});
+  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.fallbackMaterial)o.geometry.dispose();});
   this.cargoModel=undefined;
  }
  private renderCargo(c:RoadCargo){this.clearCargoArt();this.cargoValue={...c};this.cargoModel=cargoArt(c.kind);this.model.add(this.cargoModel);}

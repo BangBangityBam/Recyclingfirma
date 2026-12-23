@@ -614,8 +614,8 @@ const mini=new SortMini(box,(cash,won)=>{
  persist();sound.play(won?'tick_3':'tick_1',.66,0,won?1.28:.85);
 });
 const lineArt=buildCampus([yardScene,depotScene,industryScene],phys,fullHall);
-const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid);
-const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate);
+const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid,fullHall);
+const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate,fullHall);
 // Reserved working van berth, separate from the manual receiving bay.
 for(const side of [-1,1]){box(empireCampusArt,SHUTTLE_BERTH.x+side*2.6,.016,SHUTTLE_BERTH.z,.10,.018,2.7,0xf2d475);box(empireCampusArt,SHUTTLE_BERTH.x,.016,SHUTTLE_BERTH.z+side*1.35,5.2,.018,.10,0xf2d475);}
 fixedNameplate(empireCampusArt,'WERKSFAHRER',SHUTTLE_BERTH.x,.029,SHUTTLE_BERTH.z-4,3.6,.65,0,true);
@@ -1528,7 +1528,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.26-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.27-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),esbuild=require('esbuild'),vm=require('node:vm'),T=require('three');
 const moduleOut={exports:{}};
-vm.runInNewContext(esbuild.buildSync({entryPoints:['src/road-fleet.ts'],bundle:true,format:'cjs',platform:'node',external:['three'],write:false}).outputFiles[0].text,{module:moduleOut,exports:moduleOut.exports,require});
+vm.runInNewContext(esbuild.buildSync({entryPoints:['src/road-fleet.ts'],bundle:true,format:'cjs',platform:'node',external:['three'],write:false}).outputFiles[0].text,{module:moduleOut,exports:moduleOut.exports,require,atob});
 const {RoadFleet,ROAD_VEHICLES}=moduleOut.exports;
 const all=()=>true,none=()=>false;
 const scene=new T.Scene(),f=new RoadFleet(scene,{x:0,z:0,yaw:0});

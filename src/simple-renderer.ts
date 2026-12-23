@@ -56,6 +56,8 @@ export class SimpleRenderer {
   const visit=(obj:T.Object3D,ext=false,force=false)=>{
    if(!obj.visible&&!force)return;
    const exterior=ext||obj.userData.exterior===true;
+   const staticSphere=obj.userData.staticDetailSphere;
+   if(staticSphere){sphere.copy(staticSphere).applyMatrix4(obj.matrixWorld);if(!frustum.intersectsSphere(sphere)||eye.distanceToSquared(sphere.center)>(obj.userData.staticDetailDistance+sphere.radius)**2)return;}
    const lod=obj.userData.canvasStorageLOD;
    if(lod){
     sphere.copy(lod.sphere).applyMatrix4(obj.matrixWorld);

@@ -1,6 +1,6 @@
 const T=require('three'),esbuild=require('esbuild'),vm=require('node:vm'),assert=require('node:assert/strict');
 const mod={exports:{}};
-vm.runInNewContext(esbuild.buildSync({entryPoints:['src/dispatch-route.ts'],bundle:true,platform:'node',format:'cjs',external:['three'],write:false}).outputFiles[0].text,{module:mod,exports:mod.exports,require});
+vm.runInNewContext(esbuild.buildSync({entryPoints:['src/dispatch-route.ts'],bundle:true,platform:'node',format:'cjs',external:['three'],write:false}).outputFiles[0].text,{module:mod,exports:mod.exports,require,atob});
 const {DispatchRoute,driverTripDuration,driverPhaseAt,DRIVER_BERTH,DRIVER_BERTH_2,DRIVER_CRUISE}=mod.exports;
 const slot=process.argv.includes('--second-depot')?2:1;
 const route=new DispatchRoute(new T.Scene(),slot),berth=slot===2?DRIVER_BERTH_2:DRIVER_BERTH;

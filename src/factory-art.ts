@@ -11,7 +11,7 @@ const finishes:Partial<Record<FactoryModel,number>>={
 };
 const geometryCache=new Map<FactoryModel,T.BufferGeometry>();
 const materials=new Map<number,T.MeshLambertMaterial>();
-const white=new T.MeshLambertMaterial({vertexColors:true});
+const white=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
 const bytes=(base64:string)=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
 export function factoryModel(parent:T.Object3D,name:FactoryModel,x:number,y:number,z:number,w:number,h:number,d:number,yaw=0,fallback=0x637ba1){
  let geometry=geometryCache.get(name);

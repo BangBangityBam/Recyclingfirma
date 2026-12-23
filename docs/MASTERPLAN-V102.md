@@ -195,3 +195,6 @@ Jede Stufe sichert einen eigenständigen Stand. Keine Freigabe auf der stabilen 
 
 ## V102.26: Sanftere Fahrzeugsteuerung
 V102.25 bleibt Grundlage; der zusätzliche Grafikumbau wurde auf Wunsch beendet. Straßenfahrzeuge sowie Pickup und Hoftransporter haben einheitliche Links-/Rechts-Steuerung, sanften Lenkeinschlag und Rückstellung, geschwindigkeitsabhängige Kurven, Bremsen vor Rückwärtsfahrt. Straßen-Lkw/Abschlepper/Flachbett bis 100 km/h, Transporter/Pickup bis 180 km/h. Arbeitskräne behalten ihre für das Laden ausgelegte langsame Fahrgeschwindigkeit. Die bestehende Kollisions-, Material- und Speicherlogik bleibt in Kraft.
+
+## V102.27: Platzhaltermodelle im ursprünglichen Grafikstil
+Die neue Park- und Kundenwelt erhält zusammenhängend detailliertere Industriegebäude, echte Kenney-Kabinen/Räder/Werkzeuge, klar erkennbare Materialarten sowie überarbeitete Maschinen, Bedienpulte und Zentrallager. Keine Neuanordnung der Arbeitsbereiche, kein Cartoon-Redesign. Die Fahrsteuerung aus V102.26 und alle bisherigen Funktionen bleiben die Grundlage.

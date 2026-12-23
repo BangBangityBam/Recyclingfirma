@@ -3,6 +3,7 @@
 import type * as T from 'three';
 import type {Rect} from './campus';
 import {parkSurface,parkBlocked} from './empire-campus';
+import {industrialFacade,type BuildingForm} from './park-detail';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
 import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
@@ -78,7 +79,7 @@ export function outsideSpace(x:number,z:number,margin=0):boolean|null{
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
-export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
+export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false){
  root.name='Außenwelt · Kundenstrecken';root.userData.exterior=true;
  // Continuous land under the visible travel corridor (rendering only;
  // traffic and loose-item physics are confined to actual paved surfaces).
@@ -98,10 +99,8 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
   for(const b of site.buildings){
    // Actual physical collider is installed by fitObstacles, with exactly
    // the same footprint/height as this visible simple shell.
-   box(root,b.x,b.h/2,b.z,b.w,b.h,b.d,b.color);
-   box(root,b.x,b.h-.15,b.z,b.w,.30,b.d,0x49565a);
-   const front=b.z+(site.z<site.roadZ?1:-1)*(b.d/2+.015);
-   box(root,b.x,1.6,front,b.w*.52,2.8,.025,0x46565e);
+   const form:BuildingForm=site.id==='residential'?'residential':site.id==='supermarket'?'market':site.id==='farm'?'farm':site.id==='workshop'?'workshop':site.id==='logistics'||site.id==='satellite'?'logistics':'production';
+   industrialFacade(root,box,b,form,b.color,webgl,site.z<site.roadZ?1:-1);
   }
   // A clearly painted collection bay, entirely free of solid objects.
   for(const side of [-1,1]){
