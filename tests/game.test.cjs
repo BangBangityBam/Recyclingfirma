@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -40,7 +40,7 @@ function el(tag){
  querySelector(sel){return this.querySelectorAll(sel)[0]??null;}};
  // Minimal DOM parsing solely for the actual manufacturing buttons in
  // the frame timing harness; the game itself still builds its regular UI.
- if(process.argv[2]==='--frame-time'&&tag==='article'){
+ if(['--frame-time','--empire-campus'].includes(process.argv[2])&&tag==='article'){
   Object.defineProperty(e,'innerHTML',{set(value){
    if(!value.includes('class="make"'))return;
    this.children=[];for(const k of ['recipe','make','sell','repeat']){const c=el(k==='recipe'?'div':'button');c.className=k;this.append(c);}this.append(el('i'));
@@ -94,7 +94,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const campaign=process.argv[2]==='--campaign';
  const boot=async (storage, random=Math.random, search=context.location.search,desktop=false)=>{
   const dom=new Map(), queue=[], inputEvents=new Map();
-  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(process.argv[2]==='--frame-time'&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};
+  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(['--frame-time','--empire-campus'].includes(process.argv[2])&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};
   const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
   const mediaElements=[];
@@ -125,6 +125,71 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,mediaElements,byId,tick,advanceEvent:ms=>{eventTime+=ms;},face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--empire-campus'){
+  releaseAudio();releaseLateSound();
+  const storage=new Map(),r=await boot(storage,()=>.43,'?playtest=1',true),g=r.runtime;
+  r.flushLock();r.tick(2);
+  assert(g.pos.x<10.35,'start must remain inside original hall');
+  const service=g.terminals.slice(0,9);
+  assert(service.every((t,i)=>t.center.z===service[0].center.z&&Math.abs(t.center.x-(2*i-8))<.001));
+  for(const t of service){
+   const d=new g.T.Vector3(0,0,1).applyQuaternion(t.face.getWorldQuaternion(new g.T.Quaternion()));
+   const a=t.center.clone().addScaledVector(d,1.55);
+   assert(g.obstacles.allows(a.x,a.z,.3),'service gallery obstructed '+t.name);
+  }
+  // Actual office uses the same job UI, not a separate economy.
+  const o=g.PARK_OFFICE;g.pos.set(o.x,0,o.z+2);
+  r.face(o.x,1.44,o.z);assert(g.dispatchAimed());r.byId('action').onclick();
+  assert(r.byId('jobMenu').open&&!r.byId('customerJobs').hidden);r.byId('jobBack').onclick();r.flushLock();
+  assert(!g.obstacles.allows(o.x,o.z,.25));
+  for(const b of [...g.PARK_BUILDINGS,...g.PARK_MACHINES]){
+   assert(!g.obstacles.allows(b.x,b.z,.25));
+   assert(g.phys.bodies.some(p=>Math.abs(p.position.x-b.x)<.001&&Math.abs(p.position.z-b.z)<.001));
+  }
+  const plots=g.PARK_PLOTS;
+  const f=g.parkTest.roadFleet;
+  assert(f.restore({type:'truck',x:308,z:7.5,yaw:0,cargo:null},g.parkTest.roadStrict));
+  g.fitObstacles();g.pos.set(310,0,7.5+f.spec.seatZ);
+  assert(f.enter(g.pos));
+  let steps=0;
+  while(f.pose.z>-218&&steps++<1500)f.update(.1,.8,0,g.parkTest.roadSpace);
+  assert(f.pose.z<=-218,'truck cannot drive to new park '+JSON.stringify(f.pose));
+  for(let i=0;i<50;i++)f.update(.1,0,0,g.parkTest.roadSpace);
+  // The truck stays in the new district across a save, with old economy unchanged.
+  assert(f.exit((x,z)=>g.yardInside(x,z,true,.3,true,true)));g.fitObstacles();
+
+  for(const p of plots){
+   assert(g.yardInside(p.entry.x,p.entry.z+5,true,.3,true,true));
+   assert(g.obstacles.allows(p.entry.x,p.entry.z+5,.3));
+  }
+  for(const t of g.PARK_TERMINALS){
+   g.pos.set(t.x,0,t.z+1.55);r.face(t.x,1.46,t.z);
+   assert.equal(g.aimTerminal()?.recipe,t.recipe);
+  }
+  const mill=g.PARK_TERMINALS[0];g.pos.set(mill.x,0,mill.z+1.55);r.face(mill.x,1.46,mill.z);
+  r.byId('action').onclick();assert(r.byId('works').open);
+  const make=r.byId('worksGrid').children.find(el=>el.tag==='article').querySelector('.make');
+  const stock=g.works.stock[0],made=g.works.made[0];assert(!make.disabled);make.onclick();
+  assert.equal(g.works.stock[0],stock-3);r.tick(252);assert.equal(g.works.made[0],made+1);
+  r.byId('workClose').onclick();r.flushLock();
+  g.pos.set(o.x,0,o.z+3);r.face(o.x,1.44,o.z);
+  g.openPlan();assert(r.byId('yardPlan').open&&!r.byId('empireParkMap').hidden);assert(r.byId('empireParkMap').children.length===4);r.byId('closePlan').onclick();r.flushLock();
+  const material=g.spawn(0,o.x+5,o.z+5,.5),cash=g.save.cash;
+  g.persist();const r2=await boot(storage,()=>.43,'?playtest=1',true),gg=r2.runtime;
+  assert.equal(gg.save.cash,cash);assert(Math.abs(gg.pos.z-(o.z+3))<.01);
+  assert(gg.items.some(s=>!s.gone&&Math.abs(s.body.position.z-(o.z+5))<.1),'park scrap disappeared on reload');
+  assert(gg.parkTest.empire.vehicles.length===4);assert.equal(gg.parkTest.roadFleet.type,'truck');assert(gg.parkTest.roadFleet.pose.z<-218);
+  const beforeMigration=JSON.parse(storage.get('recyclinghalle-playtest-01'));
+  delete beforeMigration.layoutVersion;delete beforeMigration.serviceGalleryZ;
+  beforeMigration.shift.belts=[[0,-11,0]];
+  const saved=JSON.stringify(beforeMigration),migrateStore=new Map([['recyclinghalle-playtest-01',saved]]);
+  const migrated=await boot(migrateStore,()=>.43,'?playtest=1',true),mg=migrated.runtime;
+  assert.notEqual(mg.parkTest.serviceZ,-18.4);assert(mg.builtBelts.data.some(c=>c[0]===0&&c[1]===-11));
+  mg.persist();assert.equal(migrateStore.get('recyclinghalle-playtest-01-v101-layout-backup'),saved);
+  const normal=await boot(new Map(),()=>.43,'',true);assert(normal.runtime.pos.x<10.35);
+  assert(!normal.runtime.yardInside(o.x,o.z+2,false,.3,false,false));
+  console.log('PASS: actual game starts in hall, nine aligned reachable screens, real administration and four recipe terminals, truck drives to park, 21 accessible plots, physical building and machine colliders, map, remote player/truck/scrap save reload, locked normal game');return;
+ }
  if(process.argv[2]==='--performance-panel'){
   releaseAudio();releaseLateSound();
   const play=await boot(new Map(),()=>.43,'?playtest=1',true),g=play.runtime;
@@ -757,7 +822,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  if(process.argv[2]==='--campus-storage'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
-  const props=g.storageFootprints;assert(props.length>84);
+  const props=g.storageFootprints;assert(props.length>=36);
   assert(g.compactStorageFootprints.length>=10);
   for(const f of props){
    assert(!g.obstacles.allows(f.x,f.z,.1,undefined),'visible stock has a walk collider '+f.id);
@@ -782,7 +847,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   // Both physical job boards now face the player approaching from the lane,
   // and retain the original usable positions and interaction behavior.
   const boards=[];g.scene.traverse(o=>{if(o.name==='Festes Schild · AUFTRÄGE')boards.push(o);});
-  assert.equal(boards.length,3); // Two original boards plus the new road dispatch console.
+  assert.equal(boards.length,4); // Original boards, roadside dispatch and park administration.
   assert(boards.some(o=>o.position.x===13.35&&o.rotation.y===0&&o.position.z>3.45));
   assert(boards.some(o=>o.position.x===51.6&&o.rotation.y===Math.PI&&o.position.z<10.85));
   g.pos.set(13.35,0,5.18);run.face(13.35,1.16,3.45);run.byId('action').onclick();assert(run.byId('jobMenu').open);run.byId('jobBack').onclick();

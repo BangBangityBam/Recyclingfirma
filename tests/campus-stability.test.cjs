@@ -47,7 +47,7 @@ for(const [i,group] of groups.entries()){
  let removed=0;group.traverse(o=>{removed+=o.userData.removedCoincidentArea??0;});assert(removed>20);area+=removed;
  const ground=group.getObjectByName('Bodenplan · '+s.code);assert(ground&&!ground.material.polygonOffset);assert(Math.abs(ground.position.y-.006)<1e-8);
  assert(!group.getObjectByName('Markierte Lagerfläche'),'duplicate raised storage pad remains');
- const storage=storageZones.filter(z=>z.sector===s);assert.equal(storage.length,28);
+ const storage=storageZones.filter(z=>z.sector===s);assert.equal(storage.length,12);
  console.log(s.code,f.length,'actual surface fragments; overlap',found.total,'removed',removed.toFixed(3),'m²');
 }
 assert(area>100,'audit removal suspiciously small');
@@ -57,7 +57,7 @@ const fallback=new T.Scene(),fg=[new T.Group(),new T.Group(),new T.Group()];fall
 for(const z of storageZones){
  const goods=fallback.getObjectByName(z.id+' · Lagergut');assert(goods);const b=new T.Box3().setFromObject(goods,true);assert(Math.abs(b.min.y-.006)<.001,`${z.id}: base ${b.min.y}`);
 }
-assert(storageFootprints.length>=84);
+assert(storageFootprints.length>=36);
 for(const pass of [groups,fg])for(const group of pass){
  const signs=[];group.traverse(o=>{if(o.name.startsWith('Beschriftung · '))signs.push(o);});
  assert(signs.length>=2,'visible fixed signs absent');

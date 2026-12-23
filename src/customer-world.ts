@@ -2,6 +2,7 @@
 // a menu. Distances are kilometres along its axis-aligned centreline.
 import type * as T from 'three';
 import type {Rect} from './campus';
+import {parkSurface,parkBlocked} from './empire-campus';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite';
 export const FACTORY_EXIT={x:221,z:7.5,halfWidth:6} as const;
 export const ROAD_DEPOT={x:245,z:23,w:18,d:16} as const;
@@ -51,7 +52,7 @@ export function customerSiteAt(x:number,z:number){return CUSTOMER_SITES.find(s=>
 function onSurface(x:number,z:number){
  // The 4m transition only permits crossing from the existing campus into
  // the opening. The actual physical campus floor already covers this region.
- return (x>=FACTORY_EXIT.x-4&&x<=FACTORY_EXIT.x&&Math.abs(z-FACTORY_EXIT.z)<=6)||surfaces.some(r=>contains(r,x,z));
+ return (x>=FACTORY_EXIT.x-4&&x<=FACTORY_EXIT.x&&Math.abs(z-FACTORY_EXIT.z)<=6)||surfaces.some(r=>contains(r,x,z))||parkSurface(x,z);
 }
 export function outsideSpace(x:number,z:number,margin=0):boolean|null{
  if(x<FACTORY_EXIT.x)return null;
@@ -59,7 +60,7 @@ export function outsideSpace(x:number,z:number,margin=0):boolean|null{
  // Exact corner and centreline checks for the axis-aligned union, so road
  // joins admit ordinary vehicles while keeping margins away from voids.
  for(const dx of [-margin,0,margin])for(const dz of [-margin,0,margin])if(!onSurface(x+dx,z+dz))return false;
- return !obstacles.some(b=>Math.abs(x-b.x)<=b.w/2+margin&&Math.abs(z-b.z)<=b.d/2+margin);
+ return !parkBlocked(x,z,margin)&&!obstacles.some(b=>Math.abs(x-b.x)<=b.w/2+margin&&Math.abs(z-b.z)<=b.d/2+margin);
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};

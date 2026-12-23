@@ -12,9 +12,10 @@ const kinds:Record<string,StorageKind[]>={
  C:['pipes','utility','tank','coils','pipes','tank','utility','coils','utility','pipes','coils','tank','maintenance','drums','ibc','bales','ibc','maintenance','bales','drums','bins','pipes','maintenance','drums','bales','ibc','rack','container']
 };
 const titles:Record<StorageKind,string>={container:'CONTAINER',pallets:'PALETTEN',bins:'WERTSTOFFE',rack:'MATERIALLAGER',pipes:'ROHRLAGER',utility:'WARTUNG',tank:'VERSORGUNG',coils:'STAHLCOILS',ibc:'FLÜSSIGKEIT',drums:'FASSLAGER',bales:'PRESSBALLEN',maintenance:'WERKZEUG'};
-// Twenty-eight planned service strips per district. New internal islands stage
-// compressed bales, reusable IBC tanks, drums and maintenance skids on
-// either side of the workshops, while the road/dock envelopes stay open.
+// Twelve deliberate storage strips per district. Align stock beside the
+// perimeter and four workshop aprons; remove the scattered interior pads.
+// The retained footprints are a subset of v101, so no saved position gains
+// a new obstruction from this consolidation.
 export const storageZones:StorageZone[]=sectors.flatMap(sector=>{
  const lot=sector.lot,innerW=Math.min(4.05,lot.w*.0355),edgeW=Math.min(3.2,lot.w*.032);
  const points=[
@@ -27,7 +28,7 @@ export const storageZones:StorageZone[]=sectors.flatMap(sector=>{
   [.22,.42,4.1,4.4],[.22,.58,4.1,4.4],[.38,.42,4.1,4.4],[.38,.58,4.1,4.4],
   [.62,.42,4.1,4.4],[.62,.58,4.1,4.4],[.78,.18,4.1,4.4],[.78,.82,4.1,4.4]
  ] as const;
- return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]}));
+ return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]})).filter((_,idx)=>[0,1,2,3,4,5,6,7,12,15,16,19].includes(idx));
 });
 export const storageFootprints:StorageFootprint[]=[];
 const cube=new T.BoxGeometry(1,1,1);
