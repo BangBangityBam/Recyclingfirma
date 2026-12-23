@@ -38,6 +38,7 @@ import {routeTo} from './transport-route';
 import {DepotPress} from './depot-press';
 import {VehicleCameras,CAMERA_LABEL} from './vehicle-cameras';
 import {CargoLayout,cargoBounds} from './cargo-layout';
+import {hydraulicCylinder} from './round-motion';
 import {AreaReveal} from './area-reveal';
 import {shiftFrom, type Shift, type Owner, type ItemRow, type Pose} from './shift-store';
 import {BADGES,BADGE_MASK,PRODUCTION_BADGE, descriptions, hasBadge, money, redeemReady} from './achievements';
@@ -578,7 +579,7 @@ const press=new T.Group();press.position.set(0,0,-6.2);scene.add(press);
 let hopper=new T.Group();press.add(hopper);
 const piston=new T.Group();press.add(piston);
 box(piston,0,0,0,1.54,.23,1.24,0xffbd48);
-const shaft=box(press,0,2.25,0,.32,.4,.32,0xb7d5df);
+const shaft=hydraulicCylinder(press,0,2.25,0,.32,.4,0xb7d5df);
 box(press,0,2.37,0,.55,.18,.54,0x273d54);
 box(press,0,2.28,0,.43,.07,.44,0x829ca7);
 box(piston,0,.14,0,.48,.08,.44,0x42586b);
@@ -1280,7 +1281,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.8';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.9';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -4423,7 +4424,7 @@ function frame(t:number){
   for(const s of items){
    if(s.mode==='loose'&&!s.gone&&now>=s.since&&s.body.position.y<1.09&&s.body.position.y>.58&&Math.abs(s.body.position.x)<.72+save.size*.24&&Math.abs(s.body.position.z+6.2)<.57+save.size*.16)deposit(s);
   }
-  runBuiltBelts();updateMag(dt);obstacles.sync();
+  builtBelts.animate(dt,!!save.bandbau&&!save.builtBeltsPaused);runBuiltBelts();updateMag(dt);obstacles.sync();
   // The powered belt carries cargo through the receiving slot of the machine.
   for(const s of beltPropelled)s.body.collisionFilterGroup=BELT_CARGO;
   const flight=items.some(s=>!s.gone&&s.mode==='loose'&&(s.roof||(s.body.position.x< -8&&s.body.velocity.y< -1)));

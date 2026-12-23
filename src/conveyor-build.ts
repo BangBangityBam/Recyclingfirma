@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {roller,spin} from './round-motion';
 export const WORKBENCH={x:-6.65,z:-8.12};
 export const GRID=1.60, MAX_MODULES=48, MAX_KITS=120;
 export type BeltDirection=0|1|2|3;
@@ -19,7 +20,7 @@ export function validBeltCell(value:unknown):value is BeltCell{
 }
 export class ConveyorBuild{
  readonly root=new T.Group();
- private modules=new Map<string,{cell:BeltCell;group:T.Group}>();
+ private modules=new Map<string,{cell:BeltCell;group:T.Group;rollers:T.Mesh[]}>();
  private ghost:T.Group;
  private ghostPlate:T.Mesh;
  private endMarker:T.Group;
@@ -72,12 +73,16 @@ export class ConveyorBuild{
   frame.rotation.y=-cell[2]*Math.PI/2;
   this.box(frame,0,.15,0,.77,.16,GRID-.045,0x334b4d);
   for(const x of [-.36,.36])this.box(frame,x,.27,0,.082,.14,GRID-.055,0x65958b);
-  for(let i=0;i<7;i++)this.box(frame,0,.22,(i-3)*.23,.64,.095,.094,0x8c9d90);
+  const rollers=Array.from({length:7},(_,i)=>roller(frame,0,.22,(i-3)*.23,.095,.64,'x'));
   this.box(frame,0,.29,-.47,.13,.038,.54,0xf7ca72);
   for(const side of [-1,1])this.box(frame,side*.111,.29,-.64,.083,.042,.28,0xf7ca72).rotation.y=-side*.64;
   if(isBranch(cell[3]))this.branchVisual(frame,cell[3]);
   if(cell[3]===BUFFER)this.bufferVisual(frame);
-  this.modules.set(key(cell[0],cell[1]),{cell:[...cell],group:frame});return true;
+  this.modules.set(key(cell[0],cell[1]),{cell:[...cell],group:frame,rollers});return true;
+ }
+ animate(dt:number,enabled:boolean){
+  if(!enabled)return;
+  for(const module of this.modules.values())if(module.cell[3]!==BUFFER)for(const part of module.rollers)spin(part,-dt*24);
  }
  remove(cell:BeltCell){
   const id=key(cell[0],cell[1]),module=this.modules.get(id);

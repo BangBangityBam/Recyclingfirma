@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {roller,spin} from './round-motion';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export const MINI_PANEL={x:59.8,z:3.47};
 export const MINI_NAMES=['Stahl','Alu','Kunststoff','Papier','Karton','Glas'] as const;
@@ -35,7 +36,7 @@ export class SortMini{
   box(scene,0,-.14,-.26,13,.28,12.4,0x4a5b58).userData.shell=true;
   box(scene,0,.40,-.70,2.00,.54,7.86,0x343e44);
   for(const x of [-.96,.96])box(scene,x,.72,-.70,.12,.20,7.86,0x6e8b86);
-  for(let i=0;i<29;i++)this.rollers.push(box(scene,0,.698,-4.40+i*.261,1.79,.09,.125,0x8e9d9c));
+  for(let i=0;i<29;i++)this.rollers.push(roller(scene,0,.698,-4.40+i*.261,.09,1.79,'x'));
   for(const x of [-.93,.93])box(scene,x,.056,2.26,.11,.06,1.12,0xdcb36a);
   box(scene,0,.069,3.25,1.95,.075,.12,0xedc672);
   for(let i=0;i<6;i++){
@@ -115,7 +116,7 @@ export class SortMini{
   if(this.cooldown>0)this.cooldown-=dt;
   else this.age+=dt;
   if(this.age>=this.settings.speed+.65){this.score(-1);return;}
-  for(const roller of this.rollers)roller.rotation.x+=dt*3.9;
+  for(const wheel of this.rollers)spin(wheel,dt*(this.fast?36:27));
   this.sync();
  }
  private sync(){

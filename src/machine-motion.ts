@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {hydraulicCylinder} from './round-motion';
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export function indicator(parent:T.Object3D,x:number,y:number,z:number){
  const lamp=new T.Mesh(new T.BoxGeometry(.24,.085,.075),new T.MeshBasicMaterial({color:0x596776}));
@@ -13,8 +14,8 @@ export function hydraulics(root:T.Object3D,box:Box,plate:T.Mesh,roof:number,fron
  const rods=[-1,1].map(side=>{
   const x=w*.29*side;
   box(group,x,roof-.065,0,.29,.13,d*.51,0x253950);
-  const rod=box(group,x,roof,0,.145,.1,.19,0xc1d7eb);
-  const collar=box(group,x,roof,0,.245,.1,.30,0xe59b20);
+  const rod=hydraulicCylinder(group,x,roof,0,.168,.1,0xc1d7eb);
+  const collar=hydraulicCylinder(group,x,roof,0,.265,.1,0xe59b20);
   return {rod,collar};
  });
  const face=new T.Group();group.add(face);

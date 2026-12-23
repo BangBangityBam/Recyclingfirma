@@ -15,7 +15,7 @@
   window.addEventListener('recycling-ready', () => window.removeEventListener('error', checkError), {once:true});
   requestAnimationFrame(() => requestAnimationFrame(() => {
     script = document.createElement('script');
-    script.src = './game.js?v=0b4fd521c7f27149';
+    script.src = './game.js?v=f671d8b7b392b7de';
     script.addEventListener('error', fail, {once:true});
     document.head.append(script);
   }));

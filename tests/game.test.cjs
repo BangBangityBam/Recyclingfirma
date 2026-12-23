@@ -104,6 +104,29 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--vehicle-motion-art'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,v=g.utility;
+  g.save.helper=0;g.fitObstacles();g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|'));
+  v.model.position.set(-20,0,-12);v.model.rotation.y=0;v.sync();
+  g.pos.set(-20,0,-10);run.face(-20,.96,-12);run.byId('action').onclick();assert(v.driving);
+  g.keys.add('KeyD');run.tick(30);g.keys.clear();
+  assert(v.tires.filter(t=>t.front).every(t=>t.carrier.rotation.y<-.35));
+  assert(v.tires.filter(t=>!t.front).every(t=>t.carrier.rotation.y===0));
+  assert(v.steeringWheel.rotation.z< -1.4,'cab steering ring turns');
+  run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'chase');
+  assert(v.tires.filter(t=>t.front).every(t=>t.carrier.rotation.y<-.2),'same wheel steering in outside view');
+  g.keys.add('KeyW');run.tick(30);g.keys.clear();const roll=v.tires[0].carrier.rotation.x;
+  assert(Math.abs(roll)>.2,'tyres actually roll');
+  run.tick(5);assert.equal(v.brakeMaterial.color.getHex(),0xff3120,'brake lamps while decelerating');
+  run.tick(45);assert.equal(v.brakeMaterial.color.getHex(),0x973c31,'brake lights return to idle');
+  g.keys.add('KeyS');run.tick(20);assert.equal(v.reverseMaterial.color.getHex(),0xfff4d2,'reverse lights during actual reverse');
+  g.keys.clear();run.tick(50);assert.equal(v.reverseMaterial.color.getHex(),0xa59e81);
+  for(const t of v.tires){const b=new g.T.Box3().setFromObject(t.van,true);assert(b.min.y>=-.003&&b.min.y<.02,'steered tire stays on ground');}
+  run.byId('action').onclick();assert(!v.driving);
+  console.log('PASS: front steering, cab steering-ring animation, rolling tyres, brake/reverse lamps, ground contact and camera continuity');
+  return;
+ }
  if(process.argv[2]==='--helper-standard-parking'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,v=g.utility,h=g.helper;
@@ -561,6 +584,39 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(m.g.state().held.length,0);
   console.log('PASS: exact mouse pickup, independent two-arm reach and return, immediate per-hand drop and station deposit, legacy lever reach, mobile rapid interruption with no duplicate');
   return;
+ }
+ if(process.argv[2]==='--round-machine-motion'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),m=run.runtime;
+  const same=(a,b)=>Math.abs(a.dot(b))>1-1e-8;
+  const axis=(w)=>new m.T.Vector3(0,0,1).applyQuaternion(w.quaternion);
+  const real=w=>{assert.equal(w.name,'Antriebsrolle');assert.equal(w.geometry.type,'CylinderGeometry');assert(w.geometry.index&&w.geometry.getAttribute('color')&&w.userData.fallbackMaterial);};
+  const sorter=m.sorter.rollers[0],paper=m.paperLine.rollers[0];
+  for(const list of [m.sorter.rollers,m.paperLine.rollers,m.mini.rollers])for(const wheel of list){real(wheel);assert.equal(wheel.geometry,sorter.geometry);}
+  const q0=sorter.quaternion.clone(),a0=axis(sorter),paperQ=paper.quaternion.clone();
+  m.sorter.update(.1,()=>true);assert(same(q0,sorter.quaternion),'idle roller turns');
+  const metal=m.spawn(0,4.56,-8.68,1);assert(m.loadSorter(metal));m.sorter.update(.05,()=>false);
+  assert(!same(q0,sorter.quaternion)&&axis(sorter).distanceTo(a0)<1e-7);
+  assert(sorter.quaternion.z<0,'sorter drives with longitudinal travel');
+  const p=m.spawn(5,-4.3,-5.95,1);assert(m.depositPaper(p));
+  m.save.cartonAutoOn=0;run.tick(20);assert(m.paperLine.start(false));
+  const motor=m.paperLine.root.getObjectByName('Walzenmotor · Gehäuse'),motorQ=motor.quaternion.clone();
+  m.paperLine.update(.1);assert(!same(paperQ,paper.quaternion)&&paper.quaternion.z>0,'carton rollers rotate toward output');
+  assert(same(motorQ,motor.quaternion)&&motor.parent===m.paperLine.root,'bolted motor casing rotates');
+  assert(m.paperLine.drum.rotation.z>0,'compactor rolls toward outlet');
+  for(const _ of Array(25))m.paperLine.update(.1);
+  const stopped=paper.quaternion.clone();m.paperLine.update(.1);assert(same(stopped,paper.quaternion),'empty carton line turns');
+  const testCell=[22,22,1];assert(m.builtBelts.add(testCell));
+  const frame=m.builtBelts.root.children.at(-1),wheel=frame.children.find(o=>o.name==='Antriebsrolle');real(wheel);
+  const parked=wheel.quaternion.clone(),axle=axis(wheel);
+  m.builtBelts.animate(.1,false);assert(same(parked,wheel.quaternion));m.builtBelts.animate(.1,true);
+  assert(!same(parked,wheel.quaternion)&&axis(wheel).distanceTo(axle)<1e-7,'built belt axle changes direction');
+  const paused=wheel.quaternion.clone();m.builtBelts.animate(.1,false);assert(same(paused,wheel.quaternion));
+  const mini=m.mini.rollers[0],miniQ=mini.quaternion.clone(),miniAxis=axis(mini);m.mini.begin(false);m.mini.update(.05);
+  assert(!same(miniQ,mini.quaternion)&&axis(mini).distanceTo(miniAxis)<1e-7);
+  m.mini.close();const miniIdle=mini.quaternion.clone();m.mini.update(.1);assert(same(miniIdle,mini.quaternion));
+  assert.equal(m.shaft.geometry.type,'CylinderGeometry');assert(m.shaft.userData.fallbackMaterial);
+  console.log('PASS: real shared round machine rollers, stationary axles, opposite flow direction, static motor, off/pause behavior, mini conveyor and round hydraulic press');return;
  }
  if(process.argv[2]==='--sorter-grounding'){
   releaseAudio();releaseLateSound();

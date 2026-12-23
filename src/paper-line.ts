@@ -1,4 +1,5 @@
 import {indicator} from './machine-motion';
+import {roller,spin} from './round-motion';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {cargoBounds} from './cargo-layout';
@@ -25,7 +26,7 @@ export class PaperLine<TItem extends Parcel>{
   for(const side of [-1,1]){
    box(this.root,x-1.9,.64,z+side*.44,2.65,.14,.08,0x418cb3);
   }
-  for(let i=0;i<12;i++)this.rollers.push(box(this.root,x-.62-i*.224,.67,z,.094,.085,.72,0x8b9c9e));
+  for(let i=0;i<12;i++)this.rollers.push(roller(this.root,x-.62-i*.224,.67,z,.085,.72));
   box(this.root,x-3.44,.22,z,.67,.43,.93,0x395362);
   for(const side of [-1,1]){
    box(this.root,x-2.48,.87,z+side*.46,.23,.55,.11,0x254865);
@@ -38,11 +39,11 @@ export class PaperLine<TItem extends Parcel>{
   box(this.root,x-2.48,.77,z+.525,.27,.13,.14,0xffb423);
   this.root.name='Karton · Walzenpresse und Ausgabeband';
   this.root.add(this.drum);this.drum.position.set(x-2.48,1.08,z);
-  const cylinder=new T.Mesh(new T.CylinderGeometry(.17,.17,.80,16),new T.MeshLambertMaterial({color:0x82a6bb}));
-  cylinder.rotation.x=Math.PI/2;this.drum.add(cylinder);
-  for(const sign of [-1,1])box(this.drum,sign*.165,0,0,.023,.042,.78,0xffa921);
-  box(this.drum,0,0,.56,.25,.25,.09,0x253847);
-  box(this.drum,0,0,.615,.225,.054,.023,0xffb423);
+  roller(this.drum,0,0,0,.34,.80);
+  // The bearing and motor housing are bolted to the safety frame. Only
+  // the roller turns; the motor casing must never spin like a propeller.
+  box(this.root,x-2.48,1.08,z+.56,.25,.25,.09,0x253847).name='Walzenmotor · Gehäuse';
+  box(this.root,x-2.48,1.08,z+.615,.225,.054,.023,0xffb423);
   this.lamp=indicator(this.root,x-2.48,.83,z+.525);
   box(this.root,x+.66,.93,z+.38,.13,.09,.12,0xe5a756);
  }
@@ -74,14 +75,14 @@ export class PaperLine<TItem extends Parcel>{
   this.lamp(this.running,!!this.load.length);
   if(!this.running)return [] as TItem[];
   const previous=this.elapsed;this.elapsed+=dt;
-  this.drum.rotation.z-=dt*12;
+  this.drum.rotation.z+=dt*12;
   const lift=Math.max(...this.load.map((_,i)=>{
    const arrival=i*.22+1.18,t=this.elapsed-arrival;
    if(previous<arrival&&this.elapsed>=arrival)play?.('cardboard');
    return Math.max(0,1-Math.abs(t)/.19);
   }));
   this.drum.position.y=1.08+.075*lift;
-  for(const w of this.rollers)w.rotation.z+=dt*7;
+  for(const w of this.rollers)spin(w,dt*27);
   for(const [i,item] of this.load.entries()){
    const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53));
    item.mesh.position.copy(this.parcelPose(i,fraction));

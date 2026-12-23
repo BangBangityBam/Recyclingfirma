@@ -27,6 +27,10 @@ export class Utility<S extends Freight>{
  private readonly pickupHood=new T.Group();
  private readonly pickupInterior=new T.Group();
  private readonly driverControls=new T.Group();
+ private readonly steeringWheel=new T.Group();
+ private steerVisual=0;
+ private readonly brakeMaterial=new T.MeshBasicMaterial({color:0x973c31});
+ private readonly reverseMaterial=new T.MeshBasicMaterial({color:0xa59e81});
  private readonly tires:{carrier:T.Group,front:boolean,van:T.Mesh,pickup:T.Mesh}[]=[];
  private pickup=false;
  private large=false;
@@ -34,7 +38,7 @@ export class Utility<S extends Freight>{
  private externalView=false;
  setExternalView(value:boolean){if(this.externalView!==value){this.externalView=value;this.syncAppearance();}}
  get driving(){return this.inDriverSeat;}
- set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();}
+ set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();if(!value){this.steerVisual=0;this.poseDriveArt(0,false,false);}}
  speed=0;
  private wheels:T.Group[]=[];
  private cargoLayout=new CargoLayout();
@@ -52,7 +56,7 @@ export class Utility<S extends Freight>{
    box(this.vanCab,side*.60,1.22,.08,.06,1.13,.059,charcoal);
    box(this.vanCab,side*.49,.67,-1.25,.26,.17,.08,0xe7dab1);
    for(const z of [-.82,.85]){
-    const w=new T.Group();w.position.set(side*.79,.24502,z);this.model.add(w);this.wheels.push(w);
+    const w=new T.Group();w.rotation.order='YXZ';w.position.set(side*.79,.24502,z);this.model.add(w);this.wheels.push(w);
     const yaw=side<0?Math.PI:0;
     this.tires.push({carrier:w,front:z<0,van:factoryModel(w,'car-wheel-truck',0,-.245,0,.23,.49,.49,yaw,0x34383d),
      pickup:factoryModel(w,'car-wheel-pickup',0,-.245,0,.23,.49,.49,yaw,0x33383c)});
@@ -75,11 +79,25 @@ export class Utility<S extends Freight>{
   box(this.driverControls,0,.91,.025,.65,.22,.089,charcoal);
   box(this.driverControls,0,.64,-.12,.65,.11,.37,charcoal);
   box(this.driverControls,0,1.05,-.56,.092,.30,.092,charcoal);
-  const steering=new T.Group();steering.position.set(0,1.18,-.60);steering.rotation.x=-.63;this.driverControls.add(steering);
+  const steering=this.steeringWheel;steering.position.set(0,1.18,-.60);steering.rotation.x=-.63;this.driverControls.add(steering);
   const rim=new T.Mesh(new T.TorusGeometry(.135,.021,6,18),new T.MeshLambertMaterial({color:0x3e5255}));steering.add(rim);
   box(steering,0,0,0,.255,.035,.038,charcoal);
   box(steering,0,-.057,0,.033,.13,.04,charcoal);
   box(steering,0,0,0,.083,.077,.042,0x536668);
+  // Functional rear lights remain visible from chase/orbit cameras. Keep the
+  // red and clear lenses on each actual body, including the XL tailgate.
+  const tailLights=(body:T.Group,w:number,z:number,y:number)=>{
+   for(const side of [-1,1]){
+    const housing=box(body,side*w,y,z,.26,.145,.055,0x273638);
+    housing.name='Rückleuchtengehäuse';
+    const brake=box(body,side*w,y+.025,z+.035,.213,.067,.024,0xa34c3c);
+    brake.material=this.brakeMaterial;brake.name='Bremsleuchte';
+    const reverse=box(body,side*w,y-.037,z+.036,.213,.045,.022,0xc3bc9c);
+    reverse.material=this.reverseMaterial;reverse.name='Rückfahrlicht';
+   }
+  };
+  tailLights(this.originalBed,.53,1.245,.76);
+  tailLights(this.expandedBed,.65,1.958,.83);
   const teal=0x39948c;
   box(this.pickupHood,0,.65,-.86,1.45,.50,.77,teal);
   // Lightweight cabin frame for the inward view. No opaque window glass
@@ -100,6 +118,7 @@ export class Utility<S extends Freight>{
    box(this.pickupHood,side*.51,.71,-1.255,.26,.14,.058,0xf7eac4);
    box(this.pickupBody,side*.51,.74,1.24,.19,.13,.034,0xdd5142);
   }
+  tailLights(this.pickupBody,.53,1.277,.74);
   factoryModel(this.parkedVan,'car-delivery-cab',0,.08,-.535,1.49,1.71,1.49,Math.PI,0xcc8138);
   factoryModel(this.parkedPickup,'car-pickup-cab',0,.075,-.574,1.49,1.565,1.42,Math.PI,0x39948c);
   box(this.parkedVan,0,.63,.205,1.28,.58,.047,0xa65d3f);
@@ -170,6 +189,14 @@ export class Utility<S extends Freight>{
    p.mesh.rotation.set(0,this.model.rotation.y+p.yaw,0);
   }
  }
+ // YXZ composition steers the complete front wheel around its vertical
+ // axle while preserving the existing rolling animation around local X.
+ private poseDriveArt(angle:number,braking:boolean,reversing:boolean){
+  for(const t of this.tires)t.carrier.rotation.y=t.front?angle:0;
+  this.steeringWheel.rotation.z=angle*4.0;
+  this.brakeMaterial.color.setHex(braking?0xff3120:0x973c31);
+  this.reverseMaterial.color.setHex(reversing?0xfff4d2:0xa59e81);
+ }
  update(dt:number,throttle:number,steer:number,available:(x:number,z:number)=>boolean,clearHelper?:(x:number,z:number,yaw:number)=>boolean){
   const before=this.speed,goal=throttle>=0?throttle*(this.pickup?7.4:5.4):throttle*(this.pickup?3.2:2.7);
   const rate=(Math.abs(throttle)>.02?(this.pickup?5.9:4.3):9.0)*dt;
@@ -182,6 +209,11 @@ export class Utility<S extends Freight>{
    this.model.position.set(x,0,z);this.model.rotation.y=yaw;
    for(const w of this.wheels)w.rotation.x-=this.speed*dt/.24;
   }else this.speed=0;
+  // Front wheel steering and steering-ring motion follow the control input
+  // continuously, even at standstill, without altering driving physics.
+  const lock=.48-.17*Math.min(1,Math.abs(this.speed)/6);
+  this.steerVisual+=(Math.max(-1,Math.min(1,-steer))*lock-this.steerVisual)*(1-Math.exp(-dt*10));
+  this.poseDriveArt(this.steerVisual,Math.abs(before)-Math.abs(this.speed)>.025,this.speed<-.12);
   this.sync();return before;
  }
 }

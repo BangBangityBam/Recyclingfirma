@@ -1,4 +1,5 @@
 import {indicator} from './machine-motion';
+import {roller,spin} from './round-motion';
 import * as T from 'three';
 import {cargoBounds} from './cargo-layout';
 import type {Material} from './intake';
@@ -54,7 +55,7 @@ export class Sorter<S extends Cargo>{
     }
     const n=Math.ceil(d.length()/.29);
     for(let j=0;j<n;j++){
-     const wheel=box(frame,(j/n-.5)*d.length(),-.081,0,.09,.08,.56,0x7f8992);this.rollers.push(wheel);
+     const wheel=roller(frame,((j+.5)/n-.5)*d.length(),-.081,0,.08,.56);this.rollers.push(wheel);
     }
     out.add(new T.LineCurve3(a,b));
    }
@@ -124,7 +125,7 @@ export class Sorter<S extends Cargo>{
    }
    i++;
   }
-  if(moving)for(const roller of this.rollers)roller.rotation.z+=dt*7;
+  if(moving)for(const wheel of this.rollers)spin(wheel,-dt*27);
   this.waiting.metal=metalWaiting;this.waiting.paper=paperWaiting;this.moving=moving;this.lamp(moving,!this.queue.length,this.blocked);
  }
 }

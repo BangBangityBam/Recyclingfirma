@@ -1,6 +1,9 @@
 import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
+import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
+import {indicator} from './machine-motion';
+import {factoryModel,type FactoryModel} from './factory-art';
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
@@ -29,13 +32,22 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    if(!webgl)return;
    matrices.push(new T.Matrix4().makeRotationZ(angle).scale(new T.Vector3(w,h,d)).setPosition(x,y,z));colors.push(c);
   }
-  function solid(r:Rect,y:number,h:number,c:number){
+  function solid(r:Rect,y:number,h:number,c:number,visual=true){
    const x=r.x+r.w/2,z=r.z+r.d/2;
-   block(x,y,z,r.w,h,r.d,c,true);
+   if(visual)block(x,y,z,r.w,h,r.d,c,true);
    const body=new P.Body({mass:0,position:new P.Vec3(x,y,z)});
    body.addShape(new P.Box(new P.Vec3(r.w/2,h/2,r.d/2)));world.addBody(body);
   }
-  const signs=new Map<string,T.MeshBasicMaterial>();
+  // Licensed Factory Kit facade parts share one draw call per model;
+  // retain original source geometry / vertex colors and use no new collision.
+  const kitRoot=new T.Group(),kit=new Map<FactoryModel,T.Mesh[]>();
+  function detail(name:FactoryModel,x:number,y:number,z:number,w:number,h:number,d:number,yaw=0){
+   if(!webgl)return;
+   const item=factoryModel(kitRoot,name,x,y,z,w,h,d,yaw);
+   if(!kit.has(name))kit.set(name,[]);
+   kit.get(name)!.push(item);
+  }
+   const signs=new Map<string,T.MeshBasicMaterial>();
   function sign(text:string,x:number,y:number,z:number,w:number,h:number,yaw:number){
    if(!webgl)return;
    if(!signs.has(text)){
@@ -47,7 +59,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     signs.set(text,new T.MeshBasicMaterial({map}));
    }
    const plane=new T.Mesh(new T.PlaneGeometry(w,h),signs.get(text));
-   plane.position.set(x,y,z);plane.rotation.y=yaw;root.add(plane);
+   plane.name='Beschriftung · '+text;plane.position.set(x,y,z);plane.rotation.y=yaw;root.add(plane);
   }
   const {x,z,w,d}=s.lot,r=s.road,midX=x+w/2,midZ=z+d/2;
   solid(s.lot,-.2,.4,s.ground);solid(r,-.205,.4,0x526877);
@@ -122,7 +134,20 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      b(side*2.9,4.51,3.75,2.4,.1,1,white);
     }
     b(0,1.06,4.4,12.5,.36,1.3,steel,true);
-    for(let k=-12;k<=12;k++)b(k*.47,1.28,4.27,.4,.11,1.35,0x7eafbc);
+    // One animated instance batch per workshop, instead of adding 25
+    // individual draw calls. Canvas fallback receives actual round meshes.
+    const rollers=webgl?new T.InstancedMesh(rollerGeometry,rollerMaterial,25):null;
+    if(rollers){rollers.name='Werkrollen · '+label;rollers.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(rollers);}
+    const fallbackRollers=webgl?[]:Array.from({length:25},(_,k)=>roller(root,X+(k-12)*.47,1.145,Z+f*4.27,.38,1.35));
+    const rollMatrix=new T.Matrix4(),rollScale=new T.Vector3(.38,.38,1.35);
+    const poseRollers=(angle:number)=>{
+     if(!rollers)return;
+     for(let k=0;k<25;k++)rollers.setMatrixAt(k,rollMatrix.makeRotationZ(angle).scale(rollScale).setPosition(X+(k-12)*.47,1.145,Z+f*4.27));
+     rollers.instanceMatrix.needsUpdate=true;
+    };
+    poseRollers(0);
+    b(5.76,1.91,4.91,.55,.28,.18,ink,true);
+    const signal=indicator(root,X+5.76,1.91,Z+f*5.03);signal.lamp.name='Werkstatus · '+label;
     b(0,.48,5.02,13.86,.22,.1,paint);
     for(let k=-6;k<=6;k++)slope(X+k*.87,.49,front+f*.09,.34,.69,.09,cream,-.4);
     // Giant product silhouettes on the roof, matching the factory menu.
@@ -140,7 +165,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      if(recipe===2){b(0,11.55,1.2,2.75,.42,.61,ink);for(const side of [-1,1])b(side*1.15,11,1.2,.42,1,.61,ink);}
      if(recipe===3)for(let j=0;j<4;j++)b(0,8.12+j*.48,1.2,2.41,.22,2.6,ink);
     }
-    if(webgl){
+    {
      const group=new T.Group();group.name='Werkstück · '+label;
      root.add(group);
      const add=(x:number,y:number,w:number,h:number,c:number)=>{
@@ -153,9 +178,14 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      // The product's lowest local point is .02, and the rollers end
      // at 1.335. Keep the product in contact with the moving line.
      group.position.set(X,1.315,Z+4.2*f);group.visible=false;
+     let lastProgress=0,phase=0;
      workMotion[recipe]=(progress,stock)=>{
       group.visible=progress>0||stock>0;
       group.position.x=X+f*(progress>0?progress*6-3:2.9);
+      signal(progress>0,stock>0);
+      const delta=progress>0?Math.max(0,progress-lastProgress)*6/.19*-f:0;
+      if(delta){phase=(phase+delta)%(Math.PI*2);poseRollers(phase);for(const part of fallbackRollers)spin(part,delta);}
+      lastProgress=progress;
      };
     }
     continue;
@@ -196,14 +226,85 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     }
     continue;
    }
-   solid(a,height/2,height,color);
-   block(X,.32,Z,14.16,.64,10.16,dark);
+   // The two logistics workshops have real visual recesses while the
+   // original single solid collision body remains exactly the same.
+   const upgraded=i===1&&webgl;
+   solid(a,height/2,height,color,!upgraded);
+   if(upgraded){
+    // Core stops .58 m behind each front surface; the bays are built
+    // in the outer shell. Closed shutters are not passable entrances.
+    block(X,height/2,Z,14,height,8.84,color);
+    block(X,.32,Z,14.16,.64,8.88,dark);
+    for(const side of [-1,1])block(X+side*6.81,height/2,Z,.38,height,10,color);
+   }else block(X,.32,Z,14.16,.64,10.16,dark);
    block(X,height-.32,Z,14.35,.54,10.32,s.paint,true);
    block(X,height+.06,Z,14.5,.18,10.5,steel);
    for(const side of [-1,1]){
     const front=Z+side*5;
-    // Recessed roll-up doors with windows and a painted loading lip.
-    for(const offset of [-4.35,0,4.35]){
+    // Modular depth, closed roller shutters, clerestory windows and
+    // weatherproof steel cladding. B2 and B3 share the same building kit.
+    if(upgraded){
+     const accent=id===1?0xe2a94c:0x56b9b8,clad=0xbbcdd5,ink=0x263c51;
+     const frontBlock=(u:number,y:number,w:number,h:number,v:number,d:number,c:number)=>block(X+u,y,front+side*v,w,h,d,c);
+     const spans=(centers:number[],half:number,add:(x:number,w:number)=>void)=>{
+      let edge=-7;
+      for(const center of centers){const start=center-half;if(start>edge)add((edge+start)/2,start-edge);edge=center+half;}
+      if(edge<7)add((edge+7)/2,7-edge);
+     };
+     // Ground-level door bays. The shell has actual openings, filled by
+     // shutters .38 m behind the façade and solid metal reveals.
+     const doors=[-4.35,0,4.35];
+     spans(doors,1.83,(u,w)=>{
+      frontBlock(u,2.16,w,4.32,-.27,.54,color);
+      frontBlock(u,2.12,w-.06,3.97,.005,.065,ink);
+      frontBlock(u,.32,w+.01,.62,.04,.14,dark);
+      for(let k=1;k<=6;k++)frontBlock(u,.51+k*.51,w-.11,.028,.049,.05,0x456077);
+     });
+     for(const u of doors){
+      frontBlock(u,2.13,3.34,4.06,-.40,.08,0x57758b);
+      for(let k=1;k<=18;k++)frontBlock(u,.16+k*.208,3.34,.057,-.345,.045,0x9aafbb);
+      for(const off of [-1.02,0,1.02]){
+       frontBlock(u+off,2.69,.87,.50,-.318,.11,ink);
+       frontBlock(u+off,2.69,.70,.35,-.251,.035,0x8eccc9);
+      }
+      for(const f of [-1,1]){
+       frontBlock(u+f*1.71,2.16,.22,4.32,-.16,.46,steel);
+       frontBlock(u+f*1.62,2.12,.05,4.16,-.34,.13,dark);
+       detail('structure-yellow-high',X+u+f*1.74,0,front+side*.11,.23,1.15,.22,side>0?0:Math.PI);
+      }
+      frontBlock(u,4.20,3.66,.22,-.16,.47,steel);
+      frontBlock(u,.10,3.40,.20,-.14,.56,dark);
+      frontBlock(u,4.47,3.98,.17,.31,.88,ink);
+      frontBlock(u,4.56,4.03,.10,.31,.92,accent);
+      for(const f of [-1,1])frontBlock(u+f*1.62,4.37,.13,.22,.23,.70,steel);
+      frontBlock(u,4.45,1.25,.08,.73,.08,white);
+      // Visible numbering helps distinguish loading bays.
+      sign(String(doors.indexOf(u)+1).padStart(2,'0'),X+u-1.35,3.91,front-side*.235,.39,.36,side>0?0:Math.PI);
+     }
+     // Continuous horizontal cladding bands and recessed upper windows.
+     frontBlock(0,4.91,14,.94,-.24,.48,clad);
+     frontBlock(0,5.45,14,.54,-.24,.48,ink);
+     frontBlock(0,5.64,14,.12,.035,.13,accent);
+     frontBlock(0,7.91,14,1.18,-.24,.48,clad);
+     for(let k=0;k<9;k++)frontBlock(-6.4+k*1.6,7.85,.035,.93,.013,.045,0x8da4af);
+     const windows=[-5.12,-2.56,0,2.56,5.12];
+     spans(windows,1.12,(u,w)=>frontBlock(u,6.49,w,1.78,-.25,.50,clad));
+     for(const u of windows){
+      frontBlock(u,6.48,2.10,1.60,-.40,.085,0x386e89);
+      frontBlock(u,6.95,2.10,.64,-.345,.03,0x75a8bb);
+      detail('structure-window-wide',X+u,5.68,front-side*.24,2.16,1.60,.23,side>0?0:Math.PI);
+      // The kit includes a very dark inset surface. Give the inner opening
+      // a muted glass fill, still well behind the surrounding deep reveal.
+      frontBlock(u,6.56,1.73,1.14,-.107,.026,0x548b9f);
+      frontBlock(u,6.88,1.73,.48,-.091,.012,0x77adb9);
+      frontBlock(u,6.56,.055,1.14,-.095,.027,steel);
+      frontBlock(u,5.64,2.35,.12,-.10,.52,steel);
+      frontBlock(u,7.34,2.35,.12,-.10,.42,steel);
+      for(const f of [-1,1])frontBlock(u+f*1.09,6.49,.13,1.78,-.15,.43,steel);
+     }
+     frontBlock(0,5.24,8.64,.55,.065,.16,ink);
+     sign(s.code+(id+1)+' '+workshops[i][id].toUpperCase(),X,5.24,front+side*.148,8.4,.48,side>0?0:Math.PI);
+    }else for(const offset of [-4.35,0,4.35]){
      const x=X+offset,h=i===0?2.87:4.12;
      block(x,h/2,front+side*.07,3.95,h,.16,dark);
      block(x,h/2,front+side*.16,3.51,h-.25,.06,i===0?0x206276:0x476481);
@@ -223,9 +324,11 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      block(X+side*7.17,1.5,Z+f*3.85,.2,.45,.32,dark);
     }
     if(i===1){
-     block(X,6.65,front+side*.09,13.46,1.72,.25,dark);
-     for(let j=-5;j<=5;j++)block(X+j*1.19,6.7,front+side*.23,1.05,1.26,.06,j%3?glass:0x3c94bd);
-     block(X,5.11,front+side*.59,14.42,.21,1.45,gold);
+     if(!upgraded){
+      block(X,6.65,front+side*.09,13.46,1.72,.25,dark);
+      for(let j=-5;j<=5;j++)block(X+j*1.19,6.7,front+side*.23,1.05,1.26,.06,j%3?glass:0x3c94bd);
+      block(X,5.11,front+side*.59,14.42,.21,1.45,gold);
+     }
      for(const f of [-1,1]){
       block(X+side*7.12,6.53,Z+f*3.74,.18,1.51,1.36,glass);
       block(X+side*7.13,2.55,Z+f*3.35,.18,1.13,1.36,0x487eaf);
@@ -479,6 +582,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
   }
   if(webgl){
+   for(const [name,items] of kit){
+    const batch=new T.InstancedMesh(items[0].geometry,items[0].material,items.length);
+    batch.name='Kenney Factory Kit / '+name+' · Fassade';
+    items.forEach((item,j)=>{item.updateMatrix();batch.setMatrixAt(j,item.matrix);});
+    root.add(batch);
+   }
    const batch=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),matrices.length);
    matrices.forEach((m,j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,new T.Color(colors[j]));});
    root.add(batch);
