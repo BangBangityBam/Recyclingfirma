@@ -21,6 +21,7 @@ import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
 import type {MobileCrane} from './mobile-crane';
 import {buildCampus,workMotion,campusAmbient,dockControlArt} from './campus-art';
+import {storageFootprints} from './campus-storage';
 import {dockStatus} from './dock-status';
 import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
@@ -1054,6 +1055,7 @@ const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
+ for(const prop of storageFootprints)if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
   const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;
   add(stand.position.x,stand.position.z,side?.22:.84,side?.84:.22,1.75,undefined,false);
@@ -1290,7 +1292,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.19';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.20';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

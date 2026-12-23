@@ -1,6 +1,7 @@
 import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
+import {buildCampusStorage,storageFootprints} from './campus-storage';
 import {buildDockIndicator,type DockIndicator} from './dock-status';
 import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
@@ -15,7 +16,7 @@ export const workMotion:((progress:number,stock:number,active?:boolean)=>void)[]
 export const campusAmbient:((time:number)=>void)[]=[];
 export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
  const controls=new Map<Dock,(active:boolean,progress:number)=>void>();
- campusAmbient.length=0;
+ campusAmbient.length=0;storageFootprints.length=0;dockControlArt.clear();
  const steel=0x304758,cream=0xffdf94,white=0xe0f0ee;
  const cube=new T.BoxGeometry();
  districts.forEach(({s,edges,islands,docks},i)=>{
@@ -83,6 +84,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   const yaw=[0,Math.PI,-Math.PI/2][i];
   for(const f of [1,-1])sign(f>0?s.code+'   '+stages[i].toUpperCase():'ZURÜCK',gx+Math.sin(yaw)*f*.2,5.42,gz+Math.cos(yaw)*f*.2,span-.6,1.32,yaw+(f>0?0:Math.PI));
   if(webgl)paving(root,s,islands,docks);
+  buildCampusStorage(root,s,webgl);
   // Continuous markings on the feeder road, including the long approach to C.
   const length=east?r.w:r.d;
   for(const side of [-1,1]){

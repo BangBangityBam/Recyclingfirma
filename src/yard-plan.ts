@@ -1,5 +1,6 @@
 import {districts,type Point,type Rect} from './campus';
 import {HALL} from './hall';
+import {storageZones} from './campus-storage';
 import {lines,stages,type Line} from './yard-lines';
 
 export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],selected:number,enabled:(l:Line)=>boolean){
@@ -26,6 +27,7 @@ export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],
    rect({x:x+w*f-2.25,z,w:4.5,d},'#536c79');rect({x,z:z+d*f-2.25,w,d:4.5},'#536c79');
   }
   for(const a of islands)rect(a,'#152d39',color);
+  if(access[i])for(const a of storageZones.filter(z=>z.sector===s))rect({x:a.x-a.w/2,z:a.z-a.d/2,w:a.w,d:a.d},'#59717a');
   const heading=s.code+' · '+stages[i];
   const top=i===1?z+d+7.5:z-3.4;
   label(heading,x+w/2,top,6.2,color);

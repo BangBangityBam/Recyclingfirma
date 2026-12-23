@@ -9,97 +9,94 @@ type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:numbe
 // The visible lip defines the real release boundary. The physical bodies
 // emerge with their rotated top immediately below it, rather than appearing
 // in the air beneath or being spawned within the closed metal side walls.
-const roof=HALL.height-CHUTE.y, lip=CHUTE_MOUTH.y-CHUTE.y, gap=CHUTE_MOUTH.halfX, halfDepth=CHUTE_MOUTH.halfZ, pocketCenter=1.64;
-const gateWidth=.645, gateDepth=2.42, steel=0x3b5362, paint=0x447483, trim=0x253d4e;
-// Open, double-walled tapered hopper. Four thick plates form the funnel;
-// there is intentionally no opaque horizontal plate across the mouth.
-function funnelWall(topW:number,bottomW:number,topZ:number,bottomZ:number){
- const g=new T.BufferGeometry(),p:number[]=[],colors:number[]=[];
- const dark=new T.Color(0x324a56),light=new T.Color(0x537988);
- for(const offset of [0,-.052])for(const [x,y,z] of [[-topW,roof-.04,topZ],[topW,roof-.04,topZ],[bottomW,lip+.085,bottomZ],[-bottomW,lip+.085,bottomZ]]){
-  p.push(x,y,z+offset);const c=offset?dark:light;colors.push(c.r,c.g,c.b);
- }
- g.setAttribute('position',new T.Float32BufferAttribute(p,3));
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- g.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
- g.computeVertexNormals();return g;
+const roof=HALL.height-CHUTE.y,lip=CHUTE_MOUTH.y-CHUTE.y,gap=CHUTE_MOUTH.halfX,halfDepth=CHUTE_MOUTH.halfZ;
+const topX=1.94,topZ=1.68,wallThickness=.054,throat=.075;
+const paint=0x617b87,steel=0x425963,trim=0x263c45;
+const slatCount=16,slatPitch=2*halfDepth/slatCount,slatY=lip+.125,drumZ=halfDepth+.23,drumY=lip+.34;
+// Four mitered double-wall plates. The inner and outer rings share exact
+// corner coordinates, so the whole funnel reads as one welded steel shell.
+function funnelWall(side:number){
+ const positions:number[]=[],colors:number[]=[],indices:number[]=[];
+ const ring=(x:number,y:number,z:number)=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]];
+ const outerTop=ring(topX,roof-.06,topZ),innerTop=ring(topX-wallThickness,roof-.06,topZ-wallThickness);
+ const outerLow=ring(gap+wallThickness,lip+throat,halfDepth+wallThickness),innerLow=ring(gap,lip+throat,halfDepth);
+ const a=side,b=(side+1)%4;
+ const surface=(pts:number[][],rgb:number)=>{
+  const i=positions.length/3,c=new T.Color(rgb);
+  for(const pt of pts){positions.push(...pt);colors.push(c.r,c.g,c.b);}
+  indices.push(i,i+1,i+2,i,i+2,i+3);
+ };
+ surface([outerTop[a],outerTop[b],outerLow[b],outerLow[a]],side%2?0x607985:0x718993);
+ surface([innerTop[b],innerTop[a],innerLow[a],innerLow[b]],0x33474e);
+ surface([outerTop[b],outerTop[a],innerTop[a],innerTop[b]],0x566e78);
+ surface([outerLow[a],outerLow[b],innerLow[b],innerLow[a]],0x354a54);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 const wallPaint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const wallFallback=new T.MeshLambertMaterial({color:paint});
 export class RoofFeedArt{
  readonly root=new T.Group();readonly extension=new T.Group();readonly control=new T.Group();
- readonly shutters:{group:T.Group;closedX:number;openX:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
+ readonly shutters:{group:T.Mesh;closedZ:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
  private previous=0;private tail=0;private flowAge=1;private bonus=0;private motion=0;
  private button:T.Mesh;private pressed=0;
  constructor(scene:T.Scene,box:Box){
   const root=this.root;root.name='Dachtrichter · Verteilanlage';root.position.set(CHUTE.x,CHUTE.y,CHUTE.z);scene.add(root);
-  // A deep fixed tapered steel hopper connects the ceiling shaft to the
-  // actual material release lip. It never morphs into petals.
-  const longWall=funnelWall(1.94,gap,1.68,halfDepth);
-  const shortWall=funnelWall(1.68,halfDepth,1.94,gap);
+  // Broad square inlet at the ceiling, tapering almost to the lower
+  // mouth. No protruding side pockets or visible external hinged petals.
   for(let i=0;i<4;i++){
-   const frame=new T.Group();frame.rotation.y=i*Math.PI/2;root.add(frame);
-   const wall=new T.Mesh(i%2?shortWall:longWall,wallPaint);
-   wall.userData.fallbackMaterial=wallFallback;wall.name='Fester Trichter · Stahlwand';frame.add(wall);
-   const topW=i%2?1.68:1.94,topZ=i%2?1.94:1.68;
-   box(frame,0,roof-.055,topZ,2*topW+.08,.11,.14,trim).name='Dachflansch';
-   // Diagonal external stiffeners follow the actual slope of the wall.
-   const bottomW=i%2?halfDepth:gap,bottomZ=i%2?gap:halfDepth;
-   for(const side of [-1,1]){
-    const start=new T.Vector3(side*topW*.68,roof-.08,topZ+.026);
-    const end=new T.Vector3(side*bottomW*.68,lip+.105,bottomZ+.026);
-    const mid=start.clone().lerp(end,.5);
-    const brace=box(frame,mid.x,mid.y,mid.z,.085,start.distanceTo(end),.07,steel);
-    brace.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.sub(start).normalize());
-   }
+   const wall=new T.Mesh(funnelWall(i),wallPaint);wall.userData.fallbackMaterial=wallFallback;
+   wall.name='Fester Trichter · Stahlwand';root.add(wall);
   }
-  // Fixed bottom frame, unobstructed central aperture. Thin yellow strips
-  // are painted on the frame, never floating over exiting material.
-  for(const z of [-1,1]){
-   box(root,0,lip+.058,z*(halfDepth+.065),4.12,.114,.13,trim).name='Führungsschiene';
-   box(root,0,lip+.010,z*(halfDepth+.070),2*gap,.018,.045,0xeeb04b).name='Mündung · Sicherheitskante';
-   for(const x of [-1,1]){
-    const lamp=new T.Mesh(new T.BoxGeometry(.20,.066,.050),new T.MeshBasicMaterial({color:0x68b992}));
-    const lx=x*1.19,lz=z*(halfDepth+.152);
-    box(root,lx,lip+.10,lz-z*.048,.28,.15,.115,trim);
-    lamp.position.set(lx,lip+.075,lz+z*.012);lamp.name='Trichterstatus';root.add(lamp);this.lamps.push(lamp);
-   }
-  }
-  // Two telescoping shutter assemblies slide into enclosed side pockets.
-  // Their four leaves are staggered vertically by 4 cm and remain horizontal.
-  // The entire exterior silhouette stays fixed during opening and closing.
+  // Slim, continuous angle flanges. All bottom pieces lie outside the
+  // full 2.54 × 2.44 m clear rectangular aperture.
   for(const sign of [-1,1]){
-   const pocket=new T.Group();pocket.name='Schiebergehäuse';pocket.position.x=sign*pocketCenter;root.add(pocket);
-   box(pocket,0,lip+.018,0,.73,.036,2.58,trim);
-   box(pocket,0,lip+.235,0,.73,.042,2.58,steel);
-   box(pocket,sign*.345,lip+.13,0,.045,.23,2.58,trim);
-   for(const z of [-1,1])box(pocket,0,lip+.13,z*1.265,.73,.23,.055,steel);
-   for(const z of [-1,1])box(pocket,0,lip+.16,z*1.20,.73,.038,.065,0x8797a0);
-   // At closed position the leaves cover the complete 2.54 m opening.
-   // During retraction both are contained by the same stationary pocket.
-   for(let n=0;n<2;n++){
-    const group=new T.Group(),closedX=sign*(n===0?.3175:.9525),openX=sign*pocketCenter;
-    group.name='Seitlicher Teleskopschieber '+(sign<0?'L':'R')+(n+1);
-    group.position.set(closedX,lip+.080+n*.052,0);root.add(group);
-    box(group,0,0,0,gateWidth,.036,gateDepth,0x687b83).name='Stahlschieber';
-    for(const z of [-.82,0,.82])box(group,0,-.024,z,gateWidth-.08,.012,.09,0x3b5965);
-    // A small, flush amber guide lip identifies the leading edge.
-    box(group,-sign*(gateWidth/2-.015),-.019,0,.030,.010,gateDepth-.035,0xe6a240);
-    this.shutters.push({group,closedX,openX});
-   }
+   box(root,0,roof-.044,sign*(topZ+.004),2*topX+.08,.088,.105,trim).name='Dachflansch';
+   box(root,sign*(topX+.004),roof-.044,0,.105,.088,2*topZ,trim).name='Dachflansch';
+   box(root,0,lip+.055,sign*(halfDepth+.055),2*(gap+.11),.11,.11,trim).name='Auslauf · Flansch';
+   box(root,sign*(gap+.055),lip+.055,0,.11,.11,2*halfDepth,trim).name='Auslauf · Flansch';
+   box(root,0,lip+.016,sign*(halfDepth+.058),2*(gap+.08),.024,.035,0xc59747).name='Mündung · Sicherheitskante';
+   box(root,sign*(gap+.058),lip+.016,0,.035,.024,2*halfDepth,0xc59747).name='Mündung · Sicherheitskante';
+   // Short guide profiles mounted inside the rim, not below the mouth.
+   box(root,sign*(gap+.035),lip+.147,0,.07,.085,2*halfDepth,steel).name='Innenführung';
   }
-  for(const side of [-1,1]){
-   fixedNameplate(root,'MATERIALZUFUHR',0,roof-.21,side*1.67,.98,.21,side>0?0:Math.PI);
+  // Metal roll gate. Narrow linked slats move into a compact round cassette
+  // on the back edge. The moving surface stays inside the hopper, above
+  // the real release lip, and disappears entirely from the open aperture.
+  for(let n=0;n<slatCount;n++){
+   const closedZ=-halfDepth+(n+.5)*slatPitch;
+   const group=box(root,0,slatY,closedZ,2*gap+.014,.034,slatPitch+.002,n%2?0x65767d:0x708087);
+   group.name='Innenrollschieber · Lamelle '+(n+1);this.shutters.push({group,closedZ});
   }
+  // Compact rolled-sheet cassette behind the square aperture; solid
+  // bearings reach the welded throat/guide flange. No large shutter boxes.
+  const drum=roller(root,0,drumY,drumZ,.29,2*gap+.16,'x');drum.name='Rollschieber · Kassette';
+  for(const sign of [-1,1]){
+   box(root,sign*(gap+.105),lip+.21,halfDepth+.105,.14,.30,.28,steel).name='Kassettenlager';
+   box(root,sign*(gap+.08),drumY,drumZ,.13,.27,.27,trim).name='Lagerdeckel';
+  }
+  // Small fixed service nameplates follow the actual sloped wall. They
+  // are mounted on the shell, not placed on an imaginary vertical box.
+  const labelY=roof-.36,ratio=(labelY-lip-throat)/(roof-.06-lip-throat);
+  const labelZ=halfDepth+wallThickness+(topZ-halfDepth-wallThickness)*ratio;
+  for(const sign of [-1,1]){
+   const label=fixedNameplate(root,'MATERIALZUFUHR',0,labelY,sign*(labelZ+.012),1.18,.19,sign>0?0:Math.PI);
+   label.rotation.x=Math.atan2(topZ-halfDepth-wallThickness,roof-.06-lip-throat);
+  }
+  // Compact end-mounted drive motors, one extra for an upgraded feeder.
+  // The assembly is contained within the original inlet silhouette.
   this.extension.name='Dachtrichter · Zusatzantrieb';root.add(this.extension);
   for(const [i,sign] of [-1,1].entries()){
-   const base=i===0?root:this.extension, x=sign*1.64,z=1.47;
-   // Existing licensed motor body and an exposed round drive, attached
-   // directly to the side frame instead of hanging freely from the roof.
-   box(base,x,lip+.11,z-.09,.84,.18,.46,trim).name='Motorträger';
-   factoryModel(base,'machine-fortified',x,lip+.12,z,.54,.25,.38,0,0x416d77);
-   const shaft=roller(base,x,lip+.18,z+.245,.115,.57,'x');shaft.name='Trichterantrieb '+(i+1);this.drives.push(shaft);
+   const base=i===0?root:this.extension,x=sign*(gap+.23);
+   box(base,x,drumY-.10,drumZ-.10,.34,.14,.30,trim).name='Motorträger';
+   factoryModel(base,'machine-fortified',x,drumY-.06,drumZ,.33,.22,.28,0,0x416d77);
+   const shaft=roller(base,sign*(gap+.14),drumY,drumZ,.11,.22,'x');shaft.name='Trichterantrieb '+(i+1);this.drives.push(shaft);
   }
+  // One compact status light mounted on the front flange; color follows
+  // actual material flow rather than an ornamental animation.
+  box(root,0,lip+.065,-halfDepth-.13,.30,.12,.16,trim);
+  const statusLamp=new T.Mesh(new T.BoxGeometry(.20,.055,.052),new T.MeshBasicMaterial({color:0x68b992}));
+  statusLamp.position.set(0,lip+.065,-halfDepth-.235);statusLamp.name='Trichterstatus';root.add(statusLamp);this.lamps.push(statusLamp);
   // The old control button stays at its existing crosshair target. Its base
   // and lamp are now part of a small clearly marked floor-mounted station.
   const control=this.control;control.name='Dachtrichter · Lieferpult';control.position.set(INTAKE.x,0,INTAKE.z);scene.add(control);
@@ -122,11 +119,24 @@ export class RoofFeedArt{
   this.bonus=Math.max(0,this.bonus-dt);this.tail=Math.max(0,this.tail-dt);this.flowAge+=dt;
   this.pressed=Math.max(0,this.pressed-dt);this.button.position.y=.438-.044*(this.pressed/.19);
   const feeding=pending>0||this.tail>0||this.bonus>0;
-  // The shutters stay above the spawn envelope even when closed, so the
-  // opening can be animated smoothly without holding the real delivery.
+  // The slats stay above the spawn envelope even when closed, so the
+  // opening remains visual and never delays the real delivery.
   this.motion=feeding?Math.min(1,this.motion+dt*12):Math.max(0,this.motion-dt*1.65);
   const f=T.MathUtils.smoothstep(this.motion,0,1);
-  for(const panel of this.shutters)panel.group.position.x=T.MathUtils.lerp(panel.closedX,panel.openX,f);
+  for(const panel of this.shutters){
+   const pos=panel.closedZ+f*(2*halfDepth+.37);
+   const mesh=panel.group;
+   if(pos<=halfDepth){
+    mesh.visible=true;mesh.position.set(0,slatY,pos);mesh.rotation.x=0;
+   }else{
+    const rolled=Math.min(1,(pos-halfDepth)/.30);
+    mesh.position.set(0,slatY+(drumY-slatY)*rolled,halfDepth+(drumZ-halfDepth)*rolled);
+    mesh.rotation.x=-rolled*Math.PI/2;
+    // Hide lamellas only as they enter the cylinder, never midway over
+    // the material opening. Their stored pose stays outside the mouth.
+    mesh.visible=rolled<1;
+   }
+  }
   const moving=this.flowAge<.19||this.bonus>0;
   if(moving)for(const drive of this.drives)if(drive.parent?.visible)spin(drive,dt*19);
   const color=moving?0xffc34c:pending>0?0xf18a42:feeding?0xc4a766:cooling?0x608394:0x69dd9a;

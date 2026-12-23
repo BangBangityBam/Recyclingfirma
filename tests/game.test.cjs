@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -143,8 +143,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,art=g.roofFeedArt;
   g.save.chuteAutoOn=0;g.save.collectorOn=0;
   const bounds=o=>new g.T.Box3().setFromObject(o,true);
-  assert.equal(art.shutters.length,4);assert.equal(art.extension.visible,true);
-  assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.closedX)<1e-6));
+  assert.equal(art.shutters.length,16);assert.equal(art.extension.visible,true);
+  assert(art.shutters.every(s=>s.group.visible&&Math.abs(s.group.position.z-s.closedZ)<1e-6));
   const staticEnvelope=bounds(art.root);
   assert(staticEnvelope.min.y>=5.53&&staticEnvelope.min.y<5.63,'visible lip is not at the actual release height');
   const center=art.root.position;
@@ -161,6 +161,16 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const walls=[];art.root.traverse(o=>{if(o.name==='Fester Trichter · Stahlwand')walls.push(o);});
   assert.equal(walls.length,4,'fixed tapered body has four walls');
   assert(walls.every(o=>bounds(o).min.y>5.54&&bounds(o).max.y<=7.25),'fixed hopper is above actual release');
+  const apertureHits=()=>{
+   g.scene.updateMatrixWorld(true);const meshes=[];art.root.traverseVisible(o=>{if(o.isMesh)meshes.push(o);});
+   const result=[];
+   for(const x of [-1.26,-.64,0,.64,1.26])for(const z of [-1.21,-.6,0,.6,1.21]){
+    const ray=new g.T.Raycaster(new g.T.Vector3(center.x+x,5.53,center.z+z),new g.T.Vector3(0,1,0),0,.31);
+    result.push(ray.intersectObjects(meshes,false).length>0);
+   }
+   return result;
+  };
+  assert(apertureHits().every(Boolean),'closed shutter does not cover the square outlet');
   const before=g.state().chutePending,cash=g.save.cash;
   g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
   assert.equal(before,0);assert.equal(g.state().chutePending,499,'manual button no longer releases first item');
@@ -169,29 +179,29 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(Math.abs(first.body.aabb.upperBound.y-(5.54-.085))<.02,'first part should emerge directly below the mouth');
   assert(first.body.aabb.lowerBound.x>=center.x-1.27&&first.body.aabb.upperBound.x<=center.x+1.27);
   run.tick(10);assert(g.state().chutePending<499);assert.equal(g.save.cash,cash);
-  assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5),'feeder not fully open during real delivery');
+  assert(art.shutters.every(s=>!s.group.visible),'feeder not fully open during real delivery');
+  assert(apertureHits().every(hit=>!hit),'open throat blocks part of the square material outlet');
   const openEnvelope=bounds(art.root);
   assert(openEnvelope.min.y>=5.53,'moving shutters intrude into release envelope');
   assert(openEnvelope.min.x>=staticEnvelope.min.x-.001&&openEnvelope.max.x<=staticEnvelope.max.x+.001&&openEnvelope.min.z>=staticEnvelope.min.z-.001&&openEnvelope.max.z<=staticEnvelope.max.z+.001,'opening expands the external silhouette');
   for(const shutter of art.shutters){
-   const b=bounds(shutter.group),cx=art.root.position.x;
-   assert(b.min.x>cx+1.27||b.max.x<cx-1.27,'gate leaf remains in material aperture');
-   assert(Math.abs(shutter.group.rotation.x)<1e-6,'shutters must remain horizontal');
+   const b=bounds(shutter.group),cz=art.root.position.z;
+   assert(b.min.z>cz+1.22,'stowed lamella remains in material aperture');
   }
   const drive=art.drives[0],q=drive.quaternion.clone();run.tick(8);assert(Math.abs(q.dot(drive.quaternion))<.999,'drive does not turn while material is flowing');
   const count=g.state().chutePending;art.update(.25,count,true);const idle=drive.quaternion.clone();art.update(.25,count,true);
   assert(Math.abs(idle.dot(drive.quaternion))>.999999,'motor turns against back pressure');
-  assert.equal(art.lamps[0].material.color.getHex(),0xf18a42);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5));
+  assert.equal(art.lamps[0].material.color.getHex(),0xf18a42);assert(art.shutters.every(s=>!s.group.visible));
   art.update(.01,0,true);for(let i=0;i<16;i++)art.update(.052,0,true);art.update(.15,0,true);
-  assert(art.shutters.every(s=>Math.abs(s.group.position.x)>Math.abs(s.closedX)&&Math.abs(s.group.position.x)<Math.abs(s.openX)),'shutters have no eased close pose');
+  assert(art.shutters.some(s=>s.group.visible)&&art.shutters.some(s=>Math.abs(s.group.position.z-s.closedZ)>.001),'roll gate has no eased close pose');
   assert(bounds(art.root).min.y>=5.53,'intermediate close intrudes in release envelope');
-  art.update(.75,0,false);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.closedX)<1e-6));
+  art.update(.75,0,false);assert(art.shutters.every(s=>s.group.visible&&Math.abs(s.group.position.z-s.closedZ)<1e-6));
   assert.equal(art.lamps[0].material.color.getHex(),0x69dd9a);
   art.pulse();art.update(.03,0,true);
-  assert(art.shutters.every(s=>Math.abs(s.group.position.x)>Math.abs(s.closedX)&&Math.abs(s.group.position.x)<Math.abs(s.openX)),'opening must animate');
+  assert(art.shutters.some(s=>s.group.visible&&s.group.position.z>s.closedZ+.001),'opening must animate');
   assert(bounds(art.root).min.y>=5.53,'intermediate opening intrudes in release envelope');
-  art.update(.08,0,true);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5),'bonus delivery not visible');
-  console.log('PASS: real crosshair delivery, 500-part order unchanged, compact fixed tapered hopper, horizontal telescoping shutters within fixed silhouette and clear of release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
+  art.update(.08,0,true);assert(art.shutters.every(s=>!s.group.visible),'bonus delivery not visible');
+  console.log('PASS: real crosshair delivery, 500-part order unchanged, compact fixed tapered hopper, internally rolled steel shutter, fixed silhouette and fully clear release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
  }
  if(process.argv[2]==='--roof-mouth-batch'){
   releaseAudio();releaseLateSound();
@@ -209,6 +219,35 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   g.persist();const restored=await boot(store,()=>.43,'?playtest=1'),r=restored.runtime;
   assert.equal(r.state().chutePending,0);assert.equal(r.remainingFloor(),before-500);
   console.log('PASS: complete 500-part delivery using new mouth and horizontal clearance lanes in '+(elapsed/60).toFixed(1)+' seconds, conserved stock/cap and reload');return;
+ }
+ if(process.argv[2]==='--campus-storage'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  const props=g.storageFootprints;assert(props.length>36);
+  for(const f of props){
+   assert(!g.obstacles.allows(f.x,f.z,.1,undefined),'visible stock has a walk collider '+f.id);
+   assert(!g.obstacles.allowsFootprint(f.x,f.z,1.64,3.15,0,{x:f.x+8,z:f.z,yaw:0}),'vehicle can pass through storage '+f.id);
+   assert(g.obstacles.allows(f.x+f.w/2+1,f.z,.25,{x:f.x,z:f.z}),'old overlap can escape '+f.id);
+   assert(g.phys.bodies.some(b=>Math.abs(b.position.x-f.x)<.001&&Math.abs(b.position.z-f.z)<.001),'physical collider missing '+f.id);
+  }
+  for(const l of g.lines){
+   const p=l.dock;assert(g.obstacles.allows(p.x,p.z,.6,undefined),'loading pad blocked '+p.label);
+   const {x,z,w,d}=p.sector.lot;
+   for(const u of [.09,.50,.91]){
+    for(const t of [.14,.27,.39,.61,.73,.86]){
+     assert(g.obstacles.allows(x+w*u,z+d*t,.65,undefined),'new storage intersects painted lane');
+     assert(g.obstacles.allows(x+w*t,z+d*u,.65,undefined),'new storage intersects painted cross lane');
+    }
+   }
+  }
+  // Actual walk against one of the visible storage stacks: the player
+  // must stop before it and can turn back into the lane.
+  const f=props.find(p=>p.sector.code==='A'&&p.id.startsWith('A-S1-'));
+  g.pos.set(f.x+f.w/2+1.4,0,f.z);run.face(f.x,1.0,f.z);
+  g.keys.add('KeyW');run.tick(60);g.keys.clear();
+  assert(g.pos.x>=f.x+f.w/2+.12,'player walked through storage rack');
+  g.keys.add('KeyS');run.tick(24);g.keys.clear();assert(g.pos.x>f.x+f.w/2+.7);
+  console.log('PASS: actual outdoor props physically block foot and vehicle, overlap can escape, all ramps, through-lanes and cross lanes stay open');return;
  }
  if(process.argv[2]==='--vehicle-motion-art'){
   releaseAudio();releaseLateSound();
