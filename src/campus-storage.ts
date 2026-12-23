@@ -33,7 +33,7 @@ export const storageZones:StorageZone[]=sectors.flatMap(sector=>{
 export const storageFootprints:StorageFootprint[]=[];
 const cube=new T.BoxGeometry(1,1,1);
 const cylinder=new T.CylinderGeometry(.5,.5,1,14);
-const steel=0x365063,frame=0x536a76,dark=0x293f49,cream=0xffc65c,wood=0xa67e53;
+const steel=0x193950,frame=0x147f9b,dark=0x1c354d,cream=0xffac27,wood=0xb47039;
 const boxMaterials=new Map<number,T.MeshLambertMaterial>();
 function colorMaterial(color:number){
  let m=boxMaterials.get(color);if(!m){m=new T.MeshLambertMaterial({color});boxMaterials.set(color,m);}return m;
@@ -70,7 +70,7 @@ function model(parent:T.Object3D,name:FactoryModel,x:number,y:number,z:number,w:
 function pallet(parent:T.Object3D,x:number,z:number,w:number,d:number,y=0){
  for(const dz of [-1,0,1])box(parent,x,y+.055,z+dz*(d*.35),w,.11,.13,wood);
  for(const dx of [-1,0,1])box(parent,x+dx*(w*.37),y+.14,z,.16,.06,d,0xb18b5e);
- for(let i=0;i<6;i++)box(parent,x,y+.20,z-d/2+(i+.5)*d/6,w,.06,d/6-.038,0xc39e70);
+ for(let i=0;i<6;i++)box(parent,x,y+.20,z-d/2+(i+.5)*d/6,w,.06,d/6-.038,i%2?0xebbb76:0xf4ca85);
  return y+.23;
 }
 function container(parent:T.Object3D,w:number,d:number,color:number){
@@ -84,6 +84,9 @@ function container(parent:T.Object3D,w:number,d:number,color:number){
  for(const z of [-1,1])for(const x of [-1,1]){
   box(parent,x*w*.245,h/2,z*(d/2-.035),w*.45,h-.44,.07,color);
   for(const a of [-1,1])box(parent,x*w*.245+a*w*.185,h/2,z*d/2,.045,h-.58,.044,frame);
+  // Flush label and keeper above the door latch.
+  box(parent,x*w*.245,1.72,z*(d/2+.008),w*.224,.255,.016,0xffdb8a);
+  for(const i of [-1,0,1])box(parent,x*w*.245+i*.086,1.72,z*(d/2+.019),.039,.125,.006,steel);
   box(parent,x*w*.245,h*.39,z*d/2,.31,.06,.052,dark);
  }
 }
@@ -93,6 +96,10 @@ function cargoPallets(parent:T.Object3D,w:number,d:number,variation:number){
   const pw=w*.83,pd=d*.43,y=pallet(unit,0,0,pw,pd);
   model(unit,'box-wide',0,y,0,pw*.92,.83,pd*.86,0);
   if(variation===0||z<0)model(unit,'box-small',-.14,y+.83,0,pw*.52,.55,pd*.53,0);
+  for(const s of [-1,1]){
+   box(unit,s*pw*.46,y+.45,0,.014,.18,pd*.36,0xffad21);
+   box(unit,s*(pw*.46+.012),y+.45,0,.011,.108,pd*.23,steel);
+  }
   // Straps visible over both the boxed cargo and the wood loading pallet.
   for(const x of [-.28,.28])box(unit,x,y+.45,-pd*.43,.045,.90,.028,0x445968);
  }
@@ -115,6 +122,7 @@ function bins(parent:T.Object3D,w:number,d:number,color:number){
 function rack(parent:T.Object3D,w:number,d:number,variation:number){
  const h=2.6;
  for(const x of [-1,1])for(const z of [-1,1]){
+  for(const y of [.38,1.48,2.46])box(parent,x*(w/2-.112),y,z*(d/2-.14),.195,.106,.19,cream);
   box(parent,x*(w/2-.12),h/2,z*(d/2-.14),.15,h,.15,frame);
   box(parent,x*(w/2-.12),.06,z*(d/2-.14),.25,.12,.25,steel);
  }
@@ -272,7 +280,7 @@ function maintenance(parent:T.Object3D,w:number,d:number,variation:number){
   }
  }
 }
-const teamColors=[0x357d83,0x3f6592,0x9a7152];
+const teamColors=[0x13b8ab,0x327fc6,0xeb7224];
 // Merge all static pieces with the same geometry and compatible material
 // into district-local instance batches. The Canvas fallback keeps original
 // meshes and uses their native fallback materials.
