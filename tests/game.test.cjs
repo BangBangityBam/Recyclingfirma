@@ -2367,7 +2367,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const helperReload=await boot(helperStore),hr=helperReload.runtime;
  assert.equal(hr.helper.root.position.x,pausedHelperX);assert.equal(hr.save.helperTask,0);
  assert.equal(hr.helper.cargo.kind,0);assert.equal(hr.items.filter(item=>item.kind===0&&!item.gone).length,1);
- task(helperReload,1);helperReload.tick(275);
+ task(helperReload,1);
+ // The real outdoor detour takes longer than the old straight route.
+ for(let i=0;i<500&&hr.helper.root.position.x>=10.35;i++)helperReload.tick(1);
  assert(hr.helper.root.position.x<10.35);assert(hr.helper.cargo);assert.equal(hr.save.cash,24);
  for(let attempts=0;attempts<170&&(hr.helper.root.position.x>5.92||hr.helper.root.position.z> -6.78)&&hr.helper.cargo;attempts++)helperReload.tick(5);
  assert(hr.helper.cargo);

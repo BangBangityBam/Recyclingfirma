@@ -9,7 +9,7 @@ export const HELPER_PICKUP={x:19.43,z:6.41};
 // Walk around the marked default vehicle parking bay instead of directly
 // through its XL rear. Pickup and the hall-side route are unchanged.
 const path=[
- [HELPER_PICKUP.x,HELPER_PICKUP.z],[19.43,8.75],[13.80,8.75],[GATE_X+1.6,GATE_Z],
+ [HELPER_PICKUP.x,HELPER_PICKUP.z],[19.43,8.75],[13.80,8.75],[13.80,GATE_Z],[GATE_X+1.6,GATE_Z],
  [GATE_X-1.42,GATE_Z],[7.07,5.47],[6.84,-6.70],[BELT_IN.x,BELT_IN.z+1.13]
 ];
 const physicalEdges=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]));
@@ -17,8 +17,8 @@ const physicalEdges=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[
 // Reparameterise only the changed outdoor segment within the identical
 // legacy progress budget: saved cargo, endpoint and hall positions stay valid.
 const yardProgress=Math.hypot(HELPER_PICKUP.x-17.1,HELPER_PICKUP.z-GATE_Z)+(17.1-(GATE_X+1.6));
-const yardScale=yardProgress/(physicalEdges[0]+physicalEdges[1]+physicalEdges[2]);
-const edges=physicalEdges.map((n,i)=>i<3?n*yardScale:n);
+const yardScale=yardProgress/(physicalEdges.slice(0,4).reduce((sum,n)=>sum+n,0));
+const edges=physicalEdges.map((n,i)=>i<4?n*yardScale:n);
 export const HELPER_PATH_LENGTH=edges.reduce((sum,n)=>sum+n,0);
 export type HelperState='paused'|'seeking'|'returning'|'carrying'|'blocked'|'waiting'|'obstructed';
 
