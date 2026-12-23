@@ -550,6 +550,8 @@ for(const side of [-1,1]){
 plaque(cartonStationArt,box,'KARTON',cx,.52,cz+.639,.026);
 for(const side of [-1,1])box(cartonStationArt,cx+side*.61,.42,cz+.625,.092,.72,.07,0x59dcff);
 box(cartonStationArt,cx,.16,cz,1.46,.32,1.13,0x2e5877);
+// Raised moving feed deck meets the actual roller top and supports the queue.
+box(cartonStationArt,cx,.68375,cz,1.29,.0575,.96,0x577c93);
 box(cartonStationArt,cx,.41,cz+.55,1.35,.70,.12,0x008cff);
 box(cartonStationArt,cx,.769,cz+.55,1.38,.038,.15,0x54dcff);
 // Rear low sill and corner cheeks receive the sorter lip without a belt
@@ -1086,6 +1088,20 @@ let cartonReadyIn=.45;
 const items:Scrap[]=[];
 // Keep rat cargo indices stable. Reuse only slots retired by the yard machines.
 const retiredSlots:number[]=[];
+// Long sessions must not retain every processed object. Preserve live rat IDs
+// by reusing only gone indices; harvest old press/rat/crafting retirements in
+// batches once the small working set reaches its high-water mark.
+const SCRAP_SLOT_LIMIT=STREAM_LIMIT*2;
+function allocateScrapSlot(){
+ if(!retiredSlots.length&&items.length>=SCRAP_SLOT_LIMIT){
+  for(let i=items.length-1;i>=0;i--)if(items[i].gone)retiredSlots.push(i);
+ }
+ while(retiredSlots.length){
+  const slot=retiredSlots.pop()!;
+  if(items[slot]?.gone)return slot;
+ }
+ return undefined;
+}
 const shadeLoose=fullHall?contactShadows(scene,STREAM_LIMIT):null;
 const types=[
  {size:[.22,.24,.23],color:0xa16a4b,mass:.65,value:5,vol:1},
@@ -1200,7 +1216,7 @@ function spawn(kind:number,x:number,z:number,y=.42):Scrap{
  body.addShape(new P.Box(new P.Vec3(half.x,half.y,half.z)),new P.Vec3(offset.x,offset.y,offset.z));
  phys.addBody(body);scrapBodies.add(body);
  const s:Scrap={material:isBulky(kind)?'bulk':kind===6?'plastic':kind===PAPER_KIND||kind===7?'paper':'metal',kind,mesh,body,mode:'loose',mass:t.mass,value:t.value,volume:t.vol,since:0,soundAt:0,gone:false};
- const slot=retiredSlots.pop();
+ const slot=allocateScrapSlot();
  if(slot===undefined)items.push(s);else items[slot]=s;
  body.addEventListener('collide',(event:any)=>{
   if(s.gone||s.mode==='hand'||s.mode==='inbin'||s.mode==='rat'||s.mode==='cart'||s.mode==='belt'||s.mode==='utility'||now<s.soundAt||now<s.since) return;
@@ -1258,7 +1274,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.6';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.7';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1723,7 +1739,31 @@ function openTabletOverview(){
  for(const l of lines)if(save[l.dock.sector.key])add(l.dock.label+' · '+l.name,lineStatus(l)+' · Erlös '+money(save[l.sales]));
  clearInput();tabletOverview.showModal();releasePointerLock();
 }
-const utilityAimed=()=>!!save.utility&&!utility.driving&&aimed(utility.point(),2.85);
+const vehicleAimRay=new T.Ray(),vehicleAimBounds=new T.Box3(),vehicleAimHit=V();
+function utilityAimed(){
+ if(!save.utility||utility.driving||camera.position.distanceToSquared(utility.model.position)>4.6**2)return false;
+ const m=utility.model,rot=m.quaternion,large=utility.hasClawBed;
+ // A legacy save can place the player inside the parked chassis. Never
+ // mistake an outward ray from there for selecting the vehicle over a station.
+ const local=camera.position.clone().sub(m.position).applyQuaternion(rot.clone().invert());
+ if(Math.abs(local.x)<.86&&local.z> -1.36&&local.z<(large?1.95:1.36))return false;
+ vehicleAimRay.set(camera.position,forward());
+ // Range is measured to the vehicle hull, not its centre. The cab and
+ // loading platform remain selectable while a ray beside them does not.
+ const box=(y:number,z:number,size:number[])=>aimBoxDistance(vehicleAimRay,V(0,y,z).applyQuaternion(rot).add(m.position),rot,size,.045);
+ const distance=Math.min(
+  box(.98,-.62,[1.54,1.75,1.5]),
+  box(.63,large?.91:.66,[large?1.83:1.52,large?1.16:.9,large?1.97:1.25]),
+  box(.42,.12,[1.83,.65,large?3.25:2.65]));
+ if(distance>2.35)return false;
+ for(const wall of barriers){
+  if(!wall.world)continue;
+  const {lowerBound:lo,upperBound:hi}=wall.aabb;
+  vehicleAimBounds.min.set(lo.x,lo.y,lo.z);vehicleAimBounds.max.set(hi.x,hi.y,hi.z);
+  if(vehicleAimRay.intersectBox(vehicleAimBounds,vehicleAimHit)&&vehicleAimHit.distanceToSquared(vehicleAimRay.origin)<distance*distance)return false;
+ }
+ return true;
+}
 const vanDock=(p:T.Vector3,dist:number)=>utility.model.position.distanceTo(p.clone().setY(0))<dist;
 const padAt=(p:{x:number,z:number})=>docks.find(d=>save[d.sector.key]&&Math.hypot(d.x-p.x,d.z-p.z)<3.9);
 const vanLoadSite=()=>padAt(utility.model.position)?'remote':vanDock(yardControl,3.9)?'yard':save.depot&&vanDock(depotControl,3.9)?'ramp':null;

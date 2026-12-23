@@ -1,6 +1,7 @@
 import {indicator} from './machine-motion';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
+import {cargoBounds} from './cargo-layout';
 type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Parcel={mesh:T.Object3D};
 export class PaperLine<TItem extends Parcel>{
@@ -46,7 +47,20 @@ export class PaperLine<TItem extends Parcel>{
   box(this.root,x+.66,.93,z+.38,.13,.09,.12,0xe5a756);
  }
  get full(){return this.load.length===this.capacity;}
- slot(i:number){return this.point.clone().add(new T.Vector3((i-1)*.29,-.02,0));}
+ // Actual model bounds, not a fixed centre height: thin paper, cardboard
+ // and accepted accidental mis-sorts all sit on the same roller surface.
+ private parcelPose(i:number,fraction=0){
+  const item=this.load[i],p=this.point.clone();
+  const x=(i-1)*.34*(1-fraction)-fraction*3.21;
+  const drop=.36*Math.max(0,(fraction-.88)/.12);
+  if(!item)return p.add(new T.Vector3(x,0,0));
+  const bounds=cargoBounds(item.mesh),size=bounds.getSize(new T.Vector3()),centre=bounds.getCenter(new T.Vector3());
+  const yaw=size.x>size.z?Math.PI/2:0;
+  item.mesh.rotation.set(0,yaw,0);centre.applyAxisAngle(new T.Vector3(0,1,0),yaw);
+  return p.set(p.x+x-centre.x,.7125-bounds.min.y-drop,p.z-centre.z);
+ }
+ slot(i:number){return this.parcelPose(i);}
+
  put(item:TItem){
   if(this.running||this.full||this.load.includes(item))return null;
   this.load.push(item);
@@ -69,9 +83,8 @@ export class PaperLine<TItem extends Parcel>{
   this.drum.position.y=1.08+.075*lift;
   for(const w of this.rollers)w.rotation.z+=dt*7;
   for(const [i,item] of this.load.entries()){
-   const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53)),routeX=fraction*3.21;
-   item.mesh.position.copy(this.point).add(new T.Vector3((i-1)*.29*(1-fraction)-routeX,-.012-.36*Math.max(0,(fraction-.88)/.12),0));
-   item.mesh.rotation.y+=dt*.37;
+   const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53));
+   item.mesh.position.copy(this.parcelPose(i,fraction));
   }
   if(this.elapsed<2.0)return [] as TItem[];
   this.drum.position.y=1.08;this.running=false;this.elapsed=0;return this.load.splice(0);

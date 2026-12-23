@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+  liveStock,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -104,6 +104,70 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--vehicle-entry-target'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  const v=g.utility;g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|'));
+  v.model.position.set(-20,0,-8);v.model.rotation.y=0;v.sync();
+  g.pos.set(-20,0,-11.35);run.face(-15,1,-8);assert(!g.utilityAimed(),'look next to vehicle');
+  run.face(-20,.96,-8);assert(g.utilityAimed(),'vehicle front reachable although center more than 3m away');
+  run.byId('action').onclick();assert(v.driving,'actual entry action');run.byId('action').onclick();assert(!v.driving);
+  // Old saved positions can be inside a parked van. The carton station
+  // remains operable when looking outward, instead of entering the van.
+  g.save.cartonAutoOn=0;
+  for(let i=0;i<3;i++)assert(g.depositPaper(g.spawn(5,-4.3,-5.95,.6)));
+  run.tick(20);v.model.position.set(-4.3,0,-3.75);v.sync();
+  g.pos.set(-4.3,0,-3.75);run.face(-4.3,.77,-5.95);
+  assert(!g.utilityAimed());run.byId('action').onclick();assert(g.paperLine.running&&!v.driving);
+  run.tick(135);assert.equal(g.paperLine.load.length,0);
+  console.log('PASS: exact visible vehicle hull interaction at reach; missing target and outward station ray do not enter');
+  return;
+ }
+ if(process.argv[2]==='--carton-feed-geometry'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  g.save.cartonAutoOn=0;g.save.helperTask=0;g.save.collectorOn=0;
+  const cargo=[];
+  for(const k of [5,5,5]){const s=g.spawn(k,-4.3,-5.9,.5);assert(g.depositPaper(s));cargo.push(s);}
+  run.tick(22);
+  const getBoxes=()=>cargo.map(s=>new g.T.Box3().setFromObject(s.mesh,true));
+  const check=(boxes,level)=>{
+   for(const [i,b] of boxes.entries()){
+    assert(Math.abs(b.min.y-level)<.018,'carton must rest on feed bed: '+b.min.y);
+    for(const a of boxes.slice(0,i)){
+     const depths=['x','y','z'].map(k=>Math.min(a.max[k],b.max[k])-Math.max(a.min[k],b.min[k]));
+     assert(depths.some(d=>d<=.001),'carton geometry intersects its neighbour');
+    }
+   }
+  };
+  check(getBoxes(),.7125);const before=g.save.cash;
+  assert(g.launchPaper());run.tick(48);check(getBoxes(),.7125);
+  run.tick(100);assert(cargo.every(s=>s.gone));assert.equal(g.save.cash-before,12);
+  cargo.length=0;
+  for(const k of [7,2,5]){const s=g.spawn(k,-4.3,-5.9,.5);assert(g.depositPaper(s,true));cargo.push(s);}
+  run.tick(22);check(getBoxes(),.7125);const mixed=g.save.cash;
+  assert(g.launchPaper());run.tick(48);check(getBoxes(),.7125);
+  run.tick(100);assert(cargo.every(s=>s.gone));assert.equal(g.save.cash-mixed,5);
+  console.log('PASS: cardboard, thin paper and wide accidental mis-sort remain supported and separated on feed and conveyor; payout and penalty retained');
+  return;
+ }
+ if(process.argv[2]==='--long-shift-stock'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  g.save.auto=0;g.save.helperTask=0;g.save.collectorOn=0;g.rats.timer=1000;
+  const initial=g.liveStock(),cash=g.save.cash,sold=g.save.sold,metal=g.save.earnedMetal;
+  for(let batch=0;batch<40;batch++){
+   for(let i=0;i<15;i++){const piece=g.spawn(0,0,-4,1);assert(g.deposit(piece));}
+   run.tick(18);g.beginPress(true);assert(g.state().cycle>0);
+   run.tick(55);assert.equal(g.state().load.length,0);
+  }
+  assert.equal(g.save.cash-cash,3000);
+  assert.equal(g.save.sold-sold,600);assert.equal(g.save.earnedMetal-metal,600);
+  assert(g.liveStock()<=initial+2,'completed scrap is no longer live');
+  assert(g.items.length<=365,'retired metal must not grow the object table: '+g.items.length);
+  console.log('PASS: 600 parts through real press cycles; indexed stock '+g.items.length+', live stock '+g.liveStock()+', earnings exact');
+  return;
+ }
  if(process.argv[2]==='--vehicle-cameras'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();
