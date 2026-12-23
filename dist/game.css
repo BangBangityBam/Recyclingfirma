@@ -379,3 +379,16 @@ body:not(.touch):has(.ti-host:not([hidden])) #keys {
 .craftRecipe{display:grid;gap:.35rem;border:1px solid #54758b;border-radius:9px;background:#203b50;padding:.7rem}
 .craftRecipe strong{color:#f4cc75}.craftRecipe small{color:#9be2b6}.craftRecipe small[data-state=locked]{color:#e9a687}
 .craftRecipe button{min-height:42px}.craftRecipe button[aria-pressed=true]{border-color:#f6c979}
+
+/* Brief real production receipt; never displays fictitious income. */
+#productionReceipt{color:#8ee8a9;font-size:.93rem;font-variant-numeric:tabular-nums;letter-spacing:.015em;min-height:1.15em;text-shadow:0 1px 3px #0c2018}
+#productionReceipt[hidden]{display:none}
+
+#sortHud{display:grid;gap:3px;color:#cedfdc;font-size:.80rem}
+#sortHud[hidden],#sortMilestone[hidden]{display:none}
+#sortMeter{display:block;height:6px;background:repeating-linear-gradient(90deg,#203d44 0%,#203d44 24%,#b1cbcd 24%,#b1cbcd 25%);border-radius:3px;overflow:hidden}
+#sortMeter i{display:block;height:100%;background:#82d8a0;border-radius:3px}
+#sortMilestone{color:#a4f4b3;font-size:.82rem}
+@media(max-height:480px){#sortHud{font-size:.69rem;gap:1px}#sortMeter{height:4px}}
+
+#sortCombo{color:#ffd36c;font-size:inherit}#sortCombo[hidden]{display:none}

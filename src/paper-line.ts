@@ -4,7 +4,7 @@ import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {cargoBounds} from './cargo-layout';
 type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
-type Parcel={mesh:T.Object3D};
+type Parcel={mesh:T.Object3D;material?:string};
 export class PaperLine<TItem extends Parcel>{
  readonly capacity=3;
  readonly load:TItem[]=[];
@@ -12,6 +12,7 @@ export class PaperLine<TItem extends Parcel>{
  readonly rollers:T.Mesh[]=[];
  private lamp;
  private drum=new T.Group();
+ private readonly bundles:T.Group[]=[];
  elapsed=0;
  running=false;
  private readonly point:T.Vector3;
@@ -37,6 +38,15 @@ export class PaperLine<TItem extends Parcel>{
   box(this.root,x-2.48,1.34,z,.48,.13,1.02,0x254865);
   for(const side of [-1,1])box(this.root,x-2.48,1.05,z+side*.445,.46,.50,.07,0x385f80);
   box(this.root,x-2.48,.77,z+.525,.27,.13,.14,0xffb423);
+  for(let i=0;i<this.capacity;i++){
+   const bundle=new T.Group();bundle.name='Karton · gepresstes Auslaufprodukt';bundle.visible=false;this.root.add(bundle);this.bundles.push(bundle);
+   // Layered, strapped cardboard, using the existing output lane.
+   for(let layer=0;layer<4;layer++)box(bundle,0,.015+layer*.027,0,.28,.025,.40,layer%2?0xb98b56:0xcfa375);
+   for(const x of [-.082,.082]){
+    box(bundle,x,.112,0,.025,.004,.406,0x66584a);
+    box(bundle,x,.055,.203,.025,.11,.004,0x66584a);
+   }
+  }
   this.root.name='Karton · Walzenpresse und Ausgabeband';
   this.root.add(this.drum);this.drum.position.set(x-2.48,1.08,z);
   roller(this.drum,0,0,0,.34,.80);
@@ -90,6 +100,9 @@ export class PaperLine<TItem extends Parcel>{
   for(const [i,item] of this.load.entries()){
    const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53));
    item.mesh.position.copy(this.parcelPose(i,fraction));
+   const bundle=this.bundles[i],packed=item.material==='paper'&&fraction>=.88;
+   bundle.visible=packed;item.mesh.visible=!packed;
+   if(packed)bundle.position.set(this.point.x+(i-1)*.34*(1-fraction)-fraction*3.21,.714-.36*Math.max(0,(fraction-.88)/.12),this.point.z);
    const bounds=cargoBounds(item.mesh),size=bounds.getSize(new T.Vector3());
    const halfX=Math.min(size.x,size.z)/2;
    if(Math.abs(item.mesh.position.x-this.drum.position.x)<halfX+.19)
@@ -98,6 +111,6 @@ export class PaperLine<TItem extends Parcel>{
   this.drum.position.y=Math.max(1.08-.16*lift,roof+.17);
   if(this.elapsed<2.0)return [] as TItem[];
   this.drum.position.y=1.08;this.running=false;this.elapsed=0;
-  const done=this.load.splice(0);this.lamp(false,false);return done;
+  const done=this.load.splice(0);for(const bundle of this.bundles)bundle.visible=false;for(const item of done)item.mesh.visible=true;this.lamp(false,false);return done;
  }
 }

@@ -1,3 +1,6 @@
+import {magnetTiers} from './magnet-tier';
+import {initializeSortingShift,advanceSortingShift,sortingCombo,observeHeap} from './sorting-progress';
+import {ProductionReceipt} from './production-receipt';
 import {FrameworkContracts} from './framework-contracts';
 import {FleetService,renderFleetService,SERVICE_SPECS} from './park-fleet-service';
 import {ParkPlastic,PLASTIC_PROCESS,renderPlastic} from './park-plastic';
@@ -94,7 +97,7 @@ import {factoryModel} from './factory-art';
 import {aimBoxDistance} from './aim-box';
 const q=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E;
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const defaultSave={yardLines:0,salesA1:0,salesA2:0,salesA3:0,salesB1:0,salesB2:0,salesB3:0,salesC1:0,salesC2:0,salesC3:0,cash:0,forkMetal:0,forkPaper:0,manualPieces:0,manualRevenue:0,autoPieces:0,autoRevenue:0,builtMetal:0,builtPaper:0,builtRevenue:0,magnet:0,size:0,speed:0,auto:0,pressBatch:0,sold:0,trap:0,trapCrafted:0,trapPieces:0,craftMode:0,hallLights:0,yardLights:0,depotLights:0,industryLights:0,cart:0,belt:0,yard:0,job:0,jobMetal:0,jobPaper:0,jobPlastic:0,jobWrecks:0,jobBulkMask:0,jobsDone:0,earnedMetal:0,earnedPaper:0,petsHelped:0,cartTours:0,claimed:0,bonusPallets:0,utility:0,utilityBed:0,pickup:0,pickupMode:0,depot:0,depotPress:0,depotPressXL:0,industry:0,craneDone:0,carPress:0,carsProcessed:0,plasticProcessed:0,bulkLicense:0,bulkDelivered:0,collector:0,collectorOn:0,collectorRack:0,collectorHeavy:0,collectorDrive:0,collectorReach:0,helper:0,helperRack:0,helperBoots:0,helperHandling:0,helperDispatch:0,helperTask:0,helperLast:0,helperDelivered:0,helperFeed:0,helperSupply:0,cartonAuto:0,cartonAutoOn:0,bandbau:0,builtBeltsPaused:0,beltKits:0,benchPieces:0,miniUpgrade:0,miniWins:0,chuteUpgrade:0,chuteAuto:0,chuteAutoOn:0,tablet:0};
+const defaultSave={sortGoal:0,sortDone:0,sortShifts:0,sortCombo:0,sortComboEarned:0,sortComboPaidShift:0,rareInitial:0,rareDeliveries:0,rareFinds:0,heapPeak:0,heapStage:0,yardLines:0,salesA1:0,salesA2:0,salesA3:0,salesB1:0,salesB2:0,salesB3:0,salesC1:0,salesC2:0,salesC3:0,cash:0,forkMetal:0,forkPaper:0,manualPieces:0,manualRevenue:0,autoPieces:0,autoRevenue:0,builtMetal:0,builtPaper:0,builtRevenue:0,magnet:0,size:0,speed:0,auto:0,pressBatch:0,sold:0,trap:0,trapCrafted:0,trapPieces:0,craftMode:0,hallLights:0,yardLights:0,depotLights:0,industryLights:0,cart:0,belt:0,yard:0,job:0,jobMetal:0,jobPaper:0,jobPlastic:0,jobWrecks:0,jobBulkMask:0,jobsDone:0,earnedMetal:0,earnedPaper:0,petsHelped:0,cartTours:0,claimed:0,bonusPallets:0,utility:0,utilityBed:0,pickup:0,pickupMode:0,depot:0,depotPress:0,depotPressXL:0,industry:0,craneDone:0,carPress:0,carsProcessed:0,plasticProcessed:0,bulkLicense:0,bulkDelivered:0,collector:0,collectorOn:0,collectorRack:0,collectorHeavy:0,collectorDrive:0,collectorReach:0,helper:0,helperRack:0,helperBoots:0,helperHandling:0,helperDispatch:0,helperTask:0,helperLast:0,helperDelivered:0,helperFeed:0,helperSupply:0,cartonAuto:0,cartonAutoOn:0,bandbau:0,builtBeltsPaused:0,beltKits:0,benchPieces:0,miniUpgrade:0,miniWins:0,chuteUpgrade:0,chuteAuto:0,chuteAutoOn:0,tablet:0};
 const launchParams=new URLSearchParams(location.search);
 const PLAYTEST=launchParams.get('playtest')==='1';
 const testUnlocks={magnet:3,size:2,speed:2,auto:1,trap:1,trapCrafted:1,trapPieces:0,hallLights:2,yardLights:2,depotLights:2,industryLights:2,cart:1,belt:1,yard:1,utility:1,utilityBed:1,pickup:1,
@@ -741,6 +744,27 @@ box(piston,0,.14,0,.48,.08,.44,0x42586b);
 box(piston,0,-.075,.625,1.52,.06,.02,0x23354a);
 for(let i=-3;i<=3;i++)box(piston,i*.20,.023,.628,.094,.115,.018,0x2c3d49).rotation.z=-.42;
 const pressBed=.78;
+// The bale is a machine output animation, not a second physical item.
+// It stays on the existing bed, below the actual jaw and away from the portal.
+const pressBale=new T.Group();pressBale.name='Metallpresse · verdichtetes Produkt';press.add(pressBale);pressBale.visible=false;
+box(pressBale,0,.029,0,.62,.058,.42,0x82969f);
+for(let i=0;i<6;i++)box(pressBale,(i-2.5)*.095,.059,0,.08,.004,.405,i%2?0xb8c6c8:0x536b79);
+for(const x of [-.19,.19]){
+ box(pressBale,x,.063,0,.032,.005,.426,0x344b56);
+ box(pressBale,x,.029,.213,.032,.058,.006,0x344b56);
+}
+let pressBaleUntil=0;
+function clearPressBale(){pressBale.visible=false;pressBaleUntil=0;}
+function showPressBale(f:number){
+ const ready=f>=.63&&load.length>0&&load.every(s=>s.material==='metal');
+ pressBale.visible=ready;
+ if(!ready)return;
+ const rise=T.MathUtils.smoothstep(f,.70,.98);
+ pressBale.position.set(0,pressBed+.001,.04+.25*rise);
+ pressBale.scale.set(1,Math.min(1.65,(jaw-.115-pressBed)/.066),1);
+ for(const s of load)s.mesh.visible=false;
+}
+
 const lamps=Array.from({length:7},()=>box(press,0,0,0,.11,.055,.035,0x1b3545));
 const beacon=box(press,0,0,0,.155,.19,.155,0x315365);
 const sparks=Array.from({length:16},(_,i)=>{
@@ -1010,6 +1034,15 @@ box(device,0,.116,-.139,.097,.023,.078,0x2a3740);
 const statusOff=mat(0xd99d46),statusOn=mat(0x62ebbd);
 const magnetStatus=box(device,0,.130,-.143,.068,.009,.037,0xd99d46);
 const magnetStageLights=Array.from({length:3},(_,i)=>box(device,(i-1)*.028,.115,-.074,.015,.008,.021,0xeec26d));
+const coilBoost=new T.Group(),powerBoost=new T.Group();device.add(coilBoost,powerBoost);
+coilBoost.name='Magnet II · Zusatzspulen';powerBoost.name='Magnet III · Hochleistungspaket';
+for(const side of [-1,1]){
+ box(coilBoost,side*.093,.045,-.045,.036,.085,.095,0x426171);
+ for(let j=0;j<3;j++)box(coilBoost,side*.115,.045,-.073+j*.028,.008,.082,.015,0xc78a3e);
+ box(powerBoost,side*.095,.105,-.045,.034,.034,.095,0x293c48);
+ box(powerBoost,side*.096,.125,-.045,.026,.006,.07,0x65c8ab);
+}
+coilBoost.visible=powerBoost.visible=false;
 const upgradeScreen=V(-9.25,1.53,0.66), tabletSpawn=V(-7.88,0,1.98);
 box(scene,-9.53,.75,.66,.25,1.5,.42,0x475654);
 box(scene,-9.33,.11,.66,.73,.22,1.1,0x435351);
@@ -1035,7 +1068,7 @@ const pets=new PetRescue(scene,box,camera,(x,z)=>yardInside(x,z,!!save.yard,.38,
 const rats=new RatSystem(scene);rats.setTrap(!!save.trapCrafted,null);
 type Mode='loose'|'hand'|'magnet'|'inbin'|'rat'|'cart'|'belt'|'utility'|'depotPress'|'crane'|'carPress'|'industryFiber'|'industryPlastic'|'claw'|'collector'|'helper'|'buffer';
 type Hand=0|1;
-type Scrap={slide?:{x:number,z:number,until:number},roof?:boolean,pileSupport?:number,hand?:Hand,material:Material,kind:number,mesh:T.Group,body:P.Body,mode:Mode,mass:number,value:number,volume:number,since:number,soundAt:number,gone:boolean,auto?:boolean,forkRouted?:boolean,builtRouted?:boolean};
+type Scrap={rare?:1|2;directSorted?:boolean;slide?:{x:number,z:number,until:number},roof?:boolean,pileSupport?:number,hand?:Hand,material:Material,kind:number,mesh:T.Group,body:P.Body,mode:Mode,mass:number,value:number,volume:number,since:number,soundAt:number,gone:boolean,auto?:boolean,forkRouted?:boolean,builtRouted?:boolean};
 const cart=new Cart<Scrap>(scene,box);cart.root.visible=!!save.cart;cart.sync();
 const sorter=new Sorter<Scrap>(scene,box);sorter.root.visible=!!save.belt;
 const robots:SmallCollector<Scrap>[]=[];
@@ -1458,6 +1491,28 @@ function spawn(kind:number,x:number,z:number,y=.42):Scrap{
  });
  return s;
 }
+// A real existing piece, with its original collision hull and material.
+// The copper motor appearance stays attached to that piece through reload.
+function markRare(s:Scrap,state:1|2=1){
+ if(s.kind!==2||s.rare)return false;
+ const b=scrapBounds.get(s.kind)!;const center=b.getCenter(V()),size=b.getSize(V());
+ s.rare=state;s.mesh.clear();
+ const motor=new T.Group();motor.name='Fundstück · Kupfermotor';motor.position.copy(center);motor.scale.copy(size);s.mesh.add(motor);
+ box(motor,0,0,0,.94,.73,.84,0x53646b);
+ for(let i=0;i<5;i++)box(motor,(i-2)*.12,0,0,.085,.88,.94,0xc28646);
+ for(const side of [-1,1]){
+  box(motor,side*.425,0,0,.145,.94,.95,0x81929a);
+  box(motor,side*.485,0,0,.026,.32,.34,0x344750);
+ }
+ box(motor,0,.47,0,.24,.035,.33,0xd5c6a5);
+ return true;
+}
+function claimRare(s:Scrap){
+ if(s.rare!==1)return;
+ s.rare=2;save.rareFinds++;save.cash+=12;
+ productionReceipt.record('Fundstück',12,1,now);
+ sound.play('tick_2',.62,.02,1.45);msg('Kupfermotor gefunden! +$12 Fundbonus');persist();
+}
 function scatterPose(s:Scrap,i:number,tilt:number){
  s.body.quaternion.setFromEuler(Math.sin(i*3.27)*tilt,i*2.39996,Math.cos(i*1.83)*tilt);
  s.body.aabbNeedsUpdate=true;clearSurfaces(s);
@@ -1530,7 +1585,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.28-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.29';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -3111,6 +3166,7 @@ function tickBulkDelivery(){
   }
   s.mesh.position.copy(s.body.position as any);
   s.roof=true;
+  if(index===131&&save.rareDeliveries%3===1&&items.filter(q=>!q.gone&&q.rare).length<6)markRare(s);
   // The outlet is offset towards the aisle. Direct its throw into the storage bay.
   s.body.velocity.set(dx*speed*.78-1.76,-1.65-Math.random()*1.5,dz*speed+.48);
   s.body.angularVelocity.set(dz*6,Math.random()*7-3.5,-dx*6);
@@ -3142,7 +3198,7 @@ function orderShipment(automated=false){
  const ordered=Math.min(CHUTE_BATCH,free);
  intake.cooldownUntil=now+(save.chuteUpgrade?5:7);
  if(!automated)roofFeedArt.pull();
- chutePending=ordered;nextPileWave=now;tickBulkDelivery();
+ save.rareDeliveries++;chutePending=ordered;nextPileWave=now;tickBulkDelivery();
  emit('bin_heavy',V(CHUTE.x,CHUTE.y,CHUTE.z),.79,.85);
  persist();msg((automated?'Trichter-Automatik: ':'Dachtrichter: ')+ordered+' Teile für den Schrotthaufen.');
 }
@@ -4039,7 +4095,7 @@ function takeInHand(s:Scrap,silent=false,side?:Hand){
  s.body.velocity.setZero();s.body.angularVelocity.setZero();
  const hands:Hand[]=twoHanded(s)?[0,1]:[s.hand!];
  for(const hand of hands){lastCarried[hand]=s;if(!silent)beginHandAction(hand,'grab',s);}
- if(!silent)sound.play(contactSound(s,'tick_0'),.42,0,.91);
+ if(!silent){sound.play(contactSound(s,'tick_0'),.42,0,.91);claimRare(s);}
 }
 function tryHandTarget(hit:HandTarget,side?:Hand){
  if(!canLift(hit)){msg(!canGrab()?'Hände voll. Leg zuerst etwas ab.':'Das Teil passt nicht in deine freien Hände.');return;}
@@ -4218,7 +4274,7 @@ function arrangePress(){
 }
 function deposit(s:Scrap,manual=false){
  if(!fitsMetal(s,manual)||s.gone||s.mode==='inbin'||s.mode==='rat'||cycle||volume+s.volume>capacity())return false;
- load.push(s); volume+=s.volume;s.mode='inbin';phys.removeBody(s.body);
+ clearPressBale();s.directSorted=manual;load.push(s); volume+=s.volume;s.mode='inbin';phys.removeBody(s.body);
  const loc=V();
  deliveries.push({s,start:now,from:s.mesh.position.clone(),to:loc,material:'metal'});arrangePress();
  if(save.auto)autoWait=pressStartDelay();
@@ -4227,6 +4283,7 @@ function deposit(s:Scrap,manual=false){
 function depositPaper(s:Scrap,manual=false){
  if(!fitsPaper(s,manual)||s.mode==='inbin'||s.gone)return false;
  const target=paperLine.put(s);if(!target)return false;
+ s.directSorted=manual;
  const fromCart=s.mode==='cart'||s.mode==='belt'||s.mode==='utility';
  s.mode='inbin';if(!fromCart)phys.removeBody(s.body);
  deliveries.push({s,start:now,from:s.mesh.position.clone(),to:target,material:'paper'});return true;
@@ -4399,10 +4456,11 @@ function posePress(f:number){
   s.mesh.scale.y=Math.min(1,(bottom-.115-pressBed)/top);
   s.mesh.position.y=pressBed+h*s.mesh.scale.y/2;
  }
+ showPressBale(f);
 }
 function beginPress(manual=false){
  if(!load.length||cycle||deliveries.some(d=>d.material==='metal'))return;
- cycle=[1.72,1.15,.79][save.speed];elapsed=0;autoWait=0;
+ clearPressBale();cycle=[1.72,1.15,.79][save.speed];elapsed=0;autoWait=0;
  const pressLeverPulled=manual||!save.auto;
  if(pressLeverPulled){pullLever(lever);statusUntil=now;pressFault=0;}
  if(pressLeverPulled)emit('lever',lever.position.clone().add(press.position),.96);
@@ -4608,7 +4666,24 @@ function chargeMisSort(incorrect:number){
  save.cash=Math.max(0,save.cash-incorrect*2);
  redUntil=now+.34;const el=q('missortFlash');el.hidden=false;el.style.opacity='.9';
 }
+const productionReceipt=new ProductionReceipt();
+let sortingMilestone=0,sortingMilestoneUntil=0,comboUntil=0,comboBonus=0,heapMilestone=false;
+function recordHallCombo(valid:readonly Scrap[],wrong:number){
+ const manual=valid.filter(s=>s.directSorted&&!s.auto).length;
+ const bonus=sortingCombo(save,manual,wrong);
+ if(bonus){save.cash+=bonus;comboBonus=bonus;comboUntil=now+2.4;emit('tick_1',pressPos,.43,1.4);}
+ else if(wrong){comboUntil=0;comboBonus=0;}
+}
+
+function recordHallProgress(count:number){
+ const previous=save.sortShifts;
+ const stage=advanceSortingShift(save,count,bulkPile.total+inHall()+chutePending+count,!!save.auto);
+ if(save.sortShifts!==previous){save.sortCombo=0;save.sortComboPaidShift=0;}
+ if(stage){heapMilestone=false;sortingMilestone=stage;sortingMilestoneUntil=now+2.4;emit('tick_1',pressPos,.35,stage===100?1.55:1.18);}
+}
+
 function finishPress(){
+ const beforeCash=save.cash;
  const valid=load.filter(s=>s.material==='metal'),wrong=load.length-valid.length;
  const earned=valid.reduce((n,s)=>n+s.value,0);
  for(const s of load){
@@ -4616,10 +4691,10 @@ function finishPress(){
  }
  save.sold+=valid.length;save.earnedMetal+=valid.length;save.cash+=earned;recordLineOutput(valid);
  const bonus=valid.length?recordJob(save,valid.length,0):0;
- chargeMisSort(wrong);
+ chargeMisSort(wrong);recordHallCombo(valid,wrong);recordHallProgress(valid.length);
  pressResult=now+.85;
- if(wrong)pressFault=pressResult;
- else emit('tick_2',pressPos,.78,1.48);
+ if(wrong){pressFault=pressResult;clearPressBale();}
+ else{pressBaleUntil=now+.72;emit('tick_2',pressPos,.78,1.48);productionReceipt.record('Metall',save.cash-beforeCash,valid.length,now);}
  if(valid.length)msg(bonus?'Auftrag erfüllt: +'+money(bonus)+' Bonus':'Gepresst: +'+money(earned));
  load=[];volume=0;cycle=0;
  if(bulkPile.total===0&&inHall()<10&&liveStock()<=MAX_LIVE_STOCK-BASE_BATCH.length&&remainingFloor()>=BASE_BATCH.length){
@@ -4628,7 +4703,7 @@ function finishPress(){
  persist();checkAchievements();
 }
 const offerings=[
- {title:()=>save.magnet?'Magnetstärke '+Math.min(3,save.magnet+1):'Magnetwerkzeug', key:'magnet',cost:[15,23,38],text:['Leichte Teile anziehen','Bis zu vier Teile gleichzeitig','Bis zu sieben Teile und schwere Geräte']},
+ {title:()=>save.magnet?'Magnetstärke '+Math.min(3,save.magnet+1):'Magnetwerkzeug', key:'magnet',cost:[15,23,38],text:['1 leichtes Teil · 3,5 m','Bis zu 4 Teile · 4,35 m · Doppelpuls','Bis zu 7 Teile · 5,2 m · Dreifachpuls und schwere Geräte']},
  {title:()=> 'Größerer Trichter', key:'size',cost:[12,27],text:['8 Volumen und Platz für große Geräte','15 Volumen für größere Ladungen']},
  {title:()=> 'Schnellere Presse', key:'speed',cost:[10,21],text:['Pressen dauert 1,15 statt 1,72 Sekunden','Pressen dauert nur noch 0,79 Sekunden']},
  {title:()=> 'Rollwagen', key:'cart',cost:[18],text:['10 Volumen transportieren und an den Stationen passend abladen']},
@@ -5174,14 +5249,15 @@ stick.onpointermove=moveStick;
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickId){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}};
 function updateMag(dt:number){
  if(!tool||!active)return;
- const max=[0,1,4,7][save.magnet],range=[0,3.5,4.35,5.2][save.magnet],mass=[0,1.2,3,8][save.magnet];
- if(mag.length<max){
+ const {capacity:max,range,mass,pulse}=magnetTiers[save.magnet];
+ const previous=mag.length;
+ for(let i=0;i<pulse&&mag.length<max;i++){
   const s=choose(range,.15,false,mass)??takePile(grabPile(false,range,.26,mass));
   if(s && s.mass<=mass){
-   s.forkRouted=false;s.builtRouted=false;s.mode='magnet';s.since=now+.065;s.body.wakeUp();mag.push(s);
-   sound.play('tick_'+(mag.length%4),.36,.32,.97);
-  }
+   s.forkRouted=false;s.builtRouted=false;s.mode='magnet';s.since=now+.065;s.body.wakeUp();mag.push(s);claimRare(s);
+  }else break;
  }
+ if(mag.length>previous)sound.play('tick_'+(mag.length%4),.36,.32,1+.08*(save.magnet-1));
  mag.forEach((s,i)=>{
   const col=i%3-1,row=Math.floor(i/3);
   const spot=V(.22+col*.32,-.05-row*.20,-(s.mass>5?1.65:1.28)-row*.32).applyQuaternion(camera.quaternion).add(camera.position);
@@ -5308,6 +5384,21 @@ function hud(){
  }
  const floorCount=bulkPile.total+items.reduce((n,s)=>n+(!s.gone&&s.mode==='loose'?1:0),0);
  q('pileHud').textContent=chutePending?'Trichter · noch '+chutePending+(chutePending===1?' Teil':' Teile'):'Teile am Boden · '+floorCount.toLocaleString('de-DE')+' / 10.000';
+ const heap=qaSession?{count:bulkPile.total,percent:0,reached:0}:observeHeap(save,bulkPile.total);
+ const sortHud=q('sortHud');sortHud.hidden=pos.x>GATE_X+.28;
+ if(!sortHud.hidden){
+  const h=q('heapProgress'),heapText='Haufen · '+heap.count.toLocaleString('de-DE')+' · '+heap.percent+'% abgebaut';
+  if(h.textContent!==heapText)h.textContent=heapText;
+  if(heap.reached){sortingMilestone=heap.reached;sortingMilestoneUntil=now+2.4;heapMilestone=true;emit('tick_1',camera.position,.36,1.45);}
+  const percent=Math.floor(100*save.sortDone/Math.max(1,save.sortGoal)),label=q('sortLabel');
+  const text='Hallensortierung · '+save.sortDone+'/'+save.sortGoal+' ('+percent+'%)';
+  if(label.textContent!==text)label.textContent=text;
+  q('sortFill').style.width=percent+'%';
+  const mark=q('sortMilestone');mark.hidden=now>=sortingMilestoneUntil;
+  if(!mark.hidden)mark.textContent=heapMilestone?(sortingMilestone===100?'Haufen abgebaut!':sortingMilestone+'% vom Haufen abgebaut!'):sortingMilestone===100?'Schicht geschafft!':sortingMilestone+'% · Gut sortiert!';
+  const combo=q('sortCombo');combo.hidden=save.sortCombo<2;
+  if(!combo.hidden)combo.textContent='Handsortier-Serie ×'+save.sortCombo+(save.sortComboPaidShift>=3?' · max. Bonus':'')+(now<comboUntil?' · +$'+comboBonus:'');
+ }
  const goal=works.order,work=q('workGoal');
  const working=works.left.findIndex(t=>t>0);
  const task=!save.yard?(save.earnedMetal<8||save.earnedPaper<6?'Hof A · Metall '+Math.min(8,save.earnedMetal)+'/8 · Karton '+Math.min(6,save.earnedPaper)+'/6':save.cash>=45?(touch?'Upgrades → Hof A öffnen · $45':'E drücken → Hof A öffnen · $45'):'Hof A · '+money(save.cash)+' / $45'):
@@ -5319,6 +5410,8 @@ function hud(){
   recipes[goal.index].needs.filter(([j,n])=>works.stock[j]<n).map(([j,n])=>goods[j]+' '+works.stock[j]+'/'+n).join(' · ');
  if(work.textContent!==task)work.textContent=task;
  const cash=money(save.cash);if(cash!==cashText){cashText=cash;q('cash').textContent=cash;}
+ const receipt=productionReceipt.view(now),receiptElement=q('productionReceipt');receiptElement.hidden=!receipt;
+ if(receipt){receiptElement.textContent='+'+money(receipt.shown)+' · '+receipt.parts+' '+(receipt.parts===1?'Teil':'Teile')+' '+receipt.kind;receiptElement.style.opacity=String(receipt.opacity);}
  const contract=jobs[save.job-1];
  q('jobHud').hidden=!contract;
  if(contract)q('jobHud').textContent=(save.job===BUSINESS_JOB?businessProgress():[contract.metal?(save.job===DEPOT_JOB?'Lagerpresse · ':save.job===PICKUP_JOB?'Pickup zur Lagerpresse · ':'Metall ')+save.jobMetal+'/'+contract.metal:'',contract.paper?(save.job===RESIDUE_JOB?'Papier/Karton ':'Karton ')+save.jobPaper+'/'+contract.paper:'',save.job===RESIDUE_JOB?'Kunststoff '+save.jobPlastic+'/6':'',save.job===WRECK_JOB?'Autowracks '+save.jobWrecks+'/3':'',save.job===BULK_JOB?'Sperrgut · '+BULK_GOODS.map(g=>g.name+(save.jobBulkMask&bulkBit(g.kind)?' ✓':'')).join(' / '):''].filter(Boolean).join(' · '))+'  |  +'+money(contract.bonus);
@@ -5386,7 +5479,7 @@ function hud(){
   if(canLift(hit))text=touch?'Mit der freien Hand greifen':(carried(0)?'Rechtsklick':'Linksklick')+' · Zweites Teil greifen';
   else text=touch?'L oder R · Teil ablegen':(held.length===2?'Linke oder rechte Maustaste':carried(0)?'Linksklick':'Rechtsklick')+' · Teil ablegen';
  }
- else if(tool)text=active?'Magnet aktiv · '+mag.length+' Teil(e)':'Magnet bereit · '+(touch?'Aktion':'E')+' zum Einschalten';
+ else if(tool){const spec=magnetTiers[save.magnet];text='Magnet '+['','I','II','III'][save.magnet]+' · '+(active?mag.length+'/'+spec.capacity+' Teile':(touch?'Aktion':'E')+' zum Einschalten')+' · '+String(spec.range).replace('.',',')+' m';}
  else if(canLift(hit))text=touch?'L oder R · Greifen':'Linksklick oder Rechtsklick · Greifen';
  const bench=free&&!tool&&benchAimed()&&handAimRay.set(camera.position,forward()).intersectsBox(benchBounds);
  const station=free&&(tool||mag.length)?stationTarget():handStation;
@@ -5398,7 +5491,7 @@ function hud(){
  const marker=q('focusLabel'),kind=item?.kind??hit?.kind;
  marker.hidden=grip||!!item&&!direct||kind===undefined||held.length===2;
  if(!marker.hidden){
-  const name=kind===6?'Kunststoff':kind===5?'Karton':kind===7?'Papier':(kind??0)>=11?'Sperrgut':(kind??0)>=8?'Autowrack':'Metall';
+  const name=(item??hit?.scrap)?.rare?'Kupfermotor · Fundstück':kind===6?'Kunststoff':kind===5?'Karton':kind===7?'Papier':(kind??0)>=11?'Sperrgut':(kind??0)>=8?'Autowrack':'Metall';
   const note=item&&bay?.busy?'Läuft':heavy?'Abstellen':item&&!fits?'Hand frei machen':hit&&!canLift(hit)?(types[hit.kind].mass>2?'Zu schwer':'Hand frei machen'):wrong?'Fehlwurf':'';
   const caption=hit?.scrap?.mode==='rat'?name+' · Ratte'+(note?' · '+note:' · Zurückholen'):note?name+' · '+note:name;
   if(marker.textContent!==caption)marker.textContent=caption;
@@ -5661,6 +5754,7 @@ function frame(t:number){
 
   if(device.visible){
    magnetStatus.material=active?statusOn:statusOff;
+   coilBoost.visible=save.magnet>=2;powerBoost.visible=save.magnet>=3;
    for(let i=0;i<magnetStageLights.length;i++)magnetStageLights[i].visible=i<save.magnet;
   }
   held.forEach(s=>{
@@ -5711,12 +5805,15 @@ function frame(t:number){
   tickCartonAuto(clockDt);
   const paperDone=paperLine.update(clockDt,key=>emit(key,paperTarget,.61,1.18));
   if(paperDone.length){
+   const beforeCash=save.cash;
    const valid=paperDone.filter(s=>s.material==='paper');
    const earnings=valid.reduce((n,s)=>n+s.value,0);
    for(const s of paperDone){s.gone=true;scene.remove(s.mesh);}
    save.cash+=earnings;save.sold+=valid.length;save.earnedPaper+=valid.length;recordLineOutput(valid);
    const bonus=valid.length?recordJob(save,0,valid.length):0;
-   chargeMisSort(paperDone.length-valid.length);persist();checkAchievements();
+   chargeMisSort(paperDone.length-valid.length);recordHallCombo(valid,paperDone.length-valid.length);recordHallProgress(valid.length);
+   if(valid.length===paperDone.length){productionReceipt.record('Karton',save.cash-beforeCash,valid.length,now);emit('tick_2',paperTarget,.56,1.42);}
+   persist();checkAchievements();
    if(valid.length)msg(bonus?'Auftrag erfüllt: +'+money(bonus)+' Bonus':'Kartonladung verkauft: +'+money(earnings));
   }
   if(save.depotPress)updateDepotPress(clockDt);
@@ -5749,7 +5846,7 @@ function frame(t:number){
     if(load.some(s=>s.material==='metal'))impactAge=0;
    }
    if(elapsed>=cycle)finishPress();
-  }else{jaw=1.99;}
+  }else{jaw=1.99;if(pressBaleUntil&&now>=pressBaleUntil)clearPressBale();}
   animateHandles(clockDt);animateHandActions(clockDt);animateReach(clockDt);for(const fingers of gloveFingers)curlGloveDigits(fingers);connectArmSleeves();moveJaw(jaw);
   if(impactAge<.45){
    impactAge+=clockDt;
@@ -5783,6 +5880,7 @@ function frame(t:number){
      if(s.body.aabbNeedsUpdate)s.body.updateAABB();
      if(s.body.aabb.lowerBound.y>(s.pileSupport??0)+.035)continue;
      if(s.roof&&slideFromEdge(s))continue;
+     if(s.rare)continue;
      if(!bulkPile.settle(s.kind,x,z,new T.Quaternion().copy(s.body.quaternion as any),y))continue;
      retiredSlots.push(items.indexOf(s));
      s.gone=true;scene.remove(s.mesh);phys.removeBody(s.body);moved++;
@@ -5835,7 +5933,7 @@ function frame(t:number){
 }
 const savedPose=(p:T.Vector3,angle:number):Pose=>[p.x,p.z,angle];
 function captureShift():Shift{
- const rows:ItemRow[]=[], roofRows:number[]=[], autoRows:number[]=[], forkRows:number[]=[], builtRows:number[]=[], seen=new Set<Scrap>();
+ const rows:ItemRow[]=[], roofRows:number[]=[], autoRows:number[]=[], forkRows:number[]=[], builtRows:number[]=[], manualRows:number[]=[],rareRows:[number,1|2][]=[], seen=new Set<Scrap>();
  const take=(owner:Owner,list:Iterable<Scrap>)=>{
   for(const s of list){
    if(s.gone||seen.has(s))continue;
@@ -5851,6 +5949,8 @@ function captureShift():Shift{
    }
    if(s.roof&&owner==='loose')roofRows.push(rows.length);
    if(s.auto)autoRows.push(rows.length);
+   if(s.directSorted&&!s.auto&&(owner==='press'||owner==='paper'))manualRows.push(rows.length);
+   if(s.rare)rareRows.push([rows.length,s.rare]);
    if(s.auto&&s.forkRouted)forkRows.push(rows.length);
    if(s.auto&&s.builtRouted)builtRows.push(rows.length);
    rows.push(row);
@@ -5871,7 +5971,7 @@ function captureShift():Shift{
    paperElapsed:paperLine.running?paperLine.elapsed:undefined,
    sorterProgress:sorter.queue.filter(e=>!e.item.gone&&e.item.mode==='belt').map(e=>e.t),
    fiberProgress:fiberLine.running?fiberLine.progress:undefined,plasticProgress:plasticLine.running?plasticLine.progress:undefined,
-   carProgress:carLoad&&carTime>0?carTime/CAR_CYCLE:undefined,depotProgress:depotPress.running?depotPress.progress:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
+   carProgress:carLoad&&carTime>0?carTime/CAR_CYCLE:undefined,depotProgress:depotPress.running?depotPress.progress:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,manualRows,rareRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
    utility:savedPose(utility.model.position,utility.model.rotation.y),paperCycle:paperLine.running,pressWait:Math.max(0,autoWait),cartTour:fullCartTour,industryWait:Math.max(0,industryReady-now),xlWait:Math.max(0,xlReadyAt-now),
    tablet:save.tablet?(tabletHeld&&tabletFloor(pos.x,pos.z)?savedPose(pos,yaw):savedPose(groundTablet.position,groundTablet.rotation.y)):undefined};
 }
@@ -5904,7 +6004,7 @@ function resumeShift(data:Shift){
  obstacles.sync();
  if(save.bandbau){for(const cell of data.belts??[])if(validBuild(cell,true))builtBelts.add(cell);fitObstacles();}
  let sorterIndex=0;
- const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]);
+ const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]),manualRows=new Set(data.manualRows??[]),rareRows=new Map(data.rareRows??[]);
  for(const [i,row] of data.items.entries()){
   let [owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]=row;
   if(!priorRamps&&owner==='loose'&&type<8){const d=docks.find(d=>d.relocated&&Math.abs(x-d.legacyX)<2.17&&Math.abs(z-d.legacyZ)<2.04&&y>=-.1&&y<1.4);if(d){x+=d.x-d.legacyX;z+=d.z-d.legacyZ;}}
@@ -5912,7 +6012,7 @@ function resumeShift(data:Shift){
   if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
   const s=spawn(type,safe?x:1.5,safe?z:3.7,Math.max(.28,Math.min(HALL.height-.45,y)));
-  s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);
+  s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);const rare=rareRows.get(i);if(rare)markRare(s,rare);
   s.forkRouted=s.auto&&forkRows.has(i);
   if(safe&&owner==='loose'){
    if(vx!==undefined&&vy!==undefined&&vz!==undefined)s.body.velocity.set(vx,vy,vz);
@@ -5958,6 +6058,7 @@ function resumeShift(data:Shift){
   else if(owner==='sorter'&&save.belt&&sorter.restore(s,data.sorterProgress?.[sorterIndex++]))s.mode='belt';
   if(s.mode!=='loose'&&s.mode!=='hand')phys.removeBody(s.body);
   s.builtRouted=!!(s.auto&&ownRows.has(i)&&(s.mode==='inbin'||s.mode==='belt'));
+  s.directSorted=s.mode==='inbin'&&!s.auto&&manualRows.has(i);
  }
  if(data.fiberProgress!==undefined&&fiberLine.restoreProgress(data.fiberProgress))fiberLine.update(0);
  if(data.plasticProgress!==undefined&&plasticLine.restoreProgress(data.plasticProgress))plasticLine.update(0);
@@ -5983,6 +6084,14 @@ function resumeShift(data:Shift){
  cart.sync();utility.sync();fullCartTour=data.cartTour&&cart.cargo.length>0;
 }
 if(previousShift)resumeShift(previousShift);else{starterStock();bulkPile.addMixed(START_TOTAL-liveStock());if(PLAYTEST)seedIndustry();}
+if(!save.rareInitial){
+ const candidates=items.filter(s=>!s.gone&&s.mode==='loose'&&s.kind===2&&s.body.position.x<-13&&s.body.position.z>-5);
+ candidates.sort((a,b)=>Math.hypot(a.body.position.x+20,a.body.position.z-6)-Math.hypot(b.body.position.x+20,b.body.position.z-6));
+ for(const s of candidates.slice(0,2))markRare(s);
+ save.rareInitial=1;
+}
+save.heapPeak=Math.min(10000,save.heapPeak);save.heapStage=Math.min(4,save.heapStage);observeHeap(save,bulkPile.total);
+initializeSortingShift(save,bulkPile.total+inHall()+chutePending,!!save.auto);save.sortCombo=Math.min(15,save.sortCombo);save.sortComboPaidShift=Math.min(3,save.sortComboPaidShift);
 if(roadFleet?.model.visible){fitObstacles();looseContacts.refresh(items);restoreRoadFleet();syncParkedFleet();autoFleet?.align(empire.autoRemaining,!!save.industry&&empire.autoRoute);dispatchFleet?.align(empire.driverJob);dispatchFleet2?.align(empire.secondDriverJob);fitObstacles();repairRoadPlayerPose();}
 
 if(save.trapCrafted&&previousTrap&&typeof previousTrap==='object'){const t=previousTrap as {x:number,z:number,yaw:number};if([t.x,t.z,t.yaw].every(Number.isFinite)&&trapFloor(t.x,t.z))rats.placeTrap(t.x,t.z,t.yaw);}

@@ -208,3 +208,6 @@ Konkrete Morphing-/Flicker-Ursachen beseitigt: koplanare Flächen, massive Porta
 3. Manuelle Sortier-Combo für korrekt einsortierte Gegenstände, begrenzter Bonus; bestehendes Minispiel getrennt, keine erzwungenen Timer oder Streak-Verluste bei Pause.
 4. Werkzeuge in unterscheidbar wirksamen Stufen: zuerst Hände, dann Magnetstufen und weitere tatsächlich spürbare Verbesserungen, bestehende Preise und Daten nach Möglichkeit erhalten.
 5. Gelegentliche tatsächlich auffindbare, wertvolle Recyclingfundstücke mit moderater Belohnung, kein Glücksspiel/keine gekauften Zufallskisten. Jeden Schritt erst nach spielbarer Prüfung integrieren.
+
+### V102.29 – Spielgefühl und kleine erreichbare Ziele
+Fünf abgestimmte Verbesserungen: sichtbare Produktverdichtung und tatsächlicher Verkaufserlös, Haufenabbau und kurze Hallenschicht-Meilensteine, vor Ausnutzung geschützte Handsortierserie, spürbar unterschiedliche Magnetstufen, echte seltene Kupfermotor-Fundstücke. Keine Änderung der bisherigen Grafikrichtung. Neue Boni ausschließlich als begrenzte verdiente Spielwährung. Siehe QA-V102.md.
