@@ -149,7 +149,7 @@ export class MobileCrane<S>{
   return clear(this.panel.x,this.panel.z,1.3)&&clear(this.x,this.z,.12)&&
    (!this.load||clear(this.x+this.offset.x,this.z+this.offset.z,.38));
  }
- move(dt:number,dx:number,dz:number,clear:Clear,engaged:boolean,heightGoal?:()=>number){
+ move(dt:number,dx:number,dz:number,clear:Clear,engaged:boolean,heightGoal?:()=>number,motionGuard?:(stage:'travel'|'height')=>boolean){
   const {heading,slew,reach}=this,x=this.panel.x,z=this.panel.z;
   const steer=T.MathUtils.clamp(dx,-1,1),throttle=T.MathUtils.clamp(-dz,-1,1);
   if(this.boomMode){
@@ -177,13 +177,37 @@ export class MobileCrane<S>{
     }
    }
   }
+  if(motionGuard&&(this.panel.x!==x||this.panel.z!==z||this.heading!==heading||this.slew!==slew||this.reach!==reach)){
+   const end=[this.panel.x,this.panel.z,this.heading,this.slew,this.reach],start=[x,z,heading,slew,reach];
+   const apply=(f:number)=>{
+    const p=start.map((n,i)=>T.MathUtils.lerp(n,end[i],f));
+    this.panel.x=p[0];this.panel.z=p[1];this.heading=p[2];this.slew=p[3];this.reach=p[4];this.updateRig();
+   };
+   let clear=true;
+   for(let k=1;k<=4;k++){apply(k/4);if(!motionGuard('travel')){clear=false;break;}}
+   if(!clear){apply(0);this.blocked=true;this.speed=0;}
+  }
   // Roll from accepted travel, not input or a blocked movement. Turning
   // in place drives each side in opposite directions.
   const travelled=Math.hypot(this.panel.x-x,this.panel.z-z)*Math.sign(this.speed);
   const turned=this.heading-heading;
   for(const wheel of this.wheels)wheel.rotation.x-=(travelled+Math.sign(wheel.position.x)*turned*.97)/.43;
   const goal=heightGoal?heightGoal():this.load?(this.low?this.offset.y*-1+.52:2.97):engaged?(this.claw?.68:.22):2.45;
-  this.height+=T.MathUtils.clamp(goal-this.height,-dt*3.9,dt*3.9);
+  const oldHeight=this.height,wantedHeight=oldHeight+T.MathUtils.clamp(goal-oldHeight,-dt*3.9,dt*3.9);
+  if(motionGuard&&wantedHeight!==oldHeight){
+   let last=0;
+   for(let k=1;k<=4;k++){
+    this.height=T.MathUtils.lerp(oldHeight,wantedHeight,k/4);this.updateRig();
+    if(motionGuard('height')){last=k/4;continue;}
+    let next=k/4;
+    for(let i=0;i<5;i++){
+     const f=(last+next)/2;this.height=T.MathUtils.lerp(oldHeight,wantedHeight,f);this.updateRig();
+     if(motionGuard('height'))last=f;else next=f;
+    }
+    break;
+   }
+   this.height=T.MathUtils.lerp(oldHeight,wantedHeight,last);if(last<1)this.blocked=true;this.updateRig();
+  }else this.height=wantedHeight;
   this.animateTool(dt);this.updateRig();
  }
 }

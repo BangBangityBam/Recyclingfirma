@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+const api={exports:{}},code=esbuild.buildSync({stdin:{contents:`
+ export * from './claw-hitboxes';
+ export {Box3,Vector3,Matrix4,Mesh,BoxGeometry,MeshLambertMaterial,Group} from 'three';
+ export {Body,Box,Vec3,Quaternion} from 'cannon-es';`,resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text;
+new Function('module','require',code)(api,require);
+const {orientedBox,penetration,touchesTriangles,meshTriangles,cannonBoxes,worldBounds,Box3,Vector3,Matrix4,Mesh,BoxGeometry,MeshLambertMaterial,Group,Body,Box,Vec3,Quaternion}=api.exports;
+const bounds=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5));
+const a=orientedBox(bounds,new Matrix4());
+const far=orientedBox(bounds,new Matrix4().makeTranslation(1.1,0,0));
+assert.equal(penetration(a,far),0);
+const touch=orientedBox(bounds,new Matrix4().makeTranslation(.8,0,0));
+assert(Math.abs(penetration(a,touch)-.2)<1e-6);
+const rotated=orientedBox(bounds,new Matrix4().makeRotationY(Math.PI/4).setPosition(1.1,0,0));
+assert(penetration(a,rotated)>0);
+const m=new Mesh(new BoxGeometry(1,1,1),new MeshLambertMaterial());m.position.x=.9;
+assert(touchesTriangles(a,meshTriangles(m)));
+m.position.x=1.2;assert(!touchesTriangles(a,meshTriangles(m)));
+const b=new Body({mass:0,position:new Vec3(2,3,4)});b.quaternion.setFromAxisAngle(Vec3.UNIT_Y,Math.PI/2);
+b.addShape(new Box(new Vec3(.4,.6,.8)),new Vec3(0,0,.5));
+const hit=cannonBoxes(b)[0],bb=worldBounds(hit);
+assert(Math.abs(hit.center.x-2.5)<1e-6&&Math.abs(hit.center.z-4)<1e-6);
+assert(Math.abs(bb.getSize(new Vector3()).x-1.6)<1e-6);
+console.log('PASS: oriented SAT depth, exact triangle contact, rotated shape offset and world bounds');

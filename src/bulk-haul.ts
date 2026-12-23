@@ -2,6 +2,7 @@ import {MobileCrane} from './mobile-crane';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {hydraulicCylinder} from './round-motion';
+import {meshHitbox,type HitBox} from './claw-hitboxes';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export const SOFA_KIND=11;
 export const SOFA_ORDER={x:57.2,z:11.71};
@@ -24,38 +25,48 @@ export class ClawStation<S> extends MobileCrane<S>{
  private jaws:{pivot:T.Group,knuckle:T.Group,side:number}[]=[];
  private aperture=1;
  private contactMeshes:T.Mesh[]=[];
+ private hitMeshes:T.Mesh[]=[];
+ closeTest:(()=>('target'|'blocked'|null))|null=null;
+ closureStopped=false;closureObstacle=false;closingAge=0;
+ get jawsSettled(){return this.aperture<=.001||this.closureStopped;}
+ hitBoxes(movingOnly=false):HitBox[]{this.head.updateWorldMatrix(true,true);return (movingOnly?this.hitMeshes.slice(1):this.hitMeshes).map(m=>meshHitbox(m));}
  readonly openSamples:T.Vector3[]=[];
  groundDepth=0;
  phase:ClawPhase='idle';
  closed=false;
  contactTarget:S|null=null;contactHeight=0;
+ private gripOffset=new T.Vector3();private gripRotation=new T.Quaternion();
+ rememberGrip(offset:T.Vector3,rotation:T.Quaternion){
+  const inverse=this.head.quaternion.clone().invert();this.gripOffset.copy(offset).applyQuaternion(inverse);this.gripRotation.copy(inverse).multiply(rotation);
+ }
+ heldTransform(){return {position:this.head.position.clone().add(this.gripOffset.clone().applyQuaternion(this.head.quaternion)),rotation:this.head.quaternion.clone().multiply(this.gripRotation)};}
  get jawFraction(){return this.aperture;}
  get engaged(){return this.phase!=='idle';}
  beginGrab(){
-  this.phase='descending';this.closed=false;this.grabbing=true;this.low=false;this.contactTarget=null;
+  this.phase='descending';this.closureStopped=this.closureObstacle=false;this.closed=false;this.grabbing=true;this.low=false;this.contactTarget=null;
  }
  touch(target:S|null,height:number){
   if(this.phase!=='descending')return;
-  this.phase='closing';this.closed=true;this.contactTarget=target;this.contactHeight=height;this.speed=0;
+  this.phase='closing';this.closingAge=0;this.closed=true;this.contactTarget=target;this.contactHeight=height;this.speed=0;
  }
  hold(){this.phase='holding';this.grabbing=false;this.contactTarget=null;}
  returnEmpty(){this.phase='returning';this.grabbing=false;this.contactTarget=null;}
  resetGrip(){
-  this.phase='idle';this.closed=false;this.grabbing=false;this.contactTarget=null;this.low=false;
+  this.phase='idle';this.closureStopped=this.closureObstacle=false;this.closed=false;this.grabbing=false;this.contactTarget=null;this.low=false;
  }
  constructor(parent:T.Object3D,box:Shape,spec:typeof BULK_LOAD){
   super(parent,box,spec.homeX-3.2,spec.homeZ,3.2,true);
   this.park=new T.Vector3(spec.parkX,0,spec.parkZ);
-  this.contactMeshes.push(factoryModel(this.head,'crane-lift',0,-.10,0,.62,.24,.62,0,0x596450));
+  const lift=factoryModel(this.head,'crane-lift',0,-.10,0,.62,.24,.62,0,0x596450);this.contactMeshes.push(lift);this.hitMeshes.push(lift);
   const steel=0x344a54,paint=0xc6a95b;
   for(const side of [-1,1]){
    const pivot=new T.Group();pivot.position.set(side*.31,-.09,0);this.head.add(pivot);pivot.name='Kralle · Drehgelenk';
    const pin=hydraulicCylinder(pivot,0,0,0,.17,.50,steel);pin.rotation.x=Math.PI/2;
    const knuckle=new T.Group();knuckle.position.y=-.31;pivot.add(knuckle);knuckle.name='Kralle · Fingergelenk';
    for(const z of [-.17,.17]){
-    box(pivot,0,-.145,z,.105,.34,.13,paint);
-    box(knuckle,-side*.065,-.10,z,.12,.23,.13,paint).rotation.z=-side*.48;
-    this.contactMeshes.push(box(knuckle,-side*.12,-.19,z,.12,.075,.13,steel));
+    this.hitMeshes.push(box(pivot,0,-.145,z,.105,.34,.13,paint));
+    const finger=box(knuckle,-side*.065,-.10,z,.12,.23,.13,paint);finger.rotation.z=-side*.48;this.hitMeshes.push(finger);
+    const tip=box(knuckle,-side*.12,-.19,z,.12,.075,.13,steel);this.contactMeshes.push(tip);this.hitMeshes.push(tip);
    }
    const link=hydraulicCylinder(knuckle,0,0,0,.126,.48,steel);link.rotation.x=Math.PI/2;
    this.jaws.push({pivot,knuckle,side});
@@ -101,8 +112,28 @@ export class ClawStation<S> extends MobileCrane<S>{
   }
  }
  protected animateTool(dt:number){
-  const goal=this.closed?0:1;
-  this.aperture+=T.MathUtils.clamp(goal-this.aperture,-dt*3.4,dt*3.4);
-  this.poseJaws();
+  // A load holds the contact aperture: do not squeeze it down to zero
+  // after ownership changes. Sweep articulated steel, not a centre point.
+  if(this.phase==='holding'||(this.phase==='returning'&&this.closureStopped))return;
+  const goal=this.closed?0:1,old=this.aperture;
+  const wanted=old+T.MathUtils.clamp(goal-old,-dt*3.4,dt*3.4);
+  if(!this.closeTest||this.closureStopped||old===wanted){
+   if(!this.closureStopped)this.aperture=wanted;
+   this.poseJaws();return;
+  }
+  const pose=(f:number)=>{this.aperture=T.MathUtils.lerp(old,wanted,f);this.poseJaws();};
+  // Multiple intermediate poses prevent tunnelling through a thin surface.
+  let last=0;
+  for(let step=1;step<=4;step++){
+   let next=step/4;pose(next);const hit=this.closeTest();
+   if(!hit){last=next;continue;}
+   if(this.phase==='closing'){this.closureStopped=true;this.closureObstacle=hit==='blocked';}
+   // Bisection finds the last non-intersecting real jaw pose.
+   for(let i=0;i<6;i++){
+    const mid=(last+next)/2;pose(mid);
+    if(this.closeTest())next=mid;else last=mid;
+   }
+   pose(last);return;
+  }
  }
 }

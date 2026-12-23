@@ -6,8 +6,8 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
-  liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+globalThis.inspect = {meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+  fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -57,7 +57,7 @@ function el(tag){
 }
 const els=new Map(), events=new Map(), callbacks=[], writes=new Map(), audioPlays=[];
 const get=id=>{if(!els.has(id)){const e=el(id);e.append(el('i'));els.set(id,e);}return els.get(id)};
-const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(['--audio-lifecycle','--outdoor-audio','--detail-audio'].includes(process.argv[2]))this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(!['--audio-lifecycle','--outdoor-audio','--detail-audio'].includes(process.argv[2]))this.onended?.();},stop(){this.onended?.();}});
+const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(['--audio-lifecycle','--outdoor-audio','--detail-audio','--robot-audio'].includes(process.argv[2]))this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(!['--audio-lifecycle','--outdoor-audio','--detail-audio'].includes(process.argv[2]))this.onended?.();},stop(){this.onended?.();}});
 class AudioContext {
  state='running';destination=node();currentTime=0;
  createGain(){return node();}createDynamicsCompressor(){return node();}createBufferSource(){return node();}createStereoPanner(){return node();}
@@ -115,6 +115,54 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,mediaElements,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--walking-contact'){
+  releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  // Clear automation while preserving the actual world and material physics.
+  g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;
+  const center={x:2.2,z:12.4};
+  for(const item of g.items)if(!item.gone&&Math.hypot(item.body.position.x-center.x,item.body.position.z-center.z)<3){item.gone=true;g.phys.removeBody(item.body);g.scene.remove(item.mesh);}
+  const washer=g.spawn(3,center.x,center.z,.40);
+  washer.body.updateAABB();washer.body.position.y-=washer.body.aabb.lowerBound.y-.006;
+  washer.body.aabbNeedsUpdate=true;washer.body.updateAABB();washer.body.sleep();washer.mesh.position.copy(washer.body.position);
+  g.pos.set(center.x,0,center.z-1.35);g.aim(0,0);
+  g.keys.add('KeyS');run.tick(26);g.keys.clear();
+  assert(g.pos.z<center.z-.40,'player passed through the washing machine');
+  assert(g.pos.z>center.z-.95,'player stopped too far from real box');
+  // With exactly the same approach, jump and advance once the feet
+  // clear the visible object. Land on the actual top, not a floor proxy.
+  run.key('Space');g.keys.add('KeyS');
+  let entered=false;
+  for(let i=0;i<55;i++){run.tick(1);if(g.pos.z>center.z-.08){entered=true;break;}}
+  g.keys.clear();assert(entered,'could not jump over the low washer edge');
+  run.tick(55);washer.body.updateAABB();assert(Math.abs(g.pos.y-washer.body.aabb.upperBound.y)<.055,'player did not land on the actual washer');
+  const top=g.pos.y;g.keys.add('KeyS');run.tick(30);g.keys.clear();run.tick(45);
+  assert(g.pos.y<top-.35&&g.pos.y<.15,'stepping off the washer must fall to floor');
+  // Static hall crate: real previously unjumpable obstacle; the
+  // original physical body remains, player is allowed above its top.
+  g.pos.set(5.22,0,-12.8);g.aim(0,0);g.keys.add('KeyA');run.tick(22);g.keys.clear();
+  assert(g.pos.x>4.38,'player passed through static crate without jumping');
+  run.key('Space');g.keys.add('KeyA');let arrived=false;
+  for(let i=0;i<55;i++){run.tick(1);if(g.pos.x<4.12){arrived=true;break;}}
+  g.keys.clear();assert(arrived,'crate was not jumpable');run.tick(40);assert(Math.abs(g.pos.y-.43)<.055);
+  // Real built belt deck and rim (not invisible ghost) have a Cannon
+  // hitbox, and the center top supports the player at belt surface height.
+  const cell=[4,8,0];if(!g.builtBelts.has(cell))assert(g.builtBelts.add(cell));g.fitObstacles();
+  assert(Math.abs(g.obstacles.supportHeight(6.4,12.8,.5)-.257)<.001);
+  assert(!g.obstacles.allowsAtHeight(6.4,12.8,.245,0,1.78,.21));
+  assert(g.obstacles.allowsAtHeight(6.4,12.8,.245,.40,2.18,0));
+  assert(g.phys.bodies.some(b=>Math.abs(b.position.x-6.4)<.01&&Math.abs(b.position.z-12.8)<.01&&Math.abs(b.position.y-.257/2)<.01));
+  assert(g.builtBelts.remove(cell));g.fitObstacles();assert.equal(g.obstacles.supportHeight(6.4,12.8,.5),0);
+  // Use the actual transporter controls on a clear outdoor road.
+  // A washer positioned in its travel lane blocks the full chassis, not
+  // merely a few wheel samples. Reverse movement remains possible.
+  const vehicle=g.utility;vehicle.model.position.set(53,0,-32);vehicle.model.rotation.y=0;vehicle.sync();g.obstacles.sync();
+  g.pos.set(54.65,0,-32);run.face(53,.96,-32);run.byId('action').onclick();assert(vehicle.driving);
+  const roadWasher=g.spawn(3,53,-36.5,.4);roadWasher.body.updateAABB();roadWasher.body.position.y-=roadWasher.body.aabb.lowerBound.y-.006;roadWasher.body.aabbNeedsUpdate=true;roadWasher.body.sleep();
+  g.keys.add('KeyW');run.tick(100);g.keys.clear();
+  const stopped=vehicle.model.position.z;assert(stopped>-35.5&&stopped<-32.6,'vehicle failed to stop at loose washer: '+stopped);
+  g.keys.add('KeyS');run.tick(45);g.keys.clear();assert(vehicle.model.position.z>stopped+.25,'vehicle cannot reverse from loose collision');
+  console.log('PASS: actual WASD washer obstruction, jump onto washer and crate, fall off, constructed belt collision/support and removal, chassis blocks washer and reverses');return;
+ }
  if(process.argv[2]==='--depth-geometry'){
   releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,T=g.T;
   const get=(name)=>{const r=[];g.scene.traverse(o=>{if(o.name===name)r.push(o);});return r;};
@@ -142,6 +190,91 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const wall=get('Hallenwand West · Stoßkante')[0],original=g.phys.bodies.find(b=>Math.abs(b.position.x-wall.position.x)<1e-4&&Math.abs(b.position.y-wall.position.y)<1e-4&&b.shapes[0].halfExtents?.z>20);
   assert(original);assert(Math.abs(wall.scale.z-(2*original.shapes[0].halfExtents.z-.32))<1e-6);
   console.log('PASS: targeted 3D coplanar surface audit: press, roof shaft, shutter, hall corner; preserved collision wall and camera depth precision');return;
+ }
+ if(process.argv[2]==='--robot-pickup-route'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  run.flushLock();run.tick(4);
+  g.save.collectorOn=1;g.save.chuteAutoOn=0;g.save.helperTask=0;g.save.helperSupply=0;g.save.yardLines=0;g.rats.timer=1000;
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.pos.set(-31,0,20);
+  for(const [i,[x,z]] of [[-18,-4],[-24,12],[-26,14],[-28,10],[-24,17]].entries())g.robots[i].position(x,z,0,0);
+  g.obstacles.sync();
+  const heavy=g.spawn(3,-15,-4.65,.35),target=g.spawn(2,-13.65,-4.65,.22);
+  for(const item of [heavy,target]){item.body.velocity.setZero();item.body.angularVelocity.setZero();item.body.sleep();}
+  let picked=false,claimed=false;
+  for(let i=0;i<1250&&!target.gone&&target.mode!=='belt'&&target.mode!=='inbin';i++){
+   run.tick(1);
+   claimed||=g.robots.some(b=>b.claim===target);
+   picked||=g.robots.some(b=>b.load===target);
+   for(const bot of g.robots){
+    const p=bot.point,b=heavy.body.aabb;
+    const gap=Math.max(b.lowerBound.x-p.x,p.x-b.upperBound.x,b.lowerBound.z-p.z,p.z-b.upperBound.z);
+    assert(gap>.64,'pickup path clips heavy visible scrap');
+   }
+  }
+  assert(claimed&&picked,'a goal survives collision clearance of its own body');
+  assert(target.gone||target.mode==='belt'||target.mode==='inbin','collected target delivered');
+  console.log('PASS: actual loose target claimed and approached around substantial obstacle without driving through either, then delivered');
+  return;
+ }
+ if(process.argv[2]==='--robot-traffic'){
+  releaseAudio();releaseLateSound();
+  const storage=new Map(),run=await boot(storage,()=>.43,'?playtest=1',true),g=run.runtime;
+  run.flushLock();run.tick(4);
+  g.save.collectorOn=1;g.save.chuteAutoOn=0;g.save.helperTask=0;g.save.helperSupply=0;g.save.yardLines=0;g.rats.timer=1000;
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.pos.set(-31,0,20);
+  const bots=g.robots;assert.equal(bots.length,5);
+  const park=(poses,game=g)=>{for(const [i,[x,z]] of poses.entries())game.robots[i].position(x,z,0,0);game.obstacles.sync();};
+  const load=(bot,kind,game=g)=>{const item=game.spawn(kind,bot.point.x,bot.point.z,.35);item.mode='collector';game.phys.removeBody(item.body);bot.restore(item);return item;};
+  park([[-18,-4],[-14,2],[-11,7],[-8,12],[-21,8]]);
+  const heavy=g.spawn(3,-15,-4.65,.35);heavy.body.velocity.setZero();heavy.body.angularVelocity.setZero();heavy.body.sleep();
+  const cargo=load(bots[0],0);let nearest=Infinity,moved=false;
+  for(let i=0;i<900&&bots[0].load;i++){
+   run.tick(1);const p=bots[0].point,b=heavy.body.aabb;
+   const gap=Math.max(b.lowerBound.x-p.x,p.x-b.upperBound.x,b.lowerBound.z-p.z,p.z-b.upperBound.z);
+   nearest=Math.min(nearest,gap);moved||=bots[0].motionSpeed>.5;
+   assert(gap>.64,'robot drives through visible washer body: '+gap);
+  }
+  assert(moved&&!bots[0].load&&cargo.mode!=='collector','reachable delivery around obstacle');
+  assert(nearest<2.8,'test route actually approached loose obstacle');
+  run.tick(60);
+  // Five loaded robots approaching one station. Force an occupied sorter inlet
+  // with actual queue entries, then verify preserved cargo and release.
+  park([[4.55,-6.85],[6.25,-7.55],[7.95,-5.7],[4.75,-3.75],[8.15,-9.85]]);
+  for(const bot of bots){if(!bot.load)load(bot,bot.id%2?5:0);}
+  const originals=Array.from(bots,bot=>bot.load.kind);
+  const originalUpdate=g.sorter.update.bind(g.sorter);g.sorter.update=()=>{};
+  for(let i=0;i<16;i++){
+   const item=g.spawn(0,0,0,.2);item.mode='belt';g.phys.removeBody(item.body);
+   if(!g.sorter.load(item)){item.gone=true;item.mesh.visible=false;break;}
+  }
+  assert(g.sorter.queue.length>0);
+  const separated=game=>{for(const a of game.robots)for(const b of game.robots)if(a!==b)assert(a.point.distanceTo(b.point)>1.38,'robot overlap');};
+  for(let i=0;i<90;i++){run.tick(1);separated(g);}
+  assert.deepEqual(Array.from(bots,bot=>bot.load?.kind),originals,'blocked sorter preserves every load');
+  g.save.collectorOn=0;g.persist();
+  const poses=bots.map(bot=>bot.point.clone());
+  const resumed=await boot(storage,()=>.43,'?playtest=1',true),r=resumed.runtime;
+  resumed.tick(3);assert.deepEqual(Array.from(r.robots,bot=>bot.load?.kind),originals);
+  for(const [i,b] of r.robots.entries())assert(b.point.distanceTo(poses[i])<.06,'queued robot position reload');
+  // Free the occupied staging area, then let the actual frame pipeline run.
+  for(const e of r.sorter.queue){e.item.gone=true;e.item.mesh.visible=false;}r.sorter.queue.splice(0);
+  r.save.collectorOn=1;r.save.chuteAutoOn=0;r.save.helperTask=0;r.save.helperSupply=0;r.rats.timer=1000;
+  for(const item of r.items)if(item.mode==='loose'){item.gone=true;item.mesh.visible=false;}
+  assert(r.bulkPile.restore(r.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  let previous=5,transitions=0;
+  for(let i=0;i<1700&&r.robots.some(bot=>bot.load);i++){
+   resumed.tick(1);separated(r);
+   const count=r.robots.filter(bot=>bot.load).length;if(count<previous)transitions+=previous-count;previous=count;
+  }
+  assert.equal(r.robots.filter(bot=>bot.load).length,0,'all five queued robots eventually unload');
+  assert.equal(transitions,5,'each robot unloads once');
+  console.log('PASS: actual washer avoidance and delivery, five collision-free loaded robots wait on blocked sorter, cargo/position reload, sequential eventual handoff');
+  return;
  }
  if(process.argv[2]==='--npc-graphics'){
   releaseAudio();releaseLateSound();
@@ -199,6 +332,43 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(reopened.byId('musicTrackSetting').value,'bossa-antigua');
   console.log('PASS: actual game options selection, legacy prefs, volume independent, mute, pagehide/pageshow, rotation, mobile and reload, one media element');return;
  }
+ if(process.argv[2]==='--claw-obstacles'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,c=g.bulkLoader;
+  g.pos.set(c.panel.x,0,c.panel.z+1.88);run.face(c.panel.x,c.panel.y,c.panel.z);run.byId('action').onclick();run.tick(3);
+  assert(g.pos.distanceTo(c.panel.clone().setY(0))<.01);
+  // Real solid machine proxy directly below the lowered head; even though
+  // its origin is outside the chassis, all jaw segments must stop above it.
+  const post=new g.P.Body({mass:0,position:new g.P.Vec3(c.x,.64,c.z)});
+  post.addShape(new g.P.Box(new g.P.Vec3(.48,.64,.48)));g.phys.addBody(post);
+  run.byId('drop').onclick();let steps=0;
+  while(c.phase==='descending'&&steps++<90)run.tick(1);
+  assert.equal(c.phase,'closing');assert.equal(c.contactTarget,null);assert(c.height>1.40,'claw must stop above machine, not ground');
+  for(const box of c.hitBoxes())assert(g.penetration(box,g.cannonBoxes(post)[0])<.008,'lowering steel penetrates solid prop');
+  run.tick(150);assert.equal(c.phase,'idle');assert(!c.load);g.phys.removeBody(post);
+  // Actual overhead cross-member: the returning head must stop below
+  // it, then resume automatically once the space clears.
+  run.byId('drop').onclick();
+  for(let i=0;i<110&&c.phase!=='returning';i++)run.tick(1);
+  assert.equal(c.phase,'returning');
+  const overhead=new g.P.Body({mass:0,position:new g.P.Vec3(c.x,1.72,c.z)});
+  overhead.addShape(new g.P.Box(new g.P.Vec3(.86,.10,.86)));g.phys.addBody(overhead);
+  run.tick(90);assert.equal(c.phase,'returning');assert(c.height<1.66&&c.height>1,'hoist travelled through overhead obstacle');
+  assert(c.hitBoxes().every(box=>g.penetration(box,g.cannonBoxes(overhead)[0])<.008));
+  g.phys.removeBody(overhead);run.tick(100);assert.equal(c.phase,'idle');assert.equal(c.jawFraction,1);
+  // Test boom slew into an elevated narrow obstacle without moving the carrier.
+  // Position outside the initial head but in its true swept path.
+  const wall=new g.P.Body({mass:0,position:new g.P.Vec3(c.x,1.55,c.z+.95)});
+  wall.addShape(new g.P.Box(new g.P.Vec3(.45,1.55,.11)));g.phys.addBody(wall);
+  assert(c.hitBoxes().every(box=>g.penetration(box,g.cannonBoxes(wall)[0])<.008));
+  run.byId('tool').onclick();assert(c.boomMode);
+  const startZ=c.z;g.keys.add('KeyD');run.tick(35);g.keys.clear();
+  assert(c.blocked&&c.z<startZ+.85,'slewing through elevated machine wall');
+  assert(c.hitBoxes().every(box=>g.penetration(box,g.cannonBoxes(wall)[0])<.009),'swept jaw crossed collider');
+  // Moving away still works, and an unrelated obstacle never becomes cargo.
+  g.keys.add('KeyA');run.tick(18);g.keys.clear();assert(c.z<startZ+.35);assert(!c.load);
+  console.log('PASS: real claw machine contact height, empty return after solid prop, overhead hoist blocked, elevated sweep blocked, collision-free escape');return;
+ }
  if(process.argv[2]==='--claw-contact'){
   releaseAudio();releaseLateSound();
   const storage=new Map(),run=await boot(storage,()=>.43,'?playtest=1'),g=run.runtime;
@@ -224,10 +394,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    assert(c.contactTarget===s,'the real open jaw probes did not touch the intended model');
    assert(c.height<=old+.4&&c.height>=.3);
    let close=0;while(c.phase==='closing'&&close++<50){assert(!c.load);r.tick(1);}
-   assert.equal(c.phase,'holding');assert.equal(c.load,s);assert.equal(s.mode,'claw');assert.equal(c.jawFraction,0);
+   assert.equal(c.phase,'holding');assert.equal(c.load,s);assert.equal(s.mode,'claw');assert(c.jawsSettled);
    assert(close>1,'object must not snap into the jaws at first contact');
    assert(s.mesh.position.distanceTo(c.head.position.clone().add(c.offset))<.001);
+   assert(!c.hitBoxes(true).some(box=>r.runtime.touchesTriangles(box,r.runtime.meshTriangles(s.mesh))),'jaw steel penetrates held model');
+   const relative=c.head.quaternion.clone().invert().multiply(s.mesh.quaternion);
    r.tick(25);
+   assert(Math.abs(relative.dot(c.head.quaternion.clone().invert().multiply(s.mesh.quaternion)))>.99999);
+
   };
   const c=g.bulkLoader;enter(run,c);
   const sofa=place(run,c,11);pick(run,c,sofa);
@@ -279,7 +453,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   };
   aim(reload,other,hauled.mesh.position.x,hauled.mesh.position.z);enter(reload,other);
   pick(reload,other,hauled);assert.equal(reload.runtime.utility.cargo.length,0);
-  aim(reload,other,39.65,9.44);const before=reload.runtime.save.bulkDelivered;
+  const relativeBefore=other.head.quaternion.clone().invert().multiply(hauled.mesh.quaternion);
+  aim(reload,other,39.65,9.44);
+  assert(Math.abs(relativeBefore.dot(other.head.quaternion.clone().invert().multiply(hauled.mesh.quaternion)))>.9999,'cargo remains fixed relative to the fingers during slew');
+  assert(!other.hitBoxes(true).some(box=>reload.runtime.touchesTriangles(box,reload.runtime.meshTriangles(hauled.mesh))),'slew made the jaws penetrate held sofa');
+  const before=reload.runtime.save.bulkDelivered;
   press(reload);assert.equal(hauled.mode,'loose');reload.tick(100);
   assert.equal(reload.runtime.save.bulkDelivered,before+1);assert(hauled.gone);
   wait(reload,()=>other.height>=2.449&&other.jawFraction===1);
@@ -731,10 +909,64 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: normal ramp contracts, dedicated source restrictions, four live machine cycles restored with one-time payouts');
   return;
  }
+ if(process.argv[2]==='--robot-audio'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;await m.decoding;run.flushLock();
+  assert.equal(m.buffers.size,50);assert.equal(g.robots.length,5);
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.save.helperTask=0;g.save.chuteAutoOn=0;g.save.yardLines=0;g.rats.timer=1e7;g.pets.timer=1e7;
+  // Empty hall with accessible real stock, not mocked robot positions.
+  for(const [x,z] of [[3.5,-12.5],[3,-15],[6,-15.5],[8.5,-16],[4,-17],[1.5,-14.5]]) {
+   const scrap=g.spawn(5,x,z,.15);scrap.body.velocity.setZero();scrap.body.angularVelocity.setZero();scrap.body.sleep();
+  }
+  g.pos.set(2.6,0,-9.5);g.aim(0,0);
+  g.save.collectorOn=0;run.tick(6);
+  const gain=id=>m.driveLoops.get('robot_'+id)?.speed??0;
+  assert(g.robots.every(b=>!gain(b.id)));
+  const playing=[];const original=m.play.bind(m);m.play=(key,gain,pan,rate)=>{if(key.startsWith('robot_'))playing.push([key,gain,pan,rate]);return original(key,gain,pan,rate);};
+  g.save.collectorOn=1;
+  const moved=new Set(),audible=new Set();
+  for(let i=0;i<360;i++){
+   const before=g.robots.map(bot=>bot.point.clone());
+   run.tick(1);
+   for(const [index,bot] of g.robots.entries()){
+    const travel=Math.hypot(bot.point.x-before[index].x,bot.point.z-before[index].z);
+    if(travel>.002){moved.add(bot.id);if(gain(bot.id)>0)audible.add(bot.id);}
+    else assert.equal(gain(bot.id),0,'stopped/blocked robot must fade to zero');
+   }
+   assert(g.robots.reduce((sum,b)=>sum+gain(b.id),0)<=.86,'fleet gain budget');
+   if(audible.size>=3&&playing.some(a=>a[0]==='robot_pickup')&&playing.some(a=>a[0]==='robot_drop'))break;
+  }
+  assert(moved.size>=3&&audible.size>=3,'real nearby robots moved and sounded');
+  assert(playing.some(a=>a[0]==='robot_pickup'),'actual pickup cue');
+  assert(playing.some(a=>a[0]==='robot_drop'),'actual drop cue');
+  g.pos.set(-30,0,20);run.tick(2);assert(g.robots.every(b=>!gain(b.id)),'far robots must be silent');
+  g.save.collectorOn=0;run.tick(20);assert(g.robots.every(b=>!gain(b.id)));
+  // All five may be within earshot at once. Distinct reusable sources,
+  // different stereo positions, normalized combined gain, no repeating cues.
+  const all=g.robots.map(b=>({id:b.id,speed:5.1,gain:1,pan:b.id*.35-.7}));
+  m.robotFleet(all);
+  const loopCount=m.driveLoops.size;
+  assert(g.robots.every(b=>gain(b.id)>0));
+  assert(new Set(g.robots.map(b=>m.driveLoops.get('robot_'+b.id).source)).size===5);
+  assert(g.robots.reduce((sum,b)=>sum+gain(b.id),0)<=.82+1e-9);
+  assert.equal(m.driveLoops.get('robot_0').stereo.pan.value,-.7);
+  assert.equal(m.driveLoops.get('robot_4').stereo.pan.value,.7);
+  m.robotFleet(all);assert.equal(m.driveLoops.size,loopCount);
+  run.byId('pauseButton').onclick();assert(g.robots.every(b=>gain(b.id)===0&&m.driveLoops.get('robot_'+b.id).level.gain.value===0));
+  run.byId('resume').onclick();m.robotFleet(all);
+  run.byId('mute').onclick();assert(g.robots.every(b=>gain(b.id)===0));
+  m.robotFleet(all);assert(g.robots.every(b=>gain(b.id)===0),'muted fleet stays silent');
+  run.byId('mute').onclick();m.robotFleet(all);assert(g.robots.every(b=>gain(b.id)>0));
+  run.document.hidden=true;run.dispatchDoc('visibilitychange');assert(g.robots.every(b=>gain(b.id)===0));
+  console.log('PASS: actual collector motion, blocked/idle silence, pickup/drop transitions, far fade, five distinct limited/panned reusable motors, pause/mute/visibility silence');
+  return;
+ }
  if(process.argv[2]==='--detail-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;await m.decoding;run.flushLock();
-  assert.equal(m.buffers.size,47);
+  assert.equal(m.buffers.size,50);
   for(const [x,z,h,surface] of [[0,0,0,'step_'],[-21,0,.6,'scrap_step_'],[17,6.85,0,'asphalt_step_'],[13,10.6,0,'step_'],[53,-40,0,'asphalt_step_'],[34,-40,0,'step_']]){
    assert.equal(g.stepSurface(x,z,h),surface,JSON.stringify([x,z,h]));
   }
@@ -1038,6 +1270,57 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(outgoing.mode,'loose');assert(same(phase,roller.quaternion),'full carton box stops final belt roller');
   console.log('PASS: live metal and paper routing animate only relevant rollers, pause, mixed grounded buffer, desktop and touch reload, blocked output remains stationary');return;
  }
+ if(process.argv[2]==='--sorter-queue'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;
+  g.save.auto=0;g.save.pressBatch=0;g.save.size=0;g.showHopper();g.fitObstacles();g.save.cartonAutoOn=0;g.save.collectorOn=0;g.save.helperTask=0;
+  for(let i=0;i<2;i++)assert(g.deposit(g.spawn(2,0,-4,1)));
+  for(let i=0;i<3;i++)assert(g.depositPaper(g.spawn(5,-4.3,-4,1)));
+  run.tick(30);const cash=g.save.cash;
+  const verify=(r)=>{
+   const es=r.sorter.queue,bs=es.map(e=>new r.T.Box3().setFromObject(e.item.mesh,true));
+   for(let i=0;i<bs.length;i++)for(let j=0;j<i;j++){
+    const a=bs[i],b=bs[j],x=Math.min(a.max.x,b.max.x)-Math.max(a.min.x,b.min.x),z=Math.min(a.max.z,b.max.z)-Math.max(a.min.z,b.min.z);
+    assert(x<.001||z<.001,`cargo overlap: ${i},${j}: ${x} ${z}`);
+   }
+   assert(r.sorter.volume<=r.sorter.capacity);assert.equal(es.length,new Set(es.map(e=>e.item)).size);
+  };
+  const kinds=[0,5,1,0,2,5,1,5,0,5,1],queued=[];
+  for(const k of kinds){
+   const p=g.spawn(k,4.8,-6.5,.6);let steps=0;
+   while(!g.sorter.canLoad(p)&&steps++<300){run.tick(2);verify(g);}
+   assert(g.sorter.canLoad(p),'available branch or inlet never opens');assert(g.loadSorter(p));queued.push(p);verify(g);
+  }
+  assert.equal(g.sorter.volume,12);assert.equal(g.sorter.queue.length,11);
+  for(let i=0;i<140;i++){run.tick(2);verify(g);}
+  assert.equal(g.sorter.waitingMetal,1);assert.equal(g.sorter.waitingPaper,1);assert(!g.sorter.moving);assert.equal(g.save.cash,cash);
+  assert(g.sorter.queue.some(e=>e.t>1.75)&&g.sorter.queue.some(e=>e.t<1.75),'queue must extend into actual upstream rollers');
+  const blocked=g.spawn(0,4.5,-6.8,.44),before=blocked.mesh.position.clone();
+  assert(!g.sorter.canLoad(blocked)&&!g.loadSorter(blocked));assert(blocked.mesh.position.equals(before)&&blocked.mode==='loose','rejected item was moved or consumed');
+  g.persist();const original=g.sorter.queue.map(e=>[e.item.kind,e.t,e.item.mesh.position.toArray()]);
+  const reload=await boot(store,()=>.43,'?playtest=1'),r=reload.runtime;
+  r.save.size=0;r.save.auto=0;r.save.cartonAutoOn=0;r.save.collectorOn=0;r.save.helperTask=0;r.showHopper();r.fitObstacles();
+  assert.equal(r.sorter.volume,12);assert.equal(r.sorter.queue.length,11);verify(r);
+  for(const [i,e] of r.sorter.queue.entries()){assert.equal(e.item.kind,original[i][0]);assert(Math.abs(e.t-original[i][1])<.006,'queue changed progress on reload');assert(e.item.mesh.position.distanceTo(new r.T.Vector3(...original[i][2]))<.020);}
+  const paperBefore=r.sorter.queue.filter(e=>e.item.material==='paper').length;
+  r.launchPaper(true);for(let i=0;i<175;i++){reload.tick(1);verify(r);}
+  assert(r.sorter.queue.filter(e=>e.item.material==='paper').length<paperBefore,'free branch did not recover independently');assert.equal(r.sorter.waitingMetal,1);
+  r.beginPress(true);
+  for(let i=0;i<400;i++){
+   reload.tick(2);verify(r);
+   if(!r.state().cycle&&r.state().load.length)r.beginPress(true);
+   if(!r.paperLine.running&&r.paperLine.load.length)r.launchPaper(true);
+   if(!r.sorter.queue.length&&!r.state().load.length&&!r.paperLine.load.length)break;
+  }
+  const expected=queued.reduce((sum,p)=>sum+p.value,0)+2*g.items.find(p=>p.kind===2).value+3*4;
+  assert.equal(r.sorter.queue.length,0);assert.equal(r.state().load.length,0);assert.equal(r.paperLine.load.length,0);
+  assert.equal(r.save.cash,cash+expected,'all pieces paid exactly once');r.persist();const again=await boot(store,()=>.43,'?playtest=1');again.tick(120);assert.equal(again.runtime.save.cash,cash+expected);
+  // Old saves without progress can contain twelve overlapping pieces.
+  const legacy=await boot(new Map(),()=>.43,'?playtest=1'),h=legacy.runtime;h.save.collectorOn=0;
+  for(let i=0;i<12;i++){const p=h.spawn(1,4.56,-8.68,1);assert(h.sorter.restore(p),'legacy queue must retain all twelve pieces');p.mode='belt';h.phys.removeBody(p.body);}
+  verify(h);assert.equal(h.sorter.volume,12);
+  console.log('PASS: variable-size eleven-piece / twelve-volume physical FIFO jam, both branch heads blocked, rejected inlet preserves cargo, exact reload poses, complete recovery and no replayed payout, twelve-piece legacy migration');return;
+ }
  if(process.argv[2]==='--sorter-grounding'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),m=run.runtime;
@@ -1313,7 +1596,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  if(process.argv[2]==='--cart-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
-  await g.mix.decoding;assert.equal(g.mix.buffers.size,47);
+  await g.mix.decoding;assert.equal(g.mix.buffers.size,50);
   assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
   g.cart.root.position.set(-20,0,-8);g.cart.root.rotation.y=0;g.cart.sync();
   g.pos.set(-20,0,-6.5);run.face(-20,.78,-8);
@@ -1442,7 +1725,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(get('startup').hidden);assert(!get('game').inert);assert(!g.keys.size);assert(g.state().running);
  assert(g.mix.buffers.has('step_0'));assert(!g.mix.buffers.has('press_auto'));
  assert.equal(get('overlay').hidden,true);
- releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,47);
+ releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,50);
  // Wayfinding is stationary scenery, even when the existing door moves.
  const arms=[];
  g.scene.traverse(o=>{if(o.name==='Schalthebel')arms.push(o)});
@@ -1682,6 +1965,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(g.save.cartTours,0);
  // Ship via the actual band action rather than delete cargo.
  g.pos.set(4.56,0,-6.66);point(4.56,.88,-8.68);g.cart.pushing=true;get('action').onclick();
+ assert(g.cart.volume>0&&g.cart.volume<10,'physical inlet accepts only available space');assert.equal(g.save.cartTours,0);
+ // A full trolley is unloaded incrementally as the physical inlet clears.
+ for(let i=0;i<200&&g.cart.volume;i++){
+  frames(12);
+  if(!g.state().cycle&&g.state().load.length)g.beginPress(true);
+  if(!g.paperLine.running&&g.paperLine.load.length)g.launchPaper(true);
+  g.pos.set(4.56,0,-6.66);point(4.56,.88,-8.68);g.cart.pushing=true;get('action').onclick();
+ }
  assert.equal(g.cart.volume,0);assert.equal(g.save.cartTours,1);g.cart.pushing=false;
  key('KeyH');assert(!claim(3).disabled);claim(3).onclick();assert.equal(g.cart.capacity,12);assert(g.cart.tray.visible);assert.equal(get('rewardCards').children.length,1);
  get('rewardReceiptClose').onclick();get('achievementBack').onclick();
@@ -2220,6 +2511,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  positionMaterial(metals[0],fcr.crane.x,fcr.crane.z);iron.tick(14);
  assert.equal(fcr.crane.load,metals[0]);assert.equal(metals[0].mode,'crane');
  const offset=metals[0].mesh.position.x-fcr.crane.x;
+ // The nonmagnetic pieces were deliberately under the magnet for the pickup test.
+ // Relocate them outside the driving lane before the separate straight-drive test.
+ residue.forEach((s,i)=>positionMaterial(s,55.3+i*.8,10.2));
+ iron.tick(24);
  applyDrive(iron,'KeyW',174);iron.tick(24);
  assert(fcr.crane.panel.x>61&&fcr.crane.x>65&&fcr.crane.x<67.3);
  assert(Math.abs(metals[0].mesh.position.x-fcr.crane.x-offset)<.001);
@@ -2240,6 +2535,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  steelReload.byId('close').onclick();
  const extraSteel=cp.items.filter(s=>(s.kind===3||s.kind===4)&&s.body.position.x<63).slice(0,2);
  extraSteel.forEach((s,i)=>positionMaterial(s,65.0+i*1.38,5.85));steelReload.tick(75);assert.equal(cp.save.craneDone,1);
+ // Clear the travel lane after verifying the steel delivery area.
+ extraSteel.forEach((s,i)=>positionMaterial(s,65.0+i*1.38,9.8));steelReload.tick(20);
  cp.pos.set(-7.35,0,.66);steelReload.face(-9.25,1.53,.66);steelReload.byId('action').onclick();
  assert(!carOffer().disabled);carOffer().onclick();steelReload.byId('close').onclick();
  assert.equal(cp.save.carPress,1);assert.equal(cp.save.cash,30);
@@ -2338,7 +2635,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   carPanelAt(run);
   const s=run.runtime.items.find(s=>s.kind===kind&&!s.gone);
   assert(s);assert(run.runtime.items.filter(s=>s.kind>=8&&!s.gone).length===1);
-  positionMaterial(s,68.15,6.72);run.tick(18);carPanelAt(run);assert.equal(s.mode,'carPress');
+  // Place the wreck above the physical press bed, as a crane would lower it.
+  positionMaterial(s,68.15,6.72);s.body.position.y=1.15;run.tick(60);carPanelAt(run);assert.equal(s.mode,'carPress');
  }
  bringWreck(series,8);assert.equal(sq.save.jobWrecks,0);series.tick(214);
  assert.equal(sq.save.jobWrecks,1);assert.equal(sq.save.cash,70);
@@ -2465,7 +2763,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(ab.save.cash,205);assert(ab.items.some(x=>x.kind===3&&x.mode==='loose'&&!x.gone));
  const abRestart=await boot(botStore);
  assert(abRestart.runtime.collector.load&&abRestart.runtime.collector.load.auto);
- for(let i=0;i<550&&abRestart.runtime.save.earnedMetal<1;i++)abRestart.tick(1);
+ // The physical route includes the obstacle detour and a separated sorter ingress.
+ for(let i=0;i<900&&abRestart.runtime.save.earnedMetal<1;i++)abRestart.tick(1);
  assert.equal(abRestart.runtime.save.cash,210);
  assert.equal(abRestart.runtime.save.earnedMetal,1);
  // Stop after the specific test piece: an empty hall can trigger a
@@ -2566,9 +2865,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.match(machineFeed.byId('beltRoute').textContent,/Sortierband.*angeschlossen/);
  for(let i=0;i<machineFeed.runtime.sorter.capacity;i++){
   const temp=machineFeed.runtime.spawn(0,8,0,.4);temp.mode='belt';
-  assert(machineFeed.runtime.sorter.load(temp));
+  assert(machineFeed.runtime.sorter.restore(temp));
  }
- machineFeed.tick(4);assert.match(machineFeed.byId('beltRoute').textContent,/Annahme belegt/);
+ const syntheticMachineUpdate=machineFeed.runtime.sorter.update;machineFeed.runtime.sorter.update=function(dt){return syntheticMachineUpdate.call(this,dt,()=>false);};
+ machineFeed.tick(4);assert.match(machineFeed.byId('beltRoute').textContent,/Annahme belegt/);machineFeed.runtime.sorter.update=syntheticMachineUpdate;
  for(const e of machineFeed.runtime.sorter.queue.splice(0))e.item.gone=true;
  machineFeed.byId('buildMode').onclick();assert(machineFeed.byId('beltRoute').hidden);
  machineFeed.tick(377);
@@ -2801,9 +3101,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  for(let attempts=0;attempts<170&&(hr.helper.root.position.x>5.92||hr.helper.root.position.z> -6.78)&&hr.helper.cargo;attempts++)helperReload.tick(5);
  assert(hr.helper.cargo);
  for(let i=0;i<hr.sorter.capacity;i++){
-  const temp=hr.spawn(0,8,0,.45);temp.mode='belt';assert(hr.sorter.load(temp));
+  const temp=hr.spawn(0,8,0,.45);temp.mode='belt';assert(hr.sorter.restore(temp));
  }
- helperReload.tick(84);
+ const syntheticHelperUpdate=hr.sorter.update;hr.sorter.update=function(dt){return syntheticHelperUpdate.call(this,dt,()=>false);};
+ helperReload.tick(84);hr.sorter.update=syntheticHelperUpdate;
  assert.equal(hr.helper.state,'blocked');assert(hr.helper.cargo);assert.equal(hr.save.cash,24);
  for(const e of hr.sorter.queue.splice(0))e.item.gone=true;
  helperReload.tick(42);assert(!hr.helper.cargo);assert(hr.sorter.queue.some(e=>e.item.auto));assert.equal(hr.save.cash,24);
@@ -3551,5 +3852,5 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tasks95.set=()=>{throw new Error('quota exceeded')};
  c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
  tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
- console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 47 sound assets');
+ console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 50 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

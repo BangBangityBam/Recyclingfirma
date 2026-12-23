@@ -22,7 +22,8 @@ export class Mix {
   names=[...Array.from({length:4},(_,i)=>'gravel_'+i),...Array.from({length:8},(_,i)=>'step_'+i),...Array.from({length:4},(_,i)=>'tick_'+i),'belt','cart','cart_squeak','cardboard','bin_light','bin_heavy','lever','press_manual','press_auto',
     'electric','pickup','plastic','granulator','press_manual_1','press_manual_2','press_auto_1','press_auto_2',
     'vehicle_tire','crane_drive','crane_hoist','crane_slew','claw_contact','claw_release',
-    ...Array.from({length:4},(_,i)=>'asphalt_step_'+i),...Array.from({length:4},(_,i)=>'scrap_step_'+i)];
+    ...Array.from({length:4},(_,i)=>'asphalt_step_'+i),...Array.from({length:4},(_,i)=>'scrap_step_'+i),
+    'robot_drive','robot_pickup','robot_drop'];
   private downloads?:Map<string,Promise<ArrayBuffer|null>>;
   prefetch(){
     this.downloads??=new Map(this.names.map(key=>[key,(async()=>{
@@ -123,18 +124,19 @@ export class Mix {
   // Each moving-machine texture owns one reusable loop, not a new sample
   // every frame. A sleeping/muted/blocked machine has a silent gain.
   private driveLoops=new Map<string,{source:AudioBufferSourceNode,level:GainNode,stereo:StereoPannerNode,speed:number,rate:number,pan:number}>();
-  private motionLoop(key:string,gain:number,rate=1,pan=0){
+  private motionLoop(key:string,gain:number,rate=1,pan=0,sample=key,phase=0){
     const c=this.context;
     if(!c)return;
     const value=this.visible&&!this.muted&&this.volume>0&&c.state==='running'?Math.max(0,Math.min(.65,gain)):0;
     const p=Math.max(-1,Math.min(1,pan));
     let loop=this.driveLoops.get(key);
     if(!loop&&value>.004){
-      const clip=this.buffers.get(key);if(!clip)return;
+      const clip=this.buffers.get(sample);if(!clip)return;
       const source=c.createBufferSource(),level=c.createGain(),stereo=c.createStereoPanner();
       source.buffer=clip;source.loop=true;level.gain.value=0;stereo.pan.value=p;
       source.connect(level);level.connect(stereo);stereo.connect(this.master!);
-      source.start();
+      // Distinct phases avoid five identical motors synchronizing in a fleet.
+      source.start(0,Number.isFinite(clip.duration)?phase*clip.duration:0);
       loop={source,level,stereo,speed:0,rate:1,pan:p};
       this.driveLoops.set(key,loop);
     }
@@ -167,6 +169,19 @@ export class Mix {
     this.motionLoop('crane_drive',d?(.14+.28*d)*bodyGain:0,(claw?.90:1)*(.71+.48*d),bodyPan);
     this.motionLoop('crane_hoist',h?(.11+.24*h)*headGain:0,(claw?.89:1)*(.84+.18*h),headPan);
     this.motionLoop('crane_slew',b?(.10+.20*b)*headGain:0,.82+.29*b,headPan);
+  }
+  robotFleet(active:readonly {id:number,speed:number,gain:number,pan:number}[]){
+    // Five independently panned motors reuse one sample buffer, with
+    // different pitches/phases. Bound their combined loudness; the
+    // nearest moving bot remains audible while remote bots cost no voice.
+    const motion=Array.from({length:5},(_,id)=>{
+      const a=active.find(bot=>bot.id===id);
+      const speed=a&&a.speed>.05?Math.min(1,a.speed/5.35):0;
+      return {id,speed,gain:speed&&a?(.12+.35*speed)*Math.max(0,Math.min(1,a.gain)):0,pan:a?.pan??0};
+    });
+    const total=motion.reduce((sum,bot)=>sum+bot.gain,0),scale=total>.82?.82/total:1;
+    for(const {id,speed,gain,pan} of motion)
+      this.motionLoop('robot_'+id,gain*scale,(.88+id*.055)*(.78+.42*speed),pan,'robot_drive',id*.173);
   }
   wheels(speed:number,dt=0){
     const c=this.context, clip=this.buffers.get('cart');

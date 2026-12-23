@@ -1,3 +1,4 @@
+import {playerGlove,curlGloveDigits} from './player-hand-art';
 import {RollupGate} from './rollup-gate';
 import {bigScrapArt} from './big-scrap-art';
 import {clearOutlet,separateFlight} from './flight';
@@ -19,6 +20,7 @@ import {siteMap} from './site-map';
 import {roadArt} from './road-art';
 import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
+import {LooseContacts} from './loose-contact';
 import type {MobileCrane} from './mobile-crane';
 import {buildCampus,workMotion,campusAmbient,dockControlArt} from './campus-art';
 import {storageFootprints} from './campus-storage';
@@ -32,7 +34,8 @@ import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
 import {SortMini, MINI_PANEL, MINI_NAMES} from './sort-mini';
 import {plaque} from './machine-plaques';
 import {ConveyorBuild,bufferPose,BELT_SURFACE,WORKBENCH,GRID,MAX_MODULES,MAX_KITS,directions,beltDirection,beltCost,BUFFER,BUFFER_SIZE,isBranch,type BeltCell,type BeltVariant} from './conveyor-build';
-import {SmallCollector,COLLECTOR_CONTROL,COLLECTOR_PRICES,type Goal} from './small-collector';
+import {SmallCollector,COLLECTOR_CONTROL,COLLECTOR_PRICES,type Goal,type RobotTraffic} from './small-collector';
+import {cannonBoxes,localHitbox,meshHitbox,meshTriangles,penetration,touchesTriangles,worldBounds,type HitBox} from './claw-hitboxes';
 import {ClawStation,BULK_LOAD,BULK_UNLOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_RECEIVING,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
 import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT} from './residue-line';
 import {IndustrialCrane,STEEL_BAY,CAR_BAY,CAR_PANEL,CAR_ARRIVAL,isFerrous,isWreck} from './industrial-crane';
@@ -752,25 +755,10 @@ batchBoxes(carPressModel,[carRam]);
 for(const line of [fiberLine,plasticLine])batchBoxes(line.root,[line.ram]);
 const viewmodel=new T.Group();camera.add(viewmodel);viewmodel.userData.hand=true;viewmodel.position.set(0,-.26,-.62);
 // View-only PPE and magnet housing: never participates in aiming or physics.
-const gloveRubber=0x303b43,gloveBack=0xe19a3f,gloveGrip=0x515b5e,sleeve=0x304653;
 const gloves:T.Group[]=[],gloveFingers:T.Group[]=[],armSleeves:T.Mesh[]=[];
 for(const side of [-1,1]){
- const arm=new T.Group();arm.name=side<0?'Linker Arbeitshandschuh':'Rechter Arbeitshandschuh';
- arm.position.set(side*.285,-.10,.05);arm.rotation.x=-.14;arm.rotation.z=side*-.19;viewmodel.add(arm);gloves.push(arm);
- const sleeveLink=box(viewmodel,0,0,0,.145,.135,.31,sleeve);sleeveLink.visible=false;armSleeves.push(sleeveLink);
- box(arm,0,-.055,.16,.145,.135,.31,sleeve);
- box(arm,0,-.018,.055,.151,.096,.064,gloveRubber);
- box(arm,0,.033,.055,.132,.020,.044,0xaebbc0);
- box(arm,0,-.006,-.039,.133,.061,.149,gloveRubber);
- box(arm,0,.027,-.039,.114,.025,.128,gloveBack);
- const fingers=new T.Group();fingers.position.z=-.09;arm.add(fingers);gloveFingers.push(fingers);
- for(let j=0;j<4;j++){
-  const x=(j-1.5)*.031*side,z=[-.121,-.137,-.133,-.119][j]+.09;
-  const finger=box(fingers,x,.007,z,.026,.044,.067,gloveRubber);
-  finger.rotation.x=-.16;
-  box(fingers,x,.028,z+.008,.023,.018,.029,gloveGrip).rotation.x=-.16;
- }
- const thumb=box(arm,-side*.066,-.005,-.061,.040,.046,.079,gloveRubber);thumb.rotation.y=side*.48;
+ const {arm,fingers,sleeveLink}=playerGlove(viewmodel,side);
+ gloves.push(arm);gloveFingers.push(fingers);armSleeves.push(sleeveLink);
 }
 const workingGlove=gloves[1];
 // Presentation-only arm actions. The selected item belongs to the hand on the
@@ -1067,8 +1055,8 @@ function fitObstacles(){
   add(d.x+side*3,d.z,.54,.74,5.3);
   add(d.x+side*2.5,d.z,.5,.5,1.35);
  }
- const feeder=(x:number,z:number,w:number,d:number,h:number)=>add(x,z,w,d,h,undefined,true,true);
- feeder(0,-6.2,2+save.size*.55,1.62+save.size*.36,.78);
+ const feeder=(x:number,z:number,w:number,d:number,h:number,walk=h)=>add(x,z,w,d,h,undefined,true,true,walk);
+ feeder(0,-6.2,2+save.size*.55,1.62+save.size*.36,.78,3.31);
  add(1.1+save.size*.275,-5.53+save.size*.18,.42,.36,.97);
  feeder(cx,cz,1.56,1.25,.78);feeder(cx-2.27,cz,3,.91,.65);
  add(-9.44,.66,.5,2.13,2.16);
@@ -1092,25 +1080,62 @@ function fitObstacles(){
  }
  if(save.helper){add(helperPanel.x,helperPanel.z,.6,.3,1);add(0,0,.61,.48,1.84,helper.root,false);}
  if(save.cart)add(0,0,1.11,1.48,.65,cart.root);
- if(save.utility)add(0,0,1.64,3.15,1.15,utility.model,false);
+ if(save.utility){
+  const long=!!save.utilityBed&&!save.pickupMode,w=long?1.88:1.64,end=long?1.98:1.31;
+  // Cabin and loading deck are distinct, reachable volumes rather than
+  // one short block. Keep the crane's separate real bed surface and
+  // scripted loads intact (these are kinematic walking/traffic proxies).
+  add(0,0,w,1.35,1.74,utility.model,false,false,1.74,-.635);
+  add(0,0,w,end-.04,.735,utility.model,false,false,.735,(end+.04)/2);
+ }
  if(save.depot)add(DEPOT_PANEL.x,DEPOT_PANEL.z,.36,.30,.92);
- if(save.depotPress)add(depotMachine.x,depotMachine.z,2.35,1.55,.85);
+ if(save.depotPress)add(depotMachine.x,depotMachine.z,2.39,1.60,.85,undefined,true,false,save.depotPressXL?3.00:2.63);
  if(save.industry){
-  for(const dock of [FIBER_DOCK,PLASTIC_DOCK])add(dock.x,dock.z,1.92,1.63,.8);
+  for(const dock of [FIBER_DOCK,PLASTIC_DOCK])add(dock.x,dock.z,1.92,1.63,.8,undefined,true,false,1.95);
   add(industrySupply.x,industrySupply.z,.47,.45,1.14);add(industrialJobs.x,industrialJobs.z,.2,1.22,1.5);
   add(MINI_PANEL.x,MINI_PANEL.z,1.1,.77,1.46);add(0,0,2.24,2.98,1.8,crane.carrier,false);
  }
  if(save.carPress){
   add(CAR_PANEL.x,CAR_PANEL.z,.61,.47,1.21);
+  add(CAR_BAY.x,CAR_BAY.z,2.68,2.64,.484);
   for(const side of [-1,1])add(CAR_BAY.x+1.24*side,CAR_BAY.z,.30,2.45,2.92);
  }
- if(save.bulkLicense)for(const rig of [bulkLoader,bulkReceiver])add(0,0,2.24,2.98,1.8,rig.carrier,false);
+ if(save.bulkLicense){
+  for(const rig of [bulkLoader,bulkReceiver])add(0,0,2.24,2.98,1.8,rig.carrier,false);
+  add(SOFA_ORDER.x,SOFA_ORDER.z,.41,.37,1.01);
+ }
+ if(save.yard){
+  add(JOB_BOARD.x,JOB_BOARD.z,1.06,.24,1.665);
+  add(fleetPanel.x,fleetPanel.z,.52,.19,1.045);
+  add(XL_PAD.x,XL_PAD.z,.48,.39,1.29);
+  add(22.82,10.79,.24,.24,1.23);
+  add(10.99,9.68,.34,.34,.17);
+ }
+ // Constructed conveyor modules are physical too. Cargo travelling
+ // from the belt wears the existing special collision group, so its
+ // original routing and transfer logic is not obstructed by the deck.
+ if(save.bandbau)for(const c of builtBelts.data){
+  const x=c[0]*GRID,z=c[1]*GRID,turn=c[2]%2!==0,a=-c[2]*Math.PI/2,co=Math.cos(a),si=Math.sin(a);
+  const part=(u:number,v:number,w:number,d:number,h:number)=>feeder(x+u*co+v*si,z-u*si+v*co,turn?d:w,turn?w:d,h);
+  if(c[3]===BUFFER){
+   part(0,0,1.18,1.20,.265);
+   for(const side of [-1,1])part(side*.53,0,.11,1.16,.49);
+  }else{
+   part(0,0,.79,GRID-.045,BELT_SURFACE);
+   for(const side of [-1,1]){
+    if(c[3]===side)for(const v of [-.586,.586])part(side*.36,v,.082,.315,.34);
+    else part(side*.36,0,.082,GRID-.055,.34);
+   }
+   if(isBranch(c[3]))part(c[3]*.58,0,.425,.74,BELT_SURFACE);
+  }
+ }
  obstacles.sync();
 }
 fitObstacles();
-for(const group of [workbench,helperDesk,helperFeedMark,...viewmodel.children.filter(o=>o.name.includes('Arbeitshandschuh')),...gloveFingers])batchBoxes(group);
+for(const group of [workbench,helperDesk,helperFeedMark])batchBoxes(group);
 let cartonReadyIn=.45;
 const items:Scrap[]=[];
+const looseContacts=new LooseContacts();
 // Keep rat cargo indices stable. Reuse only slots retired by the yard machines.
 const retiredSlots:number[]=[];
 // Long sessions must not retain every processed object. Preserve live rat IDs
@@ -1295,7 +1320,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.22';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.23';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1468,7 +1493,7 @@ function reportThroughput(){
  if(save.belt&&sorter.blocked)return sorterBlockDetails();
  const carton=cartonBoxStatus();if(carton)return carton;
  if(volume>=capacity())return save.auto?'Die Metallpresse ist voll. Warte, bis der Pressgang fertig ist.':'Die Metallpresse ist voll. Zieh den Hebel.';
- if(save.belt&&sorter.volume>=sorter.capacity)return 'Das Sortierband ist voll. Die Teile sind unterwegs zu den Ausgängen.';
+ if(save.belt&&!sorter.inletFree)return 'Das Sortierband ist voll. Die Teile sind unterwegs zu den Ausgängen.';
  if(save.depotPress&&depotPress.volume>=depotPress.capacity)return 'Die Lagerpresse ist voll und nimmt nach dem Pressgang wieder Metall an.';
  return 'Gerade ist keine der Hauptstationen voll oder blockiert.';
 }
@@ -1837,6 +1862,9 @@ function helperCanWalk(x:number,z:number){
  return !save.utility||helperVehicleGap(x,z,m.position.x,m.position.z,m.rotation.y)>=helperMargin();
 }
 function vehicleClearOfHelper(x:number,z:number,heading:number){
+ const vehicle=utility.model,oldYaw=vehicle.rotation.y,offset=utility.hasClawBed?.335:0,w=utility.hasClawBed?1.88:1.64,length=utility.hasClawBed?3.29:2.62;
+ if(!looseContacts.allowsChassis(x+Math.sin(heading)*offset,z+Math.cos(heading)*offset,w,length,heading,
+  {x:vehicle.position.x+Math.sin(oldYaw)*offset,z:vehicle.position.z+Math.cos(oldYaw)*offset,yaw:oldYaw}))return false;
  if(!save.helper||!helper.root.visible)return true;
  const h=helper.root.position,m=utility.model;
  const gap=helperVehicleGap(h.x,h.z,x,z,heading);
@@ -1857,7 +1885,7 @@ function swapFleet(){
   msg('Stell das Fahrzeug mit genug Platz zum Wechseln ab.');return;
  }
  if(!utility.setPickup(next))return;
- save.pickupMode=Number(next);persist();hud();
+ save.pickupMode=Number(next);fitObstacles();persist();hud();
  msg(next?'Pickup bereit · 12 Volumen · schneller auf kurzen Touren.':'Transporter bereit · '+utility.cap+' Volumen.');
 }
 function loadUtility(s:Scrap){
@@ -1937,7 +1965,7 @@ function driveUnload(){
 // rather than the vehicle's collision query, which ignores its own chassis.
 function safeCabExit(x:number,z:number){
   return yardInside(x,z,!!save.yard,.245,!!save.depot,!!save.industry)&&
-   obstacles.allows(x,z,.245)&&bulkPile.height(x,z)<.20;
+   obstacles.allows(x,z,.245)&&looseContacts.allows(x,z,.245,0,1.78,.18)&&bulkPile.height(x,z)<.20;
 }
 function toggleDrive(){
  if(utility.driving){
@@ -1975,7 +2003,7 @@ function tickCartonAuto(dt:number){
 const beltAimed=()=>save.belt>0&&aimed(BELT_IN,3.25);
 const beltClear=(x:number,z:number)=>!save.belt||z> -8.1||z< -9.28||x< -4.55||x>5.08;
 const cartAimed=()=>save.cart>0&&aimed(cart.handle,2.55);
-const cartSpace=(x:number,z:number)=>obstacles.allows(x,z,.48,cart.root.position,cart.root)&&bulkPile.height(x,z)<.20&&yardInside(x,z,!!save.yard,.33,!!save.depot,!!save.industry)&&beltClear(x,z)&&depotClear(x,z)&&
+const cartSpace=(x:number,z:number)=>obstacles.allows(x,z,.48,cart.root.position,cart.root)&&looseContacts.allows(x,z,.31,0,.65,.16,cart.root.position)&&bulkPile.height(x,z)<.20&&yardInside(x,z,!!save.yard,.33,!!save.depot,!!save.industry)&&beltClear(x,z)&&depotClear(x,z)&&
  !((Math.abs(x)<1.62+save.size*.275&&Math.abs(z+6.2)<1.34+save.size*.18)||
  (Math.abs(x-PAPER_BIN.x)<1.13&&Math.abs(z-PAPER_BIN.z)<1.16));
 let fullCartTour=false;
@@ -2445,8 +2473,8 @@ const craneClear=(x:number,z:number,m:number)=>x>GATE_X+m&&yardInside(x,z,!!save
  (m<1||(!save.depotPress||Math.abs(x-depotMachine.x)>2.23||Math.abs(z-depotMachine.z)>1.9));
 // Elevated boom/load checks remain independent from the ground chassis.
 const rigClear=(c:Rig)=>(x:number,z:number,m:number)=>craneClear(x,z,m)&&
- (m<1||obstacles.allowsFootprint(x,z,2.42,3.04,c.heading,
-  {x:c.carrier.position.x,z:c.carrier.position.z,yaw:c.carrier.rotation.y},c.carrier));
+ (m<1||(obstacles.allowsFootprint(x,z,2.42,3.04,c.heading,
+  {x:c.carrier.position.x,z:c.carrier.position.z,yaw:c.carrier.rotation.y},c.carrier)&&looseContacts.allowsChassis(x,z,2.42,3.04,c.heading,{x:c.carrier.position.x,z:c.carrier.position.z,yaw:c.carrier.rotation.y})));
 function leaveCab(c:Rig){
  obstacles.sync();
  for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
@@ -2490,19 +2518,25 @@ function attachRig(c:Rig,target:Scrap){
  else phys.removeBody(target.body);
  c.grabbing=false;c.offset.copy(target.mesh.position).sub(c.head.position);
  c.load=target;c.low=false;target.mode=c.claw?'claw':'crane';
+ if(c instanceof ClawStation)c.rememberGrip(c.offset,target.mesh.quaternion);
  target.body.quaternion.copy(target.mesh.quaternion as any);
  if(!c.claw)emit('bin_light',target.mesh.position,.66,1.13);
 }
 function carry(c:Rig){
  if(!c.load)return;
  const s=c.load;
- s.mesh.position.copy(c.head.position).add(c.offset);
+ if(c instanceof ClawStation){
+  // Preserve the relative grip transform during slew and steering.
+  // Keeping the load fixed in world yaw would drive the fingers through it.
+  const held=c.heldTransform();s.mesh.position.copy(held.position);s.mesh.quaternion.copy(held.rotation);
+  s.body.quaternion.copy(held.rotation as any);c.offset.copy(held.position).sub(c.head.position);
+ }else s.mesh.position.copy(c.head.position).add(c.offset);
  s.mesh.position.y=Math.max(s.mesh.position.y,types[s.kind].size[1]/2+.01);
  s.body.position.copy(s.mesh.position as any);
 }
-function moveRig(c:Rig,dt:number,dx:number,dz:number,engaged:boolean,heightGoal?:()=>number){
+function moveRig(c:Rig,dt:number,dx:number,dz:number,engaged:boolean,heightGoal?:()=>number,motionGuard?:(stage:'travel'|'height')=>boolean){
  const oldX=c.panel.x,oldZ=c.panel.z,oldHeading=c.heading,oldHead=c.head.position.clone();
- obstacles.sync();c.move(dt,dx,dz,rigClear(c),engaged,heightGoal);
+ obstacles.sync();c.move(dt,dx,dz,rigClear(c),engaged,heightGoal,motionGuard);
  if(!c.claw&&engaged&&!c.load)grip(c);
  carry(c);pos.copy(c.panel).setY(0);
  // The accepted carrier displacement, actual head displacement and rotation
@@ -2756,32 +2790,108 @@ function clawContact(c:ClawStation<Scrap>){
  // object just because it falls inside a broadphase box.
  return {target:objectHeight>=groundHeight-.008?target:null,height:Math.max(groundHeight,objectHeight)};
 }
+// Elevated articulated collision volumes from the actual steel geometry,
+// existing Cannon boxes and registered machine/prop footprints. The truck
+// is explicitly split into cab, deck and rails so its open bed stays usable.
+function clawCollisionContext(c:ClawStation<Scrap>){
+ const solids:HitBox[]=[],seen=new Set<P.Body>();
+ const addBody=(b:P.Body)=>{
+  if(seen.has(b))return;seen.add(b);
+  if(b.aabbNeedsUpdate)b.updateAABB();
+  const lo=b.aabb.lowerBound,hi=b.aabb.upperBound;
+  if(hi.y<=.025||lo.y>4.45||hi.x<c.x-4||lo.x>c.x+4||hi.z<c.z-4||lo.z>c.z+4)return;
+  solids.push(...cannonBoxes(b));
+ };
+ for(const {body,owner} of obstacles.elevatedBodies()){
+  if(owner===c.carrier||owner===utility.model)continue;
+  addBody(body);
+ }
+ for(const body of phys.bodies)if(body.type===P.Body.STATIC)addBody(body);
+ if(save.utility&&Math.hypot(utility.model.position.x-c.x,utility.model.position.z-c.z)<5){
+  utility.model.updateWorldMatrix(true,false);
+  solids.push(localHitbox(utility.model,0,.99,-.74,1.38,1.72,1.44));
+  if(utility.hasClawBed){
+   solids.push(localHitbox(utility.model,0,.64,.94,1.70,.19,1.91));
+   for(const side of [-1,1]){
+    solids.push(localHitbox(utility.model,side*.86,.92,.94,.10,.52,1.91));
+    solids.push(localHitbox(utility.model,0,.91,side===1?1.85:.04,1.72,.44,.105));
+   }
+  }else solids.push(localHitbox(utility.model,0,.71,.60,1.45,.31,1.30));
+ }
+ for(const rig of [crane,bulkLoader,bulkReceiver]){
+  if(rig===c||!rig.root.visible||Math.hypot(rig.panel.x-c.x,rig.panel.z-c.z)>9)continue;
+  rig.root.updateWorldMatrix(true,true);
+  solids.push(localHitbox(rig.turret,-.46,2.35,-.35,1.17,1.37,1.43));
+  for(const name of ['Ausleger · Außenprofil','Ausleger · Teleskopprofil']){
+   const mesh=rig.root.getObjectByName(name);
+   if(mesh instanceof T.Mesh)solids.push(meshHitbox(mesh));
+  }
+ }
+ const surfaces=items.filter(s=>!s.gone&&s!==c.load&&(s.mode==='loose'||s.mode==='utility')&&
+  Math.hypot(s.mesh.position.x-c.x,s.mesh.position.z-c.z)<3.2)
+  .map(item=>({item,mesh:meshTriangles(item.mesh)}));
+ const heldBoxes=()=>{
+  if(!c.load)return [];
+  const pose=c.heldTransform();
+  return cannonBoxes(c.load.body,pose.position,pose.rotation);
+ };
+ const depths=(boxes:HitBox[])=>solids.map(solid=>Math.max(0,...boxes.map(box=>penetration(box,solid))));
+ const initial=[...c.hitBoxes(),...heldBoxes()],baseline=depths(initial);
+ const floorDepth=(boxes:HitBox[])=>Math.max(0,...boxes.map(box=>-worldBounds(box).min.y));
+ const oldFloorDepth=floorDepth(initial);
+ const initially=new Set(surfaces.filter(s=>initial.some(box=>touchesTriangles(box,s.mesh))).map(s=>s.item));
+ let hit:Scrap|null=null,heightBlocked=false;
+ function motion(stage:'travel'|'height'){
+  const boxes=[...c.hitBoxes(),...heldBoxes()];
+  const blocked=floorDepth(boxes)>Math.max(.005,oldFloorDepth)+1e-6||depths(boxes).some((value,i)=>value>Math.max(.006,baseline[i])+1e-6);
+  const touched=surfaces.find(s=>!initially.has(s.item)&&boxes.some(box=>touchesTriangles(box,s.mesh)));
+  if(blocked||touched){
+   if(stage==='height'){heightBlocked=true;hit=touched?.item??null;}
+   return false;
+  }
+  return true;
+ }
+ function closing(): 'target'|'blocked'|null{
+  const boxes=c.hitBoxes(true);
+  if(floorDepth(boxes)>Math.max(.005,oldFloorDepth)+1e-6||depths(boxes).some((value,i)=>value>Math.max(.006,baseline[i])+1e-6))return 'blocked';
+  for(const surface of surfaces)if(boxes.some(box=>touchesTriangles(box,surface.mesh))){
+   return surface.item===c.contactTarget?'target':'blocked';
+  }
+  return null;
+ }
+ return {motion,closing,heightBlocked:()=>heightBlocked,target:()=>hit};
+}
 function updateClaw(dt:number,dx:number,dz:number){
  const c=clawActive;if(!c)return;
+ const collisions=clawCollisionContext(c);c.closeTest=collisions.closing;
  if(c.phase==='descending'){
   let candidate:{target:Scrap|null;height:number}|undefined;
   moveRig(c,dt,dx,dz,true,()=>{
    if(c.jawFraction<.999)return c.height; // finish reopening after a quick cancel
    candidate=clawContact(c);return candidate.height;
-  });
-  if(candidate&&Math.abs(c.height-candidate.height)<.001){
+  },collisions.motion);
+  if(collisions.heightBlocked()){
+   const hit=collisions.target();c.touch(hit&&isBulky(hit.kind)?hit:null,c.height);emit('claw_contact',c.head.position,.57);
+  }else if(candidate&&Math.abs(c.height-candidate.height)<.001){
    c.touch(candidate.target,c.height);emit('claw_contact',c.head.position,.57);
   }
  }else if(c.phase==='closing'){
-  c.speed=0;
-  moveRig(c,dt,0,0,true,()=>Math.max(c.contactHeight,c.groundDepth+.012));
-  if(c.jawFraction<=.001){
+  c.closingAge+=dt;c.speed=0;
+  moveRig(c,dt,0,0,true,()=>Math.max(c.contactHeight,c.groundDepth+.012),collisions.motion);
+  if(c.jawsSettled&&c.closingAge>=.12){
    // A moved/removed item must never snap across the yard. Only transfer
    // the same target when it remains beneath the jaws at closure.
    const target=c.contactTarget;
    const touching=target&&!target.gone?clawContact(c):null;
-   if(target&&touching?.target===target&&Math.abs(touching.height-c.contactHeight)<.18){attachRig(c,target);c.hold();persist();}
+   const near=target&&!target.gone&&c.hitBoxes().some(box=>{box.halfSize.addScalar(.018);return touchesTriangles(box,meshTriangles(target.mesh));});
+   if(!c.closureObstacle&&target&&(near||(touching?.target===target&&Math.abs(touching.height-c.contactHeight)<.18))){attachRig(c,target);c.hold();persist();}
    else c.returnEmpty();
   }
  }else if(c.phase==='returning'){
-  moveRig(c,dt,dx,dz,false);
+  moveRig(c,dt,dx,dz,false,undefined,collisions.motion);
   if(c.height>=2.449){c.resetGrip();emit('claw_release',c.head.position,.42);}
- }else moveRig(c,dt,dx,dz,false);
+ }else moveRig(c,dt,dx,dz,false,undefined,collisions.motion);
+ c.closeTest=null;
 }
 function checkBulkReceiving(){
  if(!save.bulkLicense)return;
@@ -2819,7 +2929,7 @@ function helperFeedState(paper:boolean){
  if(route.loop)return 'geschlossener Kreislauf';
  const out=beltOutputs(route.end,paper);
  if(!out.sorter&&!(paper?out.paper:out.metal))return 'kein passender Ausgang';
- if(out.sorter&&(sorter.blocked||sorter.volume>=sorter.capacity))return 'Sortierband belegt';
+ if(out.sorter&&!sorter.inletFree)return 'Sortierband belegt';
  if(!out.sorter&&(paper?paperLine.full||paperLine.running:!!cycle||volume>=capacity()))return 'Maschine belegt';
  if((beltBuffers.get(cell)?.queue.length??0)>=BUFFER_SIZE||
    items.some(s=>!s.gone&&s.mode==='loose'&&fitsBuiltBelt(s)&&s.body.position.y<.95&&
@@ -2846,7 +2956,7 @@ function helperSupplyStatus(){
   if((save.helperTask===2||helperFeedState(false))&&(save.helperTask===1||helperFeedState(true)))return 'Wartet · eigene Bandstrecke nicht bereit';
  }else{
   if(save.helperTask===2&&(paperLine.full||paperLine.running))return 'Wartet · Kartonbox belegt';
-  if(sorter.blocked||sorter.volume>=sorter.capacity)return 'Wartet · Sortierband voll';
+  if(!sorter.inletFree)return 'Wartet · Sortierband voll';
  }
  const wait=yardArrival.remaining(now);
  return wait>0?'An · nächste Lieferung frühestens in '+Math.ceil(wait)+' s':'An · liefert bei niedrigem Bestand';
@@ -2891,7 +3001,7 @@ function pickForHelper(){
 let nextHelperSupplyCheck=0;
 function tryHelperSupply(){
  if(!save.helperSupply||!save.helperTask||save.job||now<nextHelperSupplyCheck||
-  yardArrival.remaining(now)>0||(!save.helperFeed&&(sorter.blocked||sorter.volume>=sorter.capacity)))return;
+  yardArrival.remaining(now)>0||(!save.helperFeed&&!sorter.inletFree))return;
  nextHelperSupplyCheck=now+.65;
  const acceptsPaper=save.helperTask!==1&&(save.helperFeed?!helperFeedState(true):!paperLine.full&&!paperLine.running);
  const acceptsMetal=save.helperTask!==2&&(!save.helperFeed||!helperFeedState(false));
@@ -3004,7 +3114,7 @@ function placeBand(){
  const cost=beltCost(cell);
  if(save.beltKits<cost){msg(bandName(cell)+' braucht '+cost+' Bandstück'+(cost===1?'':'e')+'. Nutze die Werkbank.');return;}
  if(!validBuild(cell)||!builtBelts.add(cell)){msg('Hier passt kein Bandstück, oder die Strecken-Grenze ist erreicht.');return;}
- save.beltKits-=cost;persist();emit('tick_1',V(cell[0]*GRID,.35,cell[1]*GRID),.59,.85);
+ save.beltKits-=cost;fitObstacles();persist();emit('tick_1',V(cell[0]*GRID,.35,cell[1]*GRID),.59,.85);
  hud();msg(bandName(cell)+' gesetzt · '+save.beltKits+' übrig.');
 }
 function removeBand(){
@@ -3020,7 +3130,7 @@ function removeBand(){
    releaseBuffered(s,cell[0]*GRID+(i%2-.5)*.58,cell[1]*GRID+(Math.floor(i/2)-.5)*.58,0,0);
   }
  }
- save.beltKits+=cost;persist();hud();msg(cost+' Bandstück'+(cost>1?'e':'')+' zurück. Lose Fracht bleibt liegen.');
+ save.beltKits+=cost;fitObstacles();persist();hud();msg(cost+' Bandstück'+(cost>1?'e':'')+' zurück. Lose Fracht bleibt liegen.');
 }
 function beltOutputs(cell:BeltCell,paper=false){
  const [dx,dz]=directions[beltDirection(cell,paper)];
@@ -3049,7 +3159,7 @@ function updateBeltRoute(){
  function endpoint(path:typeof metal,isPaper:boolean,single:boolean){
   if(path.loop)return {state:'warning',text:'Kreislauf ohne Ausgang'};
   const out=beltOutputs(path.end,isPaper);
-  if(out.sorter)return {state:sorter.blocked||sorter.volume>=sorter.capacity?'busy':'ready',text:'Sortierband'};
+  if(out.sorter)return {state:!sorter.inletFree?'busy':'ready',text:'Sortierband'};
   if(out.metal&&(single||!isPaper))return {state:cycle||volume>=capacity()?'busy':'ready',text:'Metallpresse (nur Metall)'};
   if(out.paper&&(single||isPaper))return {state:paperLine.full||paperLine.running?'busy':'ready',text:'Kartonbox (nur Karton)'};
   return {state:'warning',text:out.metal||out.paper?'Falsche Annahme':'Offenes Ende'};
@@ -3595,7 +3705,7 @@ function beginPress(manual=false){
 }
 const collectorAimed=()=>!!save.collector&&aimed(collectorPanel,2.66);
 function toggleCollector(){
- save.collectorOn=save.collectorOn?0:1;persist();
+ save.collectorOn=save.collectorOn?0:1;if(!save.collectorOn)sound.robotFleet([]);persist();
  msg(save.collectorOn?'Sammler aktiv · '+save.collector+' / '+COLLECTOR_PRICES.length:'Sammler aus · Ladung bleibt erhalten.');
 }
 function robotGoals(bot:SmallCollector<Scrap>,pile:boolean):Goal<Scrap>[]{
@@ -3628,22 +3738,131 @@ function robotGoals(bot:SmallCollector<Scrap>,pile:boolean):Goal<Scrap>[]{
  }
  return result;
 }
+// Loose physics props are not in the static obstacle registry. Index their
+// real visible/body AABBs once per fleet tick, not once per pathfinding cell.
+type RobotScrapBlock={item:Scrap,minX:number,maxX:number,minZ:number,maxZ:number};
+function robotScrapGrid(){
+ const grid=new Map<string,RobotScrapBlock[]>(),cell=1.5,pad=.74;
+ for(const item of items){
+  if(item.gone||item.mode!=='loose'||item.body.position.x>HALL.maxX||item.body.position.x<HALL.minX)continue;
+  if(item.body.aabbNeedsUpdate)item.body.updateAABB();
+  const {lowerBound:lo,upperBound:hi}=item.body.aabb;
+  if(hi.y-lo.y<.07||Math.max(hi.x-lo.x,hi.z-lo.z)<.16)continue;
+  const b={item,minX:lo.x,maxX:hi.x,minZ:lo.z,maxZ:hi.z};
+  for(let x=Math.floor((lo.x-pad)/cell);x<=Math.floor((hi.x+pad)/cell);x++)for(let z=Math.floor((lo.z-pad)/cell);z<=Math.floor((hi.z+pad)/cell);z++){
+   const key=x+','+z,entries=grid.get(key);
+   if(entries)entries.push(b);else grid.set(key,[b]);
+  }
+ }
+ const gap=(b:RobotScrapBlock,x:number,z:number)=>Math.max(b.minX-x,x-b.maxX,b.minZ-z,z-b.maxZ);
+ return (x:number,z:number,old:T.Vector3)=>{
+  for(const b of grid.get(Math.floor(x/cell)+','+Math.floor(z/cell))??[]){
+   if(b.item.gone||b.item.mode!=='loose')continue;
+   const g=gap(b,x,z);
+   if(g<pad&&g<=gap(b,old.x,old.z)+1e-8)return false;
+  }
+  return true;
+ };
+}
+const DOCK_RADIUS=2.65;
+const dockDistance=(bot:SmallCollector<Scrap>)=>Math.hypot(bot.point.x-BELT_IN.x,bot.point.z-BELT_IN.z);
+const dockExits=[
+ {x:7.95,z:-8.2},{x:7.8,z:-6.2},{x:6.5,z:-5.6},{x:4.7,z:-5.2},
+ {x:2.6,z:-5.0},{x:7.6,z:-11.7},{x:8.6,z:-10.4}
+];
+let dockOwner:SmallCollector<Scrap>|null=null,dockLeaving=false,ownerStuck=0,lastDockOwner=-1;
+function sorterReadyFor(bot:SmallCollector<Scrap>){
+ if(!bot.load)return false;
+ return sorter.canLoad(bot.load);
+}
 function runFleet(dt:number){
  let changed=false;
- for(const bot of robots){
-  const before=bot.load;
+ const enabled=!!save.collectorOn,scrapClear=enabled?robotScrapGrid():()=>true,active=robots.filter(bot=>bot.id<save.collector);
+ if(!enabled||!dockOwner||!active.includes(dockOwner)){dockOwner=null;dockLeaving=false;ownerStuck=0;}
+ if(dockOwner){
+  if(!dockOwner.load)dockLeaving=true;
+  if(dockLeaving&&dockDistance(dockOwner)>=DOCK_RADIUS+.10){lastDockOwner=dockOwner.id;dockOwner=null;dockLeaving=false;ownerStuck=0;}
+  // A blocked route outside the intake must not reserve the entire fleet
+  // forever; hand the reservation to another ready loaded robot.
+  else if(!dockLeaving&&ownerStuck>4&&dockDistance(dockOwner)>DOCK_RADIUS+.10){
+   const alternate=active.filter(bot=>bot!==dockOwner&&sorterReadyFor(bot)).sort((a,b)=>dockDistance(a)-dockDistance(b))[0];
+   if(alternate){lastDockOwner=dockOwner.id;dockOwner=alternate;ownerStuck=0;}
+  }
+ }
+ if(enabled&&!dockOwner){
+  dockOwner=active.filter(bot=>bot.load).sort((a,b)=>
+   Number(!sorterReadyFor(a))-Number(!sorterReadyFor(b))||(lastDockOwner<0?dockDistance(a)-dockDistance(b):((a.id-lastDockOwner+active.length-1)%active.length)-((b.id-lastDockOwner+active.length-1)%active.length))||a.id-b.id)[0]??null;
+  dockLeaving=false;ownerStuck=0;
+ }
+ const ordered=[...(dockOwner?[dockOwner]:[]),...active.filter(bot=>bot!==dockOwner)];
+ for(const bot of ordered){
+  const before=bot.load,isOwner=bot===dockOwner;
   const free=(x:number,z:number)=>{
-   if((x-pos.x)**2+(z-pos.z)**2<1.02**2||!obstacles.allows(x,z,.55,bot.point,bot.cart))return false;
-   for(const other of robots)if(other!==bot){
+   if((x-pos.x)**2+(z-pos.z)**2<1.02**2||!obstacles.allows(x,z,.55,bot.point,bot.cart)||!scrapClear(x,z,bot.point))return false;
+   for(const other of active)if(other!==bot){
     const gap=(x-other.point.x)**2+(z-other.point.z)**2;
     if(gap<1.42**2&&gap<=(bot.point.x-other.point.x)**2+(bot.point.z-other.point.z)**2)return false;
    }
+   // A single vehicle owns intake access. Everyone else may escape an old
+   // save position within that zone but never enter it again while reserved.
+   const next=Math.hypot(x-BELT_IN.x,z-BELT_IN.z);
+   if(dockOwner&&!isOwner&&next<DOCK_RADIUS&&next<=dockDistance(bot))return false;
    return !builtBelts.count||!builtBelts.at(x,z)||builtBelts.at(x,z)===builtBelts.at(bot.point.x,bot.point.z);
   };
-  bot.update(dt,!!save.collectorOn,(x,z)=>bulkPile.height(x,z),free,pile=>robotGoals(bot,pile),handOffCollector);
+  let traffic:RobotTraffic={mode:'normal'};
+  if(isOwner){
+   if(dockLeaving)traffic={mode:'retreat',targets:dockExits};
+   else traffic={mode:'approach',ready:sorterReadyFor(bot)};
+  }else if(dockOwner&&dockDistance(bot)<DOCK_RADIUS+.10){
+   traffic={mode:'retreat',targets:dockExits};
+  }else if(bot.load){
+   // Loaded robots wait at the pickup side rather than converge at the belt.
+   // If a stalled owner is directly behind one, the waiter yields sideways.
+   const owner=dockOwner,nearOwner=owner&&bot.point.distanceTo(owner.point)<2.3;
+   if(ownerStuck>.55&&nearOwner&&owner){
+    const targets=[];
+    for(let i=0;i<8;i++){
+     const angle=i*Math.PI/4,x=bot.point.x+2.0*Math.cos(angle),z=bot.point.z+2.0*Math.sin(angle);
+     if(Math.hypot(x-owner.point.x,z-owner.point.z)>bot.point.distanceTo(owner.point)+.45&&Math.hypot(x-BELT_IN.x,z-BELT_IN.z)>DOCK_RADIUS+.2)targets.push({x,z});
+    }
+    traffic={mode:'retreat',targets};
+   }else traffic={mode:'wait'};
+  }
+  bot.update(dt,enabled,(x,z)=>bulkPile.height(x,z),free,pile=>robotGoals(bot,pile),s=>isOwner&&sorterReadyFor(bot)&&handOffCollector(s),traffic);
+  if(isOwner){
+   if(bot.motionSpeed>.03||(!dockLeaving&&!sorterReadyFor(bot)))ownerStuck=0;
+   else ownerStuck+=dt;
+  }
   if(before!==bot.load)changed=true;
  }
  if(changed)persist();
+}
+// Audio observes completed fleet updates. Route planning, clearance, load
+// ownership and the five robot save slots remain independent of audio.
+function runFleetWithAudio(dt:number){
+ const before=robots.map(bot=>({x:bot.point.x,z:bot.point.z,load:bot.load}));
+ runFleet(dt);
+ if(!save.collectorOn){sound.robotFleet([]);return;}
+ const listener=audioListener();
+ const movement:{id:number,speed:number,gain:number,pan:number}[]=[];
+ const actions:{key:string,gain:number,pan:number,rate:number}[]=[];
+ for(const [i,bot] of robots.entries()){
+  const previous=before[i],travel=Math.hypot(bot.point.x-previous.x,bot.point.z-previous.z);
+  // Accepted horizontal travel after collision/route resolution. A teleport
+  // or reposition during restoration must not create a drive sound.
+  const accepted=(bot as typeof bot&{motionSpeed?:number}).motionSpeed;
+  const speed=typeof accepted==='number'?accepted:travel<dt*7?travel/Math.max(.001,dt):0;
+  const at=bot.point,dist=at.distanceTo(listener.position);
+  const fade=1-T.MathUtils.smoothstep(dist,7,16),p=spatialSound(at,fade,listener);
+  movement.push({id:bot.id,speed,gain:p.gain,pan:p.pan});
+  if(previous.load!==bot.load&&p.gain>.012){
+   actions.push({key:bot.load?'robot_pickup':'robot_drop',gain:.61*p.gain,pan:p.pan,rate:.94+bot.id*.035});
+  }
+ }
+ sound.robotFleet(movement);
+ // Occasionally two nearby bots handle stock simultaneously. Prioritize
+ // those near the listener and limit these extra servos to two per frame.
+ actions.sort((a,b)=>b.gain-a.gain).slice(0,2).forEach(a=>sound.play(a.key,a.gain,a.pan,a.rate));
 }
 const fleetStatus=()=>robots.length===1?collector.state:
  robots.length+' Roboter · '+(save.collectorOn?'Aktiv':'Aus')+' · '+robots.filter(b=>b.load).length+' beladen';
@@ -3924,7 +4143,7 @@ function installMetalPlan(){
  if(cost>save.beltKits)return 'Es fehlen '+(cost-save.beltKits)+' Bandstücke. Gib Metall an der Werkbank ab.';
  if(builtBelts.count+missing.length>MAX_MODULES)return 'Die Strecke ist zu lang.';
  for(const cell of missing)builtBelts.add(cell);
- save.beltKits-=cost;persist();
+ fitObstacles();save.beltKits-=cost;persist();
  return 'Metallstrecke fertig. Lege Metall auf das erste Bandstück neben dem Sortierband.';
 }
 q('buildMetalPlan').onclick=()=>{
@@ -4367,7 +4586,7 @@ function hud(){
  else if(fleetAimed())text='Fahrzeugwechsel · '+(utility.isPickup?'zum Transporter':'zum Pickup');
  else if(utilityAimed())text=utility.name+' · '+utility.volume+'/'+utility.cap+(held.length||mag.length?' · Einladen':' · Einsteigen');
  else if(cart.pushing)text=pressAimed()||paperAimed()||beltAimed()?'Wagen abladen · '+cart.volume+'/'+cart.capacity:'Wagen · '+cart.volume+'/'+cart.capacity+(touch?' · Aktion parkt':' · E parkt');
- else if(beltAimed())text='Sortierband · '+sorter.volume+'/'+sorter.capacity+(sorter.blocked?' · '+sorterBlockDetails():sorter.volume>=sorter.capacity?' · Voll, Teile unterwegs':' · Metall und Karton einwerfen');
+ else if(beltAimed())text='Sortierband · '+sorter.volume+'/'+sorter.capacity+(sorter.blocked?' · '+sorterBlockDetails():!sorter.inletFree?' · Einlauf belegt, Teile unterwegs':' · Metall und Karton einwerfen');
  else if(cartAimed())text='Rollwagen · '+cart.volume+'/'+cart.capacity+(held.length||mag.length?' · Einladen':' · Schieben');
  else if(cartonAutoAimed()&&!held.length&&!mag.length)text='Karton-Automatik · '+(save.cartonAutoOn?'Ein':'Aus')+' · Umschalten';
  else if(paperAimed())text=paperLine.running?'Kartonband läuft':'Kartonbox · '+paperLine.load.length+'/'+paperLine.capacity+(paperLine.load.length?(touch?' · Band starten':' · E startet das Band'):' · Karton einwerfen');
@@ -4515,31 +4734,46 @@ function frame(t:number){
   let z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;
   const movement=V(x,0,z);if(movement.lengthSq()>1)movement.normalize();
   movement.applyAxisAngle(V(0,1,0),yaw);const old=pos.clone();
+  looseContacts.refresh(items);
   if(clawActive){updateClaw(dt,x,z);}
   else if(crane.working){updateIndustrial(dt,x,z);}
   else if(utility.driving){utility.update(dt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace,vehicleClearOfHelper);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
   const step=(cart.pushing?2.75:sprint.active?(held.length?5.45:6.50):held.length||tabletHeld?3.25:4.0)*dt;
+  const stepUp=airborne||cart.pushing?0:.21;
   const walkable=(x:number,z:number)=>yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)&&
-   obstacles.allows(x,z,.245,pos,cart.pushing?cart.root:undefined);
+   obstacles.allowsAtHeight(x,z,.245,pos.y,pos.y+1.78,stepUp,pos,cart.pushing?cart.root:undefined)&&
+   looseContacts.allows(x,z,.245,pos.y,pos.y+1.78,stepUp,pos);
   // Sliding along a face also works at corners and with diagonal stick input.
   obstacles.sync();
   const nx=pos.x+movement.x*step,nz=pos.z+movement.z*step;
   if(nx!==pos.x&&walkable(nx,pos.z))pos.x=nx;
   if(nz!==pos.z&&walkable(pos.x,nz))pos.z=nz;
   }
-  if(!utility.driving&&!cart.pushing){
-   const floor=bulkPile.height(pos.x,pos.z);
+  if(!utility.driving&&!cart.pushing&&!activeRig()){
+   const pile=bulkPile.height(pos.x,pos.z);
+   // Top support on actual low machinery or a loose item's rotated
+   // physical box. A high block cannot lift a player who is still below
+   // its top; jumping over it requires genuine vertical clearance.
+   const support=(max:number)=>Math.max(pile,obstacles.supportHeight(pos.x,pos.z,max),looseContacts.support(pos.x,pos.z,max));
+   let floor=support(pos.y+(airborne?.025:.23));
+   if(!airborne&&floor<pos.y-.30&&pile<pos.y-.30){airborne=true;verticalSpeed=0;}
    if(airborne){
-    pos.y+=verticalSpeed*dt-7.5*dt*dt;
+    const from=pos.y;pos.y+=verticalSpeed*dt-7.5*dt*dt;
     verticalSpeed-=15*dt;
     const ceiling=pos.x<GATE_X?HALL.height-1.86:Infinity;
     if(pos.y>ceiling){pos.y=ceiling;verticalSpeed=Math.min(0,verticalSpeed);}
+    floor=support(Math.max(from,pos.y)+.025);
     if(pos.y<=floor&&verticalSpeed<=0){
      pos.y=floor;airborne=false;verticalSpeed=0;
-     sound.play(footSound(pos.x,pos.z,4,floor),.85,0,.80);
+     sound.play(footSound(pos.x,pos.z,4,pile),.85,0,.80);
     }
    }else{
-    pos.y+=Math.min(1,dt*15)*(floor-pos.y);if(Math.abs(pos.y-floor)<.005)pos.y=floor;
+    // Keep walking up the large pile as smooth as before; low isolated
+    // objects use their actual top and a small deliberate step.
+    if(floor===pile)pos.y+=Math.min(1,dt*15)*(floor-pos.y);
+    else if(pos.y<floor)pos.y=floor;
+    else pos.y+=Math.min(1,dt*15)*(floor-pos.y);
+    if(Math.abs(pos.y-floor)<.005)pos.y=floor;
    }
   }else{pos.y=0;airborne=false;verticalSpeed=0;}
   let dist=Math.hypot(old.x-pos.x,old.z-pos.z);
@@ -4628,7 +4862,7 @@ function frame(t:number){
    if(valid.length)msg(bonus?'Auftrag erfüllt: +'+money(bonus)+' Bonus':'Kartonladung verkauft: +'+money(earnings));
   }
   if(save.depotPress)updateDepotPress(dt);
-  if(save.collector)runFleet(dt);
+  if(save.collector)runFleetWithAudio(dt);else sound.robotFleet([]);
   if(save.helper){
    tryHelperSupply();
    const before=helper.load.length,hx=helper.root.position.x,hz=helper.root.position.z;
@@ -4656,7 +4890,7 @@ function frame(t:number){
    }
    if(elapsed>=cycle)finishPress();
   }else{jaw=1.99;}
-  animateHandles(dt);animateHandActions(dt);animateReach(dt);connectArmSleeves();moveJaw(jaw);
+  animateHandles(dt);animateHandActions(dt);animateReach(dt);for(const fingers of gloveFingers)curlGloveDigits(fingers);connectArmSleeves();moveJaw(jaw);
   if(impactAge<.45){
    impactAge+=dt;
    sparks.forEach((m,i)=>{
@@ -4702,7 +4936,7 @@ function frame(t:number){
   updateOutdoorVoices();
   if(now>=nextShiftSave){nextShiftSave=now+2.2;persist();}
  }
- if(!running||paused()){sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.belt(0);}
+ if(!running||paused()){sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.robotFleet([]);sound.belt(0);}
  if(redUntil){
   const flash=q('missortFlash');
   if(now>=redUntil){redUntil=0;flash.hidden=true;flash.style.opacity='';}
@@ -4772,6 +5006,7 @@ function captureShift():Shift{
  take('sorter',sorter.queue.map(e=>e.item).filter(s=>s.mode==='belt'));take('loose',items);
  return {v:1,pet:pets.snapshot(),pressDuration:cycle||undefined,pressProgress:cycle?elapsed/cycle:undefined,
    paperElapsed:paperLine.running?paperLine.elapsed:undefined,
+   sorterProgress:sorter.queue.filter(e=>!e.item.gone&&e.item.mode==='belt').map(e=>e.t),
    fiberProgress:fiberLine.running?fiberLine.progress:undefined,plasticProgress:plasticLine.running?plasticLine.progress:undefined,
    carProgress:carLoad&&carTime>0?carTime/CAR_CYCLE:undefined,depotProgress:depotPress.running?depotPress.progress:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
    utility:savedPose(utility.model.position,utility.model.rotation.y),paperCycle:paperLine.running,pressWait:Math.max(0,autoWait),cartTour:fullCartTour,industryWait:Math.max(0,industryReady-now),xlWait:Math.max(0,xlReadyAt-now),
@@ -4795,7 +5030,8 @@ function resumeShift(data:Shift){
  if(data.pile!==undefined)bulkPile.restore(data.pile,data.pileLayout);
  if(save.collector)data.robots?.forEach(([x,z,yaw],i)=>robots[i]?.position(x,z,yaw,bulkPile.height(x,z)));
  obstacles.sync();
- if(save.bandbau)for(const cell of data.belts??[])if(validBuild(cell))builtBelts.add(cell);
+ if(save.bandbau){for(const cell of data.belts??[])if(validBuild(cell))builtBelts.add(cell);fitObstacles();}
+ let sorterIndex=0;
  const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]);
  for(const [i,[owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]] of data.items.entries()){
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
@@ -4842,7 +5078,7 @@ function resumeShift(data:Shift){
   }
   else if(owner==='helper'&&save.helper&&helperCompatible(s)&&(!helper.cargo||(save.helperRack&&helper.load.length===1&&helper.cargo.volume===1&&s.volume===1))){s.mode='helper';s.auto=true;helper.restoreCargo(s);}
   else if(owner==='buffer'&&safe){const cell=builtBelts.at(x,z);if(cell)storeBuffered(cell,s);}
-  else if(owner==='sorter'&&save.belt&&sorter.load(s))s.mode='belt';
+  else if(owner==='sorter'&&save.belt&&sorter.restore(s,data.sorterProgress?.[sorterIndex++]))s.mode='belt';
   if(s.mode!=='loose'&&s.mode!=='hand')phys.removeBody(s.body);
   s.builtRouted=!!(s.auto&&ownRows.has(i)&&(s.mode==='inbin'||s.mode==='belt'));
  }

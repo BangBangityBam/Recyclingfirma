@@ -1,7 +1,7 @@
 import {indicator} from './machine-motion';
 import {roller,spin} from './round-motion';
 import * as T from 'three';
-import {cargoBounds,CargoLayout} from './cargo-layout';
+import {cargoBounds} from './cargo-layout';
 import type {Material} from './intake';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Cargo={material:Material,volume:number,mesh:T.Object3D};
@@ -20,7 +20,9 @@ export class Sorter<S extends Cargo>{
  readonly capacity=12;
  readonly rollers:T.Mesh[]=[];
  private readonly rollerSections:{input:T.Mesh[];metal:T.Mesh[];paper:T.Mesh[]}={input:[],metal:[],paper:[]};
- private readonly staging=new CargoLayout();
+ private readonly gap=.020;
+ private readonly turn=1.75;
+ private readonly platformEnd=BELT_IN.x+.445;
  private waiting={metal:0,paper:0};
  get blocked(){return this.waiting.metal>0||this.waiting.paper>0;}
  get waitingMetal(){return this.waiting.metal;}
@@ -91,56 +93,128 @@ export class Sorter<S extends Cargo>{
   for(const side of [-1,1])this.shape(this.metalChute,side*.49,.995,center,.055,.11,length,0xe6aa48);
  }
  get volume(){return this.queue.reduce((sum,e)=>sum+e.item.volume,0);}
+ private end(item:S){return item.material==='paper'?4.35:2.55;}
+ private common(){return this.outPaths.metal.curves[0].getLength()/this.outPaths.metal.getLength();}
+ private placement(bounds:T.Box3,t:number,paper:boolean){
+  const common=this.common(),track=paper&&t>this.turn?this.outPaths.paper:this.outPaths.metal;
+  const max=paper?4.35:2.55;
+  const u=t<=this.turn?Math.max(0,t)/this.turn*common:paper?(t-this.turn)/(max-this.turn):common+(1-common)*(t-this.turn)/(max-this.turn);
+  let point=track.getPointAt(T.MathUtils.clamp(u,0,1)),tangent=track.getTangentAt(T.MathUtils.clamp(u,0,1));
+  if(t<0){
+   // The existing .89 m feed pedestal is a genuine, single-layer
+   // extension to the inlet. Negative progress is a physical position.
+   point=BELT_IN.clone();point.x-=t*this.outPaths.metal.curves[0].getLength()/this.turn;
+   point.y=.876;tangent=new T.Vector3(-1,0,0);
+  }
+  const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+  const trackRotation=trackOrientation(tangent);
+  // Put the short dimension along travel if the wide dimension fits
+  // between the rails. Large stock retains its previous narrow profile.
+  const turnItem=size.x>=size.z?size.x<=.64: size.z>.64;
+  const q=trackRotation.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),turnItem?Math.PI/2:0));
+  const support=new T.Vector3(0,-.041-bounds.min.y,0).applyQuaternion(trackRotation);
+  center.y=0;const position=point.clone().add(support).sub(center.applyQuaternion(q));
+  const box=bounds.clone().applyMatrix4(new T.Matrix4().compose(position,q,new T.Vector3(1,1,1)));
+  // Reserve the swept turning footprint before reaching a bend. Without
+  // approach clearance a follower can sit directly behind a square item
+  // and prevent that item from rotating through the diverter forever.
+  const inlet=this.outPaths.metal.curves[0].getLength();
+  const branch=paper?this.outPaths.paper.curves:this.outPaths.metal.curves.slice(1);
+  let distance=t<=this.turn?t/this.turn*inlet:inlet+(t-this.turn)/(max-this.turn)*branch.reduce((n,c)=>n+c.getLength(),0);
+  let edge=inlet,near=Math.abs(distance-edge);
+  for(const curve of branch.slice(0,-1)){edge+=curve.getLength();near=Math.min(near,Math.abs(distance-edge));}
+  const reserve=1-T.MathUtils.smoothstep(near,.24,.85),radius=Math.hypot(size.x,size.z)/2+size.y*.06+.004;
+  const collision=box.clone(),extent=box.getSize(new T.Vector3());
+  collision.expandByVector(new T.Vector3(Math.max(0,radius-extent.x/2)*reserve,0,Math.max(0,radius-extent.z/2)*reserve));
+  return {position,q,box,collision};
+ }
+ private pose(item:S,t:number){return this.placement(cargoBounds(item.mesh),t,item.material==='paper');}
+ private apply(item:S,pose:ReturnType<Sorter<S>['pose']>){
+  item.mesh.scale.setScalar(1);item.mesh.quaternion.copy(pose.q);item.mesh.position.copy(pose.position);
+ }
+ private intersects(a:T.Box3,b:T.Box3){
+  return a.min.x<b.max.x+this.gap&&a.max.x>b.min.x-this.gap&&a.min.z<b.max.z+this.gap&&a.max.z>b.min.z-this.gap;
+ }
+ private follows(other:{item:S,t:number},item:S){
+  // A branch-local FIFO after the fork; everyone shares one FIFO on
+  // the common inlet. Crossing trajectories still get geometric checks.
+  return other.item.material===item.material||other.t<=this.turn;
+ }
+ private inlet(bounds:T.Box3,paper:boolean){
+  const boxes=this.queue.filter(e=>e.t<.65).map(e=>this.pose(e.item,e.t).collision);
+  const last=this.queue.filter(e=>e.t<=this.turn).at(-1);
+  // Search only the existing infeed platform, never teleport another
+  // object forward merely because the player dumps another piece.
+  for(let t=0;t>=-.25;t-=.005){
+   if(last&&t>=last.t)continue;
+   const p=this.placement(bounds,t,paper);
+   if(p.box.max.x>this.platformEnd-.001||p.box.min.z<BELT_IN.z-.485||p.box.max.z>BELT_IN.z+.485)continue;
+   if(boxes.every(b=>!this.intersects(p.collision,b)))return t;
+  }
+  return undefined;
+ }
+ get inletFree(){return this.volume<this.capacity&&this.inlet(new T.Box3(new T.Vector3(-.11,-.12,-.115),new T.Vector3(.11,.12,.115)),false)!==undefined;}
+ canLoad(item:S){
+  return (item.material==='metal'||item.material==='paper')&&this.volume+item.volume<=this.capacity&&!this.queue.some(e=>e.item===item)&&this.inlet(cargoBounds(item.mesh),item.material==='paper')!==undefined;
+ }
  load(item:S){
-  if(this.volume+item.volume>this.capacity||this.queue.some(e=>e.item===item))return false;
-  this.queue.push({item,t:-this.queue.length*.115});
-  item.mesh.position.copy(BELT_IN).add(new T.Vector3(.06,0,this.queue.length%3*.15));
-  return true;
+  if((item.material!=='metal'&&item.material!=='paper')||this.volume+item.volume>this.capacity||this.queue.some(e=>e.item===item))return false;
+  const t=this.inlet(cargoBounds(item.mesh),item.material==='paper');if(t===undefined)return false;
+  this.queue.push({item,t});this.apply(item,this.pose(item,t));return true;
+ }
+ // Old snapshots kept every sorter item but not its progress. Migrate
+ // those queues front-to-back onto their actual two tracks. New snapshots
+ // retain the exact progress, including the short inlet pedestal.
+ restore(item:S,progress?:number){
+  if((item.material!=='metal'&&item.material!=='paper')||this.volume+item.volume>this.capacity||this.queue.some(e=>e.item===item))return false;
+  const boxes=this.queue.map(e=>this.pose(e.item,e.t).collision),clear=(t:number)=>{
+   const p=this.pose(item,t);
+   return Number.isFinite(t)&&t>=-.25&&t<=this.end(item)&&p.box.max.x<=this.platformEnd-.001&&
+    !this.queue.some(e=>this.follows(e,item)&&t>=e.t)&&boxes.every(b=>!this.intersects(p.collision,b));
+  };
+  let t=progress;
+  if(t===undefined||!clear(t)){
+   t=undefined;for(let v=this.end(item);v>=-.25;v-=.01)if(clear(v)){t=v;break;}
+  }
+  if(t===undefined)return false;
+  this.queue.push({item,t});this.apply(item,this.pose(item,t));return true;
  }
  update(dt:number,accept:(s:S)=>boolean,click?:()=>void){
-  const next=this.queue.find(e=>e.t<=1.75);
-  const goal=!next?Math.PI/4:next.item.material==='paper'?0:Math.PI/2;
+  const running={input:false,metal:false,paper:false};let moving=false;
+  let remaining=Math.max(0,dt);
+  do{
+   const step=Math.min(.05,remaining);remaining-=step;
+   // Previous positions of followers are also blockers. This matters when
+   // two perpendicular branch paths converge briefly at the switch.
+   const placed=new Map(this.queue.map(e=>[e,this.pose(e.item,e.t)]));
+   for(let i=0;i<this.queue.length;){
+    const entry=this.queue[i],paper=entry.item.material==='paper',max=this.end(entry.item),old=entry.t;
+    let goal=Math.min(max,old+step);
+    for(const ahead of this.queue.slice(0,i))if(this.follows(ahead,entry.item))goal=Math.min(goal,ahead.t);
+    goal=Math.max(old,goal);
+    const free=(p:ReturnType<Sorter<S>['pose']>)=>[...placed].every(([e,q])=>e===entry||!this.intersects(p.collision,q.collision));
+    let pose=this.pose(entry.item,goal);
+    if(goal>old&&!free(pose)){
+     let lo=old,hi=goal;
+     for(let j=0;j<9;j++){const mid=(lo+hi)/2;if(free(this.pose(entry.item,mid)))lo=mid;else hi=mid;}
+     goal=lo;pose=this.pose(entry.item,goal);
+    }
+    if(goal>old+1e-6){
+     moving=true;if(old<this.turn)running.input=true;if(goal>this.turn)running[paper?'paper':'metal']=true;
+     if(old<=this.turn&&goal>this.turn)click?.();
+    }
+    entry.t=goal;this.apply(entry.item,pose);placed.set(entry,pose);
+    if(goal>=max-1e-8&&accept(entry.item)){placed.delete(entry);this.queue.splice(i,1);continue;}
+    i++;
+   }
+  }while(remaining>1e-8);
+  // Directly driving on the fork can also have a head already in a short
+  // branch. Point the diverter at its next actual upstream arrival.
+  const next=this.queue.find(e=>e.t<=this.turn),goal=!next?Math.PI/4:next.item.material==='paper'?0:Math.PI/2;
   this.vane.rotation.y+=T.MathUtils.clamp(goal-this.vane.rotation.y,-dt*9,dt*9);
-  let moving=false,metalWaiting=0,paperWaiting=0;
-  const running={input:false,metal:false,paper:false};
-  for(let i=0;i<this.queue.length;){
-   const entry=this.queue[i],paper=entry.item.material==='paper';
-   const max=paper?4.35:2.55,turn=1.75;
-   if(entry.t<turn&&entry.t+dt>=turn)click?.();
-   if(entry.t<max){const before=entry.t;entry.t=Math.min(max,entry.t+dt);moving=true;
-    if(before<turn)running.input=true;
-    if(entry.t>turn)running[paper?'paper':'metal']=true;
-   }
-   if(entry.t<0){i++;continue;}
-
-   const track=paper&&entry.t>turn?this.outPaths.paper:this.outPaths.metal;
-   const common=this.outPaths.metal.curves[0].getLength()/this.outPaths.metal.getLength();
-   const u=entry.t<=turn?Math.max(0,entry.t)/turn*common:
-    paper?Math.min(1,(entry.t-turn)/(max-turn)):common+(1-common)*Math.min(1,(entry.t-turn)/(max-turn));
-   const point=track.getPointAt(u),tangent=track.getTangentAt(u);
-   // Align the longitudinal axis of the real item to the track. The old
-   // fixed centre height made paper hover and tall scrap sink into rollers.
-   const mesh=entry.item.mesh,bounds=cargoBounds(mesh),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
-   const trackRotation=trackOrientation(tangent);
-   const turnItem=size.z>size.x?Math.PI/2:0;
-   mesh.quaternion.copy(trackRotation).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),turnItem));
-   mesh.scale.setScalar(1);
-   const support=new T.Vector3(0,-.041-bounds.min.y,0).applyQuaternion(trackRotation);
-   center.y=0;mesh.position.copy(point).add(support).sub(center.applyQuaternion(mesh.quaternion));
-   if(entry.t>=max){
-    if(accept(entry.item)){this.queue.splice(i,1);continue;}
-    if(paper)paperWaiting++;else metalWaiting++;
-   }
-   i++;
-  }
-  // Waiting entries use the actual inlet platform instead of all clamping
-  // to the same first roller and drawing on top of one another.
-  const pending=this.queue.filter(e=>e.t<0).map(e=>e.item);
-  for(const p of this.staging.arrange(pending,{minX:BELT_IN.x-.43,maxX:BELT_IN.x+.43,minZ:BELT_IN.z-.46,maxZ:BELT_IN.z+.46,floor:.835})){
-   p.mesh.scale.setScalar(1);p.mesh.rotation.set(0,p.yaw,0);p.mesh.position.set(p.x,p.y,p.z);
-  }
-  // Independent drives: only the branch carrying a moving load turns.
   for(const section of ['input','metal','paper'] as const)if(running[section])for(const wheel of this.rollerSections[section])spin(wheel,-dt*27);
-  this.waiting.metal=metalWaiting;this.waiting.paper=paperWaiting;this.moving=moving;this.lamp(moving,!this.queue.length,this.blocked);
+  this.waiting.metal=this.queue.filter(e=>e.item.material==='metal'&&e.t>=this.end(e.item)-1e-8).length;
+  this.waiting.paper=this.queue.filter(e=>e.item.material==='paper'&&e.t>=this.end(e.item)-1e-8).length;
+  this.moving=moving;this.lamp(moving,!this.queue.length,this.blocked);
  }
 }

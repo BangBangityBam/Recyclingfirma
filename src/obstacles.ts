@@ -6,7 +6,7 @@ import type {Object3D} from 'three';
 export const BELT_CARGO=4;
 type Point={x:number,z:number};
 type Footprint=Point&{yaw:number};
-type Block={x:number,z:number,w:number,d:number,c:number,s:number,body:P.Body,owner?:Object3D};
+type Block={x:number,z:number,w:number,d:number,c:number,s:number,body:P.Body,walkHeight:number,owner?:Object3D,localZ:number,visualBody?:P.Body};
 function clearance(b:Block,x:number,z:number){
  const dx=x-b.x,dz=z-b.z;
  return Math.max(Math.abs(dx*b.c-dz*b.s)-b.w,Math.abs(dx*b.s+dz*b.c)-b.d);
@@ -18,23 +18,30 @@ export class Obstacles{
   for(const b of this.blocks)if(b.body.world)this.world.removeBody(b.body);
   this.blocks.length=0;
  }
- add(x:number,z:number,width:number,depth:number,height:number,owner?:Object3D,physical=true,feed=false){
+ add(x:number,z:number,width:number,depth:number,height:number,owner?:Object3D,physical=true,feed=false,walkHeight=height,localZ=0){
   const w=width/2,d=depth/2;
   const body=new P.Body({type:owner?P.Body.KINEMATIC:P.Body.STATIC,position:new P.Vec3(x,height/2,z)});
   if(feed)body.collisionFilterMask=~BELT_CARGO;
   body.addShape(new P.Box(new P.Vec3(w,height/2,d)));
-  this.blocks.push({x,z,w,d,c:1,s:0,body,owner});if(physical)this.world.addBody(body);
+  let visualBody:P.Body|undefined;
+  if(walkHeight>height+.001){
+   visualBody=new P.Body({type:body.type,position:new P.Vec3(x,walkHeight/2,z)});
+   visualBody.addShape(new P.Box(new P.Vec3(w,walkHeight/2,d)));
+  }
+  this.blocks.push({x,z,w,d,c:1,s:0,body,walkHeight,owner,localZ,visualBody});if(physical)this.world.addBody(body);
  }
  sync(){
   for(const b of this.blocks){
    if(!b.owner)continue;
-   const {position:p,rotation:r}=b.owner,c=Math.cos(r.y),s=Math.sin(r.y);
-   if(b.x===p.x&&b.z===p.z&&b.c===c&&b.s===s&&b.body.position.y===p.y+(b.body.shapes[0] as P.Box).halfExtents.y)continue;
-   b.x=p.x;b.z=p.z;b.c=c;b.s=s;
-   b.body.position.set(p.x,p.y+(b.body.shapes[0] as P.Box).halfExtents.y,p.z);
+   const {position:p,rotation:r}=b.owner,c=Math.cos(r.y),s=Math.sin(r.y),x=p.x+s*b.localZ,z=p.z+c*b.localZ;
+   if(b.x===x&&b.z===z&&b.c===c&&b.s===s&&b.body.position.y===p.y+(b.body.shapes[0] as P.Box).halfExtents.y)continue;
+   b.x=x;b.z=z;b.c=c;b.s=s;
+   b.body.position.set(x,p.y+(b.body.shapes[0] as P.Box).halfExtents.y,z);
    b.body.quaternion.setFromAxisAngle(P.Vec3.UNIT_Y,r.y);b.body.aabbNeedsUpdate=true;
+   if(b.visualBody){b.visualBody.position.set(x,p.y+b.walkHeight/2,z);b.visualBody.quaternion.copy(b.body.quaternion);b.visualBody.aabbNeedsUpdate=true;}
   }
  }
+ elevatedBodies(){return this.blocks.map(({body,visualBody,owner})=>({body:visualBody??body,owner}));}
  // Oriented rectangle overlap for mobile machine chassis: four separating
  // axes, rather than a point test that allows a carrier to pass through a van.
  allowsFootprint(x:number,z:number,width:number,depth:number,yaw:number,old:Footprint,ignore?:Object3D){
@@ -56,6 +63,29 @@ export class Obstacles{
    if(g<0&&g<gap(b,old)-1e-8)return false;
   }
   return true;
+ }
+ // Height-aware walking uses the same rotated footprint, but a
+ // kinematic character may clear low obstacles with its feet. The
+ // taller visible machine envelope can differ from the scrap feed box.
+ private bottom(b:Block){return b.body.position.y-(b.body.shapes[0] as P.Box).halfExtents.y;}
+ allowsAtHeight(x:number,z:number,pad:number,feet:number,head:number,step:number,old?:Point,ignore?:Object3D){
+  for(const b of this.blocks){
+   if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>b.w+b.d+pad*2||Math.abs(z-b.z)>b.w+b.d+pad*2)continue;
+   const bottom=this.bottom(b),top=bottom+b.walkHeight;
+   if(top<=feet+step+.012||bottom>=head-.015)continue;
+   const gap=clearance(b,x,z);
+   if(gap<pad&&(!old||gap<clearance(b,old.x,old.z)-1e-8))return false;
+  }
+  return true;
+ }
+ supportHeight(x:number,z:number,maxHeight:number,pad=.04,ignore?:Object3D){
+  let h=0;
+  for(const b of this.blocks){
+   if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>b.w+b.d+pad*2||Math.abs(z-b.z)>b.w+b.d+pad*2)continue;
+   const top=this.bottom(b)+b.walkHeight;
+   if(top<=maxHeight+.012&&top>h&&clearance(b,x,z)<=pad)h=top;
+  }
+  return h;
  }
  allows(x:number,z:number,pad:number,old?:Point,ignore?:Object3D){
   for(const b of this.blocks){

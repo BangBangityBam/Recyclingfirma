@@ -39,3 +39,8 @@ already credited CC0 metal clicks/impacts above). claw_contact and
 claw_release: short edits/mixes of the already credited CC0 impacts and
 clicks. No external or proprietary sample used for these additions.
 All effects mono PCM WAV at 24 kHz; engine and music credits unchanged.
+
+V100.23 collector robot effects: robot_drive is an original synthesized
+wheel/brushless-motor loop; robot_pickup and robot_drop combine original
+servo gestures with edits of the CC0 metal clicks already credited above.
+Deterministic generator: art/synthesize-robot-audio.py. Mono 24 kHz PCM.

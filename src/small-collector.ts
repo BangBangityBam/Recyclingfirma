@@ -19,6 +19,8 @@ const lowTyreMaterial=new T.MeshLambertMaterial({vertexColors:true});
 const lowTyreFallback=new T.MeshLambertMaterial({color:rubber});
 type Point={x:number,z:number};
 type Clear=(x:number,z:number)=>boolean;
+export type RobotTraffic={mode:'normal'|'approach'|'wait'|'retreat',targets?:readonly Point[],ready?:boolean};
+
 export type Goal<S>=Point & {key:object,valid:()=>boolean,take:()=>S|null};
 type Load={mesh:T.Object3D};
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -91,6 +93,8 @@ export class SmallCollector<S extends Load>{
  private goal:Goal<S>|null=null;
  private retry=0;
  private stuck=0;
+ private trafficMode:RobotTraffic['mode']='normal';
+ motionSpeed=0;
  load:S|null=null;
  state='Abgestellt';
  get claim(){return this.goal?.key;}
@@ -148,14 +152,34 @@ export class SmallCollector<S extends Load>{
   mesh.position.set(this.point.x+cos*p.x+sin*p.z,this.point.y+p.y,this.point.z-sin*p.x+cos*p.z);
   mesh.rotation.set(0,yaw,0);
  }
- update(dt:number,enabled:boolean,height:(x:number,z:number)=>number,clear:Clear,search:(pile:boolean)=>Goal<S>[],deliver:(item:S)=>boolean){
+ update(dt:number,enabled:boolean,height:(x:number,z:number)=>number,clear:Clear,search:(pile:boolean)=>Goal<S>[],deliver:(item:S)=>boolean,traffic:RobotTraffic={mode:'normal'}){
+  this.motionSpeed=0;
   this.lamp.visible=enabled;
+  if(traffic.mode!==this.trafficMode){
+   this.trafficMode=traffic.mode;this.route.length=0;this.goal=null;this.stuck=0;this.retry=0;
+  }
   // No flashing while idle or disabled. Busy / loaded / blocked states are
   // readable with distinct colors, without introducing new light sources.
-  const signal=enabled?(this.state==='Wartet auf freien Weg'||this.state==='Sortierband voll'?0xffa72f:this.load?0x55e9ac:0x78cdf4):0x697d82;
+  const signal=enabled?(this.state==='Wartet auf freien Weg'||this.state==='Sortierband voll'||this.state==='Wartet in der Roboter-Warteschlange'?0xffa72f:this.load?0x55e9ac:0x78cdf4):0x697d82;
   if(signal!==this.lampState){this.lampMaterial.color.setHex(signal);this.lampState=signal;}
   if(!enabled){
    this.state=this.load?'Pausiert mit Ladung':'Aus';this.goal=null;this.route.length=0;return;
+  }
+  if(traffic.mode==='wait'||(traffic.mode==='approach'&&traffic.ready===false)){
+   this.state=traffic.mode==='wait'?'Wartet in der Roboter-Warteschlange':'Sortierband voll';
+   this.route.length=0;this.goal=null;this.retry=0;return;
+  }
+  if(traffic.mode==='retreat'){
+   this.goal=null;
+   if(!this.route.length){
+    if((this.retry-=dt)>0)return;
+    const destinations=traffic.targets??[];
+    if(destinations.some(target=>dist(this.point,target)<.38)){this.state='Wartet in der Roboter-Warteschlange';return;}
+    const path=plan(this.point,[...destinations],.36,clear);
+    if(!path?.route.length){this.state='Wartet auf freien Weg';this.retry=.18+.04*this.id;return;}
+    this.route=path.route;this.retry=0;
+   }
+   this.travel(dt,height,clear,'Macht den Zufahrtsweg frei');return;
   }
   if(this.goal&&!this.goal.valid()){this.goal=null;this.route.length=0;}
   if((this.retry-=dt)>0)return;
@@ -165,14 +189,14 @@ export class SmallCollector<S extends Load>{
     else{this.state='Sortierband voll';this.retry=.42;}
     return;
    }
-   if(this.goal&&dist(this.point,this.goal)<=1.22){
+   if(this.goal&&dist(this.point,this.goal)<=1.30){
     this.load=this.goal.take();this.goal=null;this.placeLoad();this.retry=.18;return;
    }
    if(this.load){
     const path=plan(this.point,[BELT_IN],1.93,clear);
     if(path)this.route=path.route;
    }else{
-    const path=plan(this.point,search(false),1.2,clear)??plan(this.point,search(true),1.2,clear);
+    const path=plan(this.point,search(false),1.28,clear)??plan(this.point,search(true),1.28,clear);
     this.goal=path?.target??null;
     if(path)this.route=path.route;
     if(this.goal&&!this.route.length)return;
@@ -182,6 +206,9 @@ export class SmallCollector<S extends Load>{
     this.retry=.7+this.id*.09;return;
    }
   }
+  this.travel(dt,height,clear,this.load?'Zum Sortierband':'Zum Schrott');
+ }
+ private travel(dt:number,height:(x:number,z:number)=>number,clear:Clear,state:string){
   const p=this.route[0],d=dist(this.point,p),t=Math.min(1,dt*5.35/Math.max(.001,d));
   const dx=p.x-this.point.x,dz=p.z-this.point.z,x=this.point.x+t*dx,z=this.point.z+t*dz;
   if(!clear(x,z)){
@@ -191,12 +218,12 @@ export class SmallCollector<S extends Load>{
    }
    return;
   }
-  this.stuck=0;this.state=this.load?'Zum Sortierband':'Zum Schrott';
+  this.stuck=0;this.state=state;
   const yaw=Math.atan2(-dx,-dz),oldYaw=this.cart.rotation.y;
   const turn=Math.atan2(Math.sin(yaw-oldYaw),Math.cos(yaw-oldYaw));
   const travel=Math.hypot(x-this.point.x,z-this.point.z);
   for(const {side,pivot} of this.wheels)pivot.rotation.x=(pivot.rotation.x-(travel+side*.45*turn)/.145)%(Math.PI*2);
-  this.position(x,z,yaw,height(x,z));this.placeLoad();
+  this.position(x,z,yaw,height(x,z));this.motionSpeed=travel/Math.max(.001,dt);this.placeLoad();
   if(t===1)this.route.shift();
  }
 }
