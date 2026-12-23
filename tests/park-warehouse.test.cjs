@@ -106,3 +106,20 @@ assert.equal(wood.sellWoodBoard(),24);assert.equal(wood.sellWoodBoard(),0);wood=
 assert.equal(wood.balance('bulk').total,16);assert.equal(wood.balance('bulk').released+wood.balance('bulk').woodQueue+wood.balance('bulk').stored,16);
 const oldWood=received.snapshot();for(const k of ['woodQueue','woodLeft','woodRaw','boardLeft','woodBoards','woodSold'])delete oldWood[k];assert.equal(new ParkWarehouse(oldWood).balance('metal').total,144);
 console.log('PASS wood truck custody, bounded bulk and raw stock, reload mid-demontage and board press, sale once, exact material balance and old v2 migration');
+
+// Six-column v102.9 migration, reserved internal glass custody, bounded
+// output, interrupted loads, mid-cycle reload and duplicate sale protection.
+const pre=new ParkWarehouse();assert(pre.receive(r(310,'metal',4),'driver'));assert(pre.store('metal',4));
+const old6=pre.snapshot();for(const k of ['inbound','stored','released','total','sorting'])old6[k]=old6[k].slice(0,6);delete old6.plants;
+let glass=new ParkWarehouse(old6);assert.equal(glass.balance('metal').stored,4);assert.equal(glass.balance('glass').total,0);
+assert(glass.receive(r(311,'glass',12),'manual'));assert.equal(glass.transferAmount('glass','truck','storage-sort'),0);
+assert(glass.stagePlant('glass',12));assert(glass.receive(r(312,'glass',12),'driver'));assert(glass.store('glass',12));
+const glassCargo=glass.reserveTransfer('glass','truck','storage-glass');assert.equal(glass.shipment.amount,6);assert.equal(glass.plantFree('glass'),0);
+assert.equal(new ParkWarehouse(glass.snapshot()).balance('glass').stored,12);
+assert(glass.completeLoading(glassCargo));glass=new ParkWarehouse(glass.snapshot());assert(glass.completeUnloading(glassCargo));assert(!glass.completeUnloading(glassCargo));
+assert.equal(glass.plant('glass').queue,18);assert(glass.startPlantFirst('glass'));assert(!glass.tickPlants(6));glass=new ParkWarehouse(glass.snapshot());assert.equal(glass.plant('glass').firstLeft,1);assert(glass.tickPlants(1));
+assert.equal(glass.plant('glass').raw,2);assert(glass.startPlantSecond('glass'));assert(!glass.tickPlants(8));glass=new ParkWarehouse(glass.snapshot());assert(glass.tickPlants(1));assert.equal(glass.sellPlant('glass'),22);assert.equal(glass.sellPlant('glass'),0);
+assert.deepEqual(new ParkWarehouse(glass.snapshot()).snapshot(),glass.snapshot());
+const b=glass.balance('glass');assert.equal(b.total,b.inbound+b.stored+b.transit+b.released+glass.plant('glass').queue);
+const bad=glass.snapshot();bad.plants.glass.sold++;assert.equal(new ParkWarehouse(bad).balance('glass').total,0);
+console.log('PASS glass old six-column migration, capacity, mass ledger, interrupted loads, timed stages and single sale');

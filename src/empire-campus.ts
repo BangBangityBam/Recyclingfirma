@@ -1,14 +1,15 @@
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
 import type {Rect,Point} from './campus';
-import type {TransferRoute} from './park-warehouse';
+import {routePlant,type TransferRoute} from './park-warehouse';
+import {PLANTS,plantMaterials,type PlantMaterial} from './park-plants';
 import * as T from 'three';
 import {workshopProduct,workshopHead} from './work-product';
-export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|'metal'|'paper'|'assembly'|'motors'|'reserved';
+export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
  ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
- ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','wood'],
+ ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','glass'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','wood'],
  ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
@@ -57,6 +58,15 @@ export const PARK_WOOD_BAY={x:PARK_WOOD.x,z:PARK_WOOD.z+18,w:16,d:16};
 export const PARK_WOOD_MACHINES=[-11,11].map((dx,i)=>({x:PARK_WOOD.x+dx,z:PARK_WOOD.z,w:8,d:4,h:3.5,index:i}));
 export const PARK_WOOD_RACKS=[-18,18].map((dx,i)=>({x:PARK_WOOD_BAY.x+dx,z:PARK_WOOD_BAY.z-2,w:5,d:6,h:2.5,index:i}));
 export let parkWoodMotion:((queue:number,demolition:number,raw:number,press:number,boards:number)=>void)|undefined;
+export const PARK_PLANTS=Object.fromEntries(plantMaterials.map(m=>{
+ const panel={...PARK_PLOTS[PLANTS[m].plot-1].entry,w:1.12,d:.64,h:1.65};
+ const bay={x:panel.x,z:panel.z+18,w:16,d:16};
+ const machines=[-11,11].map((dx,index)=>({x:panel.x+dx,z:panel.z,w:8,d:4,h:3.5,index}));
+ const racks=[-18,18].map((dx,index)=>({x:bay.x+dx,z:bay.z-2,w:5,d:6,h:2.5,index}));
+ return [m,{panel,bay,machines,racks}];
+})) as Record<PlantMaterial,{panel:typeof PARK_WOOD,bay:typeof PARK_WOOD_BAY,machines:typeof PARK_WOOD_MACHINES,racks:typeof PARK_WOOD_RACKS}>;
+export const PARK_PLANT_SOLIDS=plantMaterials.flatMap(m=>[PARK_PLANTS[m].panel,...PARK_PLANTS[m].machines,...PARK_PLANTS[m].racks]);
+export const parkPlantMotion:Partial<Record<PlantMaterial,(queue:number,first:number,raw:number,second:number,products:number)=>void>>={};
 export const PARK_PLASTIC={...PARK_PLOTS[8].entry,w:1.12,d:.64,h:1.65};
 export const PARK_PLASTIC_MACHINES=[-10,10].map((dx,i)=>({x:PARK_PLASTIC.x+dx,z:PARK_PLASTIC.z,w:7,d:2.6,h:3.35,index:i}));
 export let parkPlasticMotion:((gran:number,mold:number,granStock:number,crateStock:number)=>void)|undefined;
@@ -80,7 +90,7 @@ const inside=(r:Rect,x:number,z:number)=>x>=r.x-1e-8&&x<=r.x+r.w+1e-8&&z>=r.z-1e
 export function parkSurface(x:number,z:number){return x>=PARK.x-half&&x<=roadX(PARK.cols)+half&&z>=PARK.z-half&&z<=1.5&&surfaces.some(r=>inside(r,x,z));}
 export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.cols)&&z>=PARK.z&&z<=roadZ(PARK.rows)?PARK_PLOTS.find(p=>inside(p.lot,x,z)):undefined;}
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
-const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS];
+const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
  return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
@@ -162,7 +172,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   };
   parkMotion[m.recipe](0,0,false);
  }
- for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WRECK,'AUTOVERWERTUNG'],[PARK_WOOD,'HOLZVERWERTUNG'],[PARK_WORKSHOP,'FUHRPARK'],[PARK_SERVICE_PANEL,'SERVICE'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
+ for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WRECK,'AUTOVERWERTUNG'],[PARK_WOOD,'HOLZVERWERTUNG'],...plantMaterials.map(m=>[PARK_PLANTS[m].panel,PLANTS[m].name.toUpperCase()] as const),[PARK_WORKSHOP,'FUHRPARK'],[PARK_SERVICE_PANEL,'SERVICE'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
  box(root,o.x,.19,o.z,o.w,.38,o.d,0x3f535a);
  box(root,o.x,.83,o.z,.66,1.15,.37,0x50666b);
  box(root,o.x,1.44,o.z,1.04,.42,.38,0x2d4751);
@@ -170,7 +180,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
  }
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.
- for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME'],[PARK_WRECK_BAY,'12 · ALTFAHRZEUGE'],[PARK_WOOD_BAY,'14 · SPERRGUT']] as const){
+ for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME'],[PARK_WRECK_BAY,'12 · ALTFAHRZEUGE'],[PARK_WOOD_BAY,'14 · SPERRGUT'],...plantMaterials.map(m=>[PARK_PLANTS[m].bay,PLANTS[m].plot+' · '+PLANTS[m].input.toUpperCase()] as const)] as const){
   box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.shell=true;
   for(const side of [-1,1]){box(root,bay.x+side*bay.w/2,.025,bay.z,.14,.013,bay.d,0xdcc370);box(root,bay.x,.025,bay.z+side*bay.d/2,bay.w,.013,.14,0xdcc370);}
   sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
@@ -261,6 +271,38 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   stockModels[0].forEach((m,i)=>{m.visible=i<Math.ceil(queue/2);});
   stockModels[1].forEach((m,i)=>{m.visible=i<Math.ceil(boards/2);});
  };
+ for(const material of plantMaterials){
+  const plant=PARK_PLANTS[material],c=PLANTS[material],motions:((p:number,count:number)=>void)[]=[],stocks:T.Group[][]=[];
+  for(const m of plant.machines){
+   const machine=new T.Group();root.add(machine);machine.name=c.name+' · '+(m.index?c.second:c.first);
+   box(machine,m.x,.48,m.z,m.w,.96,m.d,0x46686b);
+   for(let j=0;j<10;j++)box(machine,m.x-3.6+j*.8,1.13,m.z,.66,.28,m.d-.22,0x879b9a);
+   for(const side of [-1,1])box(machine,m.x,1.32,m.z+side*1.92,m.w,.42,.14,0x536d69);
+   for(const side of [-1,1])box(machine,m.x+side*1.35,2.1,m.z,.24,1.8,3.8,0x46746a);
+   box(machine,m.x,3.1,m.z,3.2,.55,3.9,m.index?0xa67a48:0x497e70);
+   const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);
+   const product=new T.Group();machine.add(product);
+   for(let k=0;k<6;k++)box(product,(k%3-1)*.39,.28,Math.floor(k/3)*.45-.22,.30,.44,.33,m.index?0x8cbeb6:0x7e9a65);
+   motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;};
+   motions[m.index](-1,0);sign(machine,m.index?'SCHMELZE / FORMEN':'BRECHEN / SORTIEREN',m.x,3.1,m.z+1.975,3.12,.31,0);
+  }
+  for(const rack of plant.racks){
+   const r=new T.Group();root.add(r);r.name=c.name+' · Puffer';
+   box(r,rack.x,.14,rack.z,rack.w,.28,rack.d,0x46575a);
+   for(const sx of [-1,1])for(const sz of [-1,1])box(r,rack.x+sx*2.36,1.25,rack.z+sz*2.86,.16,2.5,.16,0x667a78);
+   for(const y of [.3,1.38])for(const side of [-1,1])box(r,rack.x+side*2.35,y,rack.z,.14,.16,5.75,0xd4ae65);
+   const list:T.Group[]=[];
+   for(let j=0;j<6;j++){
+    const g=new T.Group();r.add(g);g.position.set(rack.x-1.15+(j%2)*2.3,.35,rack.z-1.85+Math.floor(j/2)*1.85);
+    for(const s of [-1,1])box(g,s*.83,.32,0,.14,.65,1.35,0x526b6b);
+    box(g,0,.14,0,1.8,.27,1.35,0x526b6b);
+    for(let k=0;k<12;k++)box(g,(k%4-1.5)*.36,.43,(Math.floor(k/4)-1)*.37,.27,.34,.29,rack.index?0x8cbeb6:0x829d69);
+    g.visible=false;list.push(g);
+   }
+   stocks[rack.index]=list;sign(r,rack.index?c.product.toUpperCase():c.input.toUpperCase(),rack.x,2.3,rack.z+2.91,4.5,.38,0);
+  }
+  parkPlantMotion[material]=(queue,first,raw,second,products)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));};
+ }
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
  box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.shell=true;
  for(const side of [-1,1]){box(root,sb.x+side*sb.w/2,.025,sb.z,.14,.013,sb.d,0xd58b51);box(root,sb.x,.025,sb.z+side*sb.d/2,sb.w,.013,.14,0xd58b51);}
@@ -299,10 +341,10 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
   g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';g.fillText(String(p.id),X(p.entry.x),Z(p.building.z+15));
  }
  if(route){
-  const a=route.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY,b=route.endsWith('-wood')?PARK_WOOD_BAY:route.endsWith('-dismantle')?PARK_WRECK_BAY:route==='receipt-storage'?PARK_STORAGE_BAY:PARK_SORT_BAY;
+  const a=route.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY,b=routePlant(route)?PARK_PLANTS[routePlant(route)!].bay:route.endsWith('-wood')?PARK_WOOD_BAY:route.endsWith('-dismantle')?PARK_WRECK_BAY:route==='receipt-storage'?PARK_STORAGE_BAY:PARK_SORT_BAY;
   // Route follows the centre of the existing frontage street, never a
   // straight line through a hall. Both endpoints are the real truck bays.
-  const street=roadZ(1),targetStreet=route.endsWith('-dismantle')||route.endsWith('-wood')?roadZ(2):street,cross=roadX(5);
+  const street=roadZ(1),targetStreet=routePlant(route)?roadZ(Math.ceil(PLANTS[routePlant(route)!].plot/PARK.cols)):route.endsWith('-dismantle')||route.endsWith('-wood')?roadZ(2):street,cross=roadX(5);
   g.strokeStyle='#ffd36a';g.lineWidth=4;
   g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(street));
   if(targetStreet!==street){g.lineTo(X(cross),Z(street));g.lineTo(X(cross),Z(targetStreet));}
@@ -312,6 +354,6 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
  if(parkSurface(player.x,player.z)&&player.z<-220){g.beginPath();g.arc(X(player.x),Z(player.z),7,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  const legend=document.createElement('div');legend.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3rem;font-size:.79rem';
  for(const p of PARK_PLOTS){const label=document.createElement('span');label.textContent=p.id+' · '+p.name+(p.status==='reserved'?' (Ausbau)':' (aktiv)');legend.append(label);}
- const note=document.createElement('p');note.textContent=(route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':route==='storage-sort'?'Zwischenlager 06 → Sortierzentrum 07':(route.startsWith('receipt-')?'Waage 05':'Zwischenlager 06')+(route.endsWith('-wood')?' → Holzverwertung 14':' → Autoverwertung 12'))+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager, Sortierzentrum und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
+ const note=document.createElement('p');note.textContent=(route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':route==='storage-sort'?'Zwischenlager 06 → Sortierzentrum 07':(route.startsWith('receipt-')?'Waage 05':'Zwischenlager 06')+(routePlant(route)?' → '+PLANTS[routePlant(route)!].name+' '+PLANTS[routePlant(route)!].plot:route.endsWith('-wood')?' → Holzverwertung 14':' → Autoverwertung 12'))+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager, Sortierzentrum und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
  container.replaceChildren(title,canvas,note,legend);
 }
