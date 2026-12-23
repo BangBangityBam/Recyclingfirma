@@ -24,7 +24,8 @@
     "test:park-service": "node tests/park-fleet-service.test.cjs && node tests/park-fleet-service-game.test.cjs && node tests/park-warehouse.test.cjs && node tests/park-dismantle-game.test.cjs",
     "test:production-layout": "node tests/yard-logistics-game.test.cjs && node tests/production-yards-game.test.cjs && node tests/game.test.cjs --claw-contact && node tests/game.test.cjs --yard-machine-loads && node tests/industry-layout-game.test.cjs && node tests/ramp-layout-game.test.cjs",
     "test:park-wood": "node tests/park-warehouse.test.cjs && node tests/park-wood-game.test.cjs",
-    "test:park-glass": "node tests/park-warehouse.test.cjs && node tests/park-glass-game.test.cjs"
+    "test:park-glass": "node tests/park-warehouse.test.cjs && node tests/park-glass-game.test.cjs",
+    "test:park-electronics": "node tests/park-warehouse.test.cjs && node tests/park-electronics-game.test.cjs"
   },
   "keywords": [],
   "author": "",

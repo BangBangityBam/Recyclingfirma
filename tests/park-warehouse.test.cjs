@@ -123,3 +123,34 @@ assert.deepEqual(new ParkWarehouse(glass.snapshot()).snapshot(),glass.snapshot()
 const b=glass.balance('glass');assert.equal(b.total,b.inbound+b.stored+b.transit+b.released+glass.plant('glass').queue);
 const bad=glass.snapshot();bad.plants.glass.sold++;assert.equal(new ParkWarehouse(bad).balance('glass').total,0);
 console.log('PASS glass old six-column migration, capacity, mass ledger, interrupted loads, timed stages and single sale');
+
+// Preserve a real glass sale and stock in a seven-column v102.10 snapshot.
+const old7=glass.snapshot();for(const k of ['inbound','stored','released','total','sorting'])old7[k]=old7[k].slice(0,7);delete old7.plants.electronics;
+let electronics=new ParkWarehouse(old7);assert.equal(electronics.plant('glass').sold,1);assert.equal(electronics.plant('glass').queue,17);
+assert(electronics.receive(r(400,'electronics',24),'driver'));assert(electronics.stagePlant('electronics',16));
+assert.equal(electronics.stagePlant('electronics',8),false);
+for(let i=0;i<24;i++){
+ if(i===16)assert(electronics.stagePlant('electronics',8));
+ assert(electronics.startPlantFirst('electronics'));assert(!electronics.tickPlants(7.5));
+ electronics=new ParkWarehouse(electronics.snapshot());assert(electronics.tickPlants(.5));
+ assert(electronics.startPlantSecond('electronics'));assert(electronics.tickPlants(10));assert.equal(electronics.sellPlant('electronics'),36);
+}
+assert.equal(electronics.residueHeld('electronics'),24);
+assert(electronics.receive(r(401,'electronics',1),'manual'));assert(electronics.stagePlant('electronics',1));assert(!electronics.startPlantFirst('electronics'));
+assert(electronics.startResiduePickup('electronics'));assert(!electronics.startResiduePickup('electronics'));assert(!electronics.tickPlants(5));
+electronics=new ParkWarehouse(electronics.snapshot());assert.equal(electronics.plant('electronics').residueJob.left,1);
+assert(electronics.tickPlants(1));assert.equal(electronics.residueHeld('electronics'),0);assert.equal(electronics.plant('electronics').residueSent,24);
+assert(!electronics.startResiduePickup('electronics'));assert(electronics.startPlantFirst('electronics'));assert(electronics.tickPlants(8));
+assert.equal(electronics.residueHeld('electronics'),1);assert.equal(electronics.balance('electronics').released,25);
+const broken=electronics.snapshot();broken.plants.electronics.residueSent=26;assert.equal(new ParkWarehouse(broken).balance('electronics').total,0);
+console.log('PASS electronics 7-column migration, full sealed residue prevents new cycle, time-bound separate collection, no duplicated mass or glass regression');
+// New input processed while a separate sealed batch is being collected
+// must not be swallowed by that older pickup.
+assert(electronics.startResiduePickup('electronics'));
+assert(electronics.receive(r(402,'electronics',1),'manual'));assert(electronics.stagePlant('electronics',1));assert(electronics.startPlantFirst('electronics'));
+assert(electronics.tickPlants(6));assert.equal(electronics.residueHeld('electronics'),0);
+assert(electronics.tickPlants(2));assert.equal(electronics.residueHeld('electronics'),1);assert.equal(electronics.plant('electronics').residueSent,25);
+assert(electronics.startPlantFirst('glass'));assert(electronics.receive(r(403,'electronics',1),'manual'));assert(electronics.stagePlant('electronics',1));assert(electronics.startPlantFirst('electronics'));
+assert(electronics.tickPlants(7));assert.equal(electronics.plant('glass').firstLeft,0);assert.equal(electronics.plant('electronics').firstLeft,1);
+electronics=new ParkWarehouse(electronics.snapshot());assert(electronics.tickPlants(1));assert.equal(electronics.plant('electronics').firstLeft,0);
+console.log('PASS independent parallel glass and electronics cycles through reload');

@@ -9,7 +9,7 @@ export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
  ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
- ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','glass'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','wood'],
+ ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','glass'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','electronics'],['Holzverarbeitung','Verarbeitung','wood'],
  ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
@@ -63,10 +63,11 @@ export const PARK_PLANTS=Object.fromEntries(plantMaterials.map(m=>{
  const bay={x:panel.x,z:panel.z+18,w:16,d:16};
  const machines=[-11,11].map((dx,index)=>({x:panel.x+dx,z:panel.z,w:8,d:4,h:3.5,index}));
  const racks=[-18,18].map((dx,index)=>({x:bay.x+dx,z:bay.z-2,w:5,d:6,h:2.5,index}));
- return [m,{panel,bay,machines,racks}];
-})) as Record<PlantMaterial,{panel:typeof PARK_WOOD,bay:typeof PARK_WOOD_BAY,machines:typeof PARK_WOOD_MACHINES,racks:typeof PARK_WOOD_RACKS}>;
-export const PARK_PLANT_SOLIDS=plantMaterials.flatMap(m=>[PARK_PLANTS[m].panel,...PARK_PLANTS[m].machines,...PARK_PLANTS[m].racks]);
-export const parkPlantMotion:Partial<Record<PlantMaterial,(queue:number,first:number,raw:number,second:number,products:number)=>void>>={};
+ const residue=PLANTS[m].residueCapacity?{x:panel.x+24,z:panel.z+4,w:4,d:4,h:2.2}:null;
+ return [m,{panel,bay,machines,racks,residue}];
+})) as Record<PlantMaterial,{panel:typeof PARK_WOOD,bay:typeof PARK_WOOD_BAY,machines:typeof PARK_WOOD_MACHINES,racks:typeof PARK_WOOD_RACKS,residue:{x:number,z:number,w:number,d:number,h:number}|null}>;
+export const PARK_PLANT_SOLIDS=plantMaterials.flatMap(m=>[PARK_PLANTS[m].panel,...PARK_PLANTS[m].machines,...PARK_PLANTS[m].racks,...(PARK_PLANTS[m].residue?[PARK_PLANTS[m].residue!]:[])]);
+export const parkPlantMotion:Partial<Record<PlantMaterial,(queue:number,first:number,raw:number,second:number,products:number,residue:number)=>void>>={};
 export const PARK_PLASTIC={...PARK_PLOTS[8].entry,w:1.12,d:.64,h:1.65};
 export const PARK_PLASTIC_MACHINES=[-10,10].map((dx,i)=>({x:PARK_PLASTIC.x+dx,z:PARK_PLASTIC.z,w:7,d:2.6,h:3.35,index:i}));
 export let parkPlasticMotion:((gran:number,mold:number,granStock:number,crateStock:number)=>void)|undefined;
@@ -282,9 +283,9 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
    box(machine,m.x,3.1,m.z,3.2,.55,3.9,m.index?0xa67a48:0x497e70);
    const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);
    const product=new T.Group();machine.add(product);
-   for(let k=0;k<6;k++)box(product,(k%3-1)*.39,.28,Math.floor(k/3)*.45-.22,.30,.44,.33,m.index?0x8cbeb6:0x7e9a65);
+   for(let k=0;k<6;k++)box(product,(k%3-1)*.39,.28,Math.floor(k/3)*.45-.22,.30,.44,.33,m.index?c.productColor:c.inputColor);
    motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;};
-   motions[m.index](-1,0);sign(machine,m.index?'SCHMELZE / FORMEN':'BRECHEN / SORTIEREN',m.x,3.1,m.z+1.975,3.12,.31,0);
+   motions[m.index](-1,0);sign(machine,m.index?c.secondSign:c.firstSign,m.x,3.1,m.z+1.975,3.12,.31,0);
   }
   for(const rack of plant.racks){
    const r=new T.Group();root.add(r);r.name=c.name+' · Puffer';
@@ -296,12 +297,19 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
     const g=new T.Group();r.add(g);g.position.set(rack.x-1.15+(j%2)*2.3,.35,rack.z-1.85+Math.floor(j/2)*1.85);
     for(const s of [-1,1])box(g,s*.83,.32,0,.14,.65,1.35,0x526b6b);
     box(g,0,.14,0,1.8,.27,1.35,0x526b6b);
-    for(let k=0;k<12;k++)box(g,(k%4-1.5)*.36,.43,(Math.floor(k/4)-1)*.37,.27,.34,.29,rack.index?0x8cbeb6:0x829d69);
+    for(let k=0;k<12;k++)box(g,(k%4-1.5)*.36,.43,(Math.floor(k/4)-1)*.37,.27,.34,.29,rack.index?c.productColor:c.inputColor);
     g.visible=false;list.push(g);
    }
    stocks[rack.index]=list;sign(r,rack.index?c.product.toUpperCase():c.input.toUpperCase(),rack.x,2.3,rack.z+2.91,4.5,.38,0);
   }
-  parkPlantMotion[material]=(queue,first,raw,second,products)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));};
+  const sealed:T.Group[]=[];
+  if(plant.residue){const r=plant.residue;box(root,r.x,.16,r.z,r.w,.32,r.d,0x596365);box(root,r.x,1.2,r.z-r.d/2+.12,r.w,2,.2,0x49585a);
+   for(const side of [-1,1])box(root,r.x+side*(r.w/2-.12),1.2,r.z,.2,2,r.d,0x49585a);
+   sign(root,'VERSIEGELTE RESTSTOFFE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
+   for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.32,r.z+(Math.floor(i/2)-1)*1.07);
+    box(g,0,.45,0,1.26,.9,.92,0xb88a37);box(g,0,.94,0,1.32,.12,.98,0x5c6262);box(g,0,.5,.47,.66,.29,.02,0xe5ce79);g.visible=false;sealed.push(g);}
+  }
+  parkPlantMotion[material]=(queue,first,raw,second,products,residue)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));};
  }
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
  box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.shell=true;
