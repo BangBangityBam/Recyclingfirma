@@ -71,7 +71,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   solid(s.lot,-.2,.4,s.ground);solid(r,-.205,.4,0x526877);
   for(const edge of edges){
    solid(edge,1.3,2.6,steel);
-   block(edge.x+edge.w/2,2.55,edge.z+edge.d/2,edge.w+.06,.23,edge.d+.06,s.paint);
+   block(edge.x+edge.w/2,2.55,edge.z+edge.d/2,edge.w+.06,.23,edge.d+.06,s.paint,true);
   }
   // Mark the portal in both directions. Uprights sit on the road boundary.
   const east=i===2,gate=approach(s);
@@ -83,15 +83,15 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   block(gx,5.42,gz,east?.36:span,1.38,east?span:.36,steel,true);
   const yaw=[0,Math.PI,-Math.PI/2][i];
   for(const f of [1,-1])sign(f>0?s.code+'   '+stages[i].toUpperCase():'ZURÜCK',gx+Math.sin(yaw)*f*.2,5.42,gz+Math.cos(yaw)*f*.2,span-.6,1.32,yaw+(f>0?0:Math.PI));
-  if(webgl)paving(root,s,islands,docks);
+  paving(root,s,islands,docks,webgl);
   buildCampusStorage(root,s,webgl);
   // Continuous markings on the feeder road, including the long approach to C.
   const length=east?r.w:r.d;
   for(const side of [-1,1]){
    const offset=side*(span/2-.55);
-   block(r.x+r.w/2+(east?0:offset),.016,r.z+r.d/2+(east?offset:0),east?length:.2,.02,east?.2:length,s.paint);
+   block(r.x+r.w/2+(east?0:offset),.016,r.z+r.d/2+(east?offset:0),east?length:.2,.02,east?.2:length,s.paint,true);
   }
-  for(let n=1;n<length;n+=3)block(r.x+(east?n:r.w/2),.018,r.z+(east?r.d/2:n),east?1.55:.13,.022,east?.13:1.55,cream);
+  for(let n=1;n<length;n+=3)block(r.x+(east?n:r.w/2),.018,r.z+(east?r.d/2:n),east?1.55:.13,.022,east?.13:1.55,cream,true);
   for(const e of edges){
    const horizontal=e.w>e.d;
    for(let t=1.5;t<Math.max(e.w,e.d);t+=4){

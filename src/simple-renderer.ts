@@ -16,7 +16,7 @@ export class SimpleRenderer {
   scene.updateMatrixWorld();camera.updateMatrixWorld();
   const zoom=h/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5)));
   const gold=new T.Color(0xffcd20);
-  type Face={screen?:HTMLCanvasElement,points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean};
+  type Face={screen?:HTMLCanvasElement,points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean;noStroke?:boolean};
   const list:Face[]=[];
   const a=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]];
   const sides=[[3,2,1,0],[4,5,6,7],[0,4,7,3],[5,1,2,6],[7,6,2,3],[0,1,5,4]];
@@ -45,6 +45,25 @@ export class SimpleRenderer {
    const b=box.boundingBox, sz=b.getSize(new T.Vector3()), center=b.getCenter(new T.Vector3());
    const model=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,obj.matrixWorld);
 
+   if(obj.userData.groundPaint){
+    if(!realCanvas)return;
+    // One plane for an entire district: project its ordered world-plan
+    // polygons without creating scene objects or sorting thousands of
+    // individual pavement meshes. A separate paint pass covers floor
+    // shells but stays beneath all machines, stock, players and vehicles.
+    const ratio=w/(2*zoom),vertical=h/(2*zoom);
+    const cameraPolys=obj.userData.groundPaint as {paint:string;points:T.Vector3[]}[];
+    const normal=new T.Vector3().setFromMatrixColumn(model,2);
+    if(normal.dot(new T.Vector3().setFromMatrixPosition(model))>=0)return;
+    for(let i=0;i<cameraPolys.length;i++){
+     const p=cameraPolys[i],view=p.points.map(v=>v.clone().applyMatrix4(model));
+     if(view.every(v=>v.z>near)||view.every(v=>v.x> -v.z*ratio)||view.every(v=>v.x< v.z*ratio)||
+      view.every(v=>v.y> -v.z*vertical)||view.every(v=>v.y< v.z*vertical))continue;
+     const points=clip(view);if(points.length<3)continue;
+     list.push({points,depth:-i,paint:p.paint,pass:.5,wire:false,noStroke:true});
+    }
+    return;
+   }
    const selected=scene.userData.focus&&(obj===scene.userData.focus||obj.parent===scene.userData.focus);
    if(obj.userData.display){
     const points=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>new T.Vector3(x,y,0).applyMatrix4(model));
@@ -109,7 +128,7 @@ export class SimpleRenderer {
    }
    c.closePath();
    if(face.wire){c.strokeStyle=face.paint;c.stroke();}
-   else{c.fillStyle=face.paint;c.fill();c.strokeStyle=face.paint;c.lineWidth=.45;c.stroke();}
+   else{c.fillStyle=face.paint;c.fill();if(!face.noStroke){c.strokeStyle=face.paint;c.lineWidth=.45;c.stroke();}}
   }
  }
 }
