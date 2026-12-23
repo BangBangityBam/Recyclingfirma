@@ -279,3 +279,73 @@ body:has(#keys[hidden]) #cross[data-grab=yes] {border-color:#74ffb0;background:#
 #yardBeacon{position:absolute;pointer-events:none;transform:translate(-50%,-100%);color:#102844;background:#ffdb68;border:2px solid #102844;border-radius:8px;box-shadow:0 3px 7px #061a3077;padding:.26em .65em;font-weight:900;font-size:clamp(12px,1.1vw,17px);white-space:nowrap}
 #yardBeacon:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:8px solid transparent;border-top-color:#ffdb68}
 #hint[data-terminal=yes]{top:69%;width:max-content;max-width:49%;background:#071e32ed;color:#fff;border:1px solid #68daca;border-radius:9px;padding:.32em .7em}
+
+/* Version 100: tool slots and achievements. */
+.ti-host{position:absolute;left:50%;bottom:max(43px,calc(env(safe-area-inset-bottom) + 33px));transform:translateX(-50%);z-index:3;pointer-events:none;color:#e9f2f5}
+.ti-host[hidden]{display:none!important}
+.ti-bar{display:flex;align-items:flex-end;gap:5px;padding:5px;border:1px solid #7e9caf;background:#102844ed;border-radius:10px;box-shadow:0 3px #07183277;pointer-events:auto;touch-action:none}
+.ti-title{display:none}
+.ti-hot-slots{display:flex;gap:4px}
+.ti-bar button,.ti-dialog button{font:inherit;color:#edf5f7;cursor:pointer;border:1px solid #7e97a8;background:#223d53;border-radius:6px;touch-action:manipulation}
+.ti-bar .ti-slot,.ti-dialog .ti-edit-slot{position:relative;min-width:0;display:grid;place-items:center;gap:1px;padding:6px 3px 4px;line-height:1.1;margin:0}
+.ti-bar .ti-slot{width:clamp(43px,5.8vw,69px);height:59px;font-size:9px}
+.ti-number{position:absolute;top:3px;left:4px;font-size:11px;color:#c1d1dc;font-weight:700}
+.ti-icon svg{display:block;width:27px;height:27px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ti-name{white-space:normal;text-align:center;overflow-wrap:anywhere}
+.ti-state{font-size:8px;line-height:1;color:#8fe4ac}
+.ti-state:empty{display:none}
+.ti-bar .ti-slot.ti-active,.ti-dialog .ti-edit-slot.ti-active{border-color:#ffd36c;background:#574c30;color:#fff1c6;box-shadow:inset 0 0 0 1px #ffd36c}
+.ti-bar .ti-empty,.ti-dialog .ti-empty{background:#1a2e40;color:#b4c6d0}
+.ti-bar .ti-open{width:38px;height:44px;padding:2px;font-weight:700;align-self:center}
+.ti-bar button:focus-visible,.ti-dialog button:focus-visible{outline:2px solid white;outline-offset:2px}
+.ti-dialog{width:min(670px,94vw);max-width:none;max-height:90vh;overflow:auto;color:#edf5f7;background:#122d49;border:2px solid #779aaa;border-radius:12px;padding:1rem;box-shadow:0 10px 40px #06121dbb}
+.ti-dialog::backdrop{background:#081522a8}
+.ti-dialog h2{margin:.1rem 0 .5rem;font-size:1.4rem;color:#ffd36c}
+.ti-instruction{margin:.5rem 0 1rem;font-size:.9rem;line-height:1.45}
+.ti-edit-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ti-dialog .ti-edit-slot{min-height:100px;padding:14px 4px 7px;font-size:.82rem}
+.ti-edit-slot .ti-icon svg{width:35px;height:35px}
+.ti-dialog .ti-edit-slot.ti-pending{outline:3px dashed #ffd36c;outline-offset:1px}
+.ti-dialog .ti-edit-slot .ti-state{font-size:.7rem}
+.ti-feedback{min-height:1.5em;margin:.75rem 0;font-size:.85rem;color:#c0d9df}
+.ti-dialog .ti-close{display:block;margin-left:auto;min-height:44px;padding:.5rem .85rem}
+body.touch .ti-host{bottom:max(12px,env(safe-area-inset-bottom));z-index:3}
+body.touch .ti-bar{gap:3px;padding:3px}
+body.touch .ti-hot-slots{gap:3px}
+body.touch .ti-bar .ti-slot{width:clamp(29px,7vw,49px);height:48px;font-size:7px;padding:3px 1px}
+body.touch .ti-bar .ti-number{font-size:9px;top:2px;left:2px}
+body.touch .ti-bar .ti-icon svg{width:21px;height:21px}
+body.touch .ti-bar .ti-state{font-size:6px}
+body.touch .ti-bar .ti-open{width:32px}
+@media(max-width:450px){body.touch .ti-host{bottom:max(136px,calc(env(safe-area-inset-bottom) + 120px))}.ti-edit-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ti-dialog .ti-edit-slot{min-height:86px}}
+@media(max-height:420px){.ti-dialog{padding:.6rem}.ti-dialog .ti-edit-slot{min-height:80px}.ti-instruction{margin:.2rem 0 .5rem}.ti-feedback{margin:.4rem 0}}
+.achievement-map{--am-bg:#14202a;--am-panel:#202e39;--am-fg:#edf2f4;--am-muted:#b1c0c9;--am-accent:#edab54;--am-green:#7aca9c;color:var(--am-fg);display:grid;gap:.75rem;font:inherit;min-width:0}
+.achievement-map *{box-sizing:border-box}
+.am-scroll{overflow-x:auto;scrollbar-color:#617989 var(--am-bg);border:1px solid #536975;border-radius:12px;background:var(--am-bg)}
+.am-graph{position:relative;width:100%;min-width:610px;height:310px;background-image:linear-gradient(#8299ac17 1px,transparent 1px),linear-gradient(90deg,#8299ac17 1px,transparent 1px);background-size:24px 24px}
+.am-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;fill:none;stroke:#617789;stroke-width:2;stroke-linejoin:round}
+.am-group{position:absolute;top:7px;transform:translateX(-50%);color:#c4d1d9;font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;font-weight:700;white-space:nowrap}
+.achievement-map .am-node{position:absolute;transform:translate(-50%,-50%);border:2px solid #69808e;background:#283b48;color:var(--am-fg);width:62px;height:62px;min-width:0;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 5px var(--am-bg);z-index:1;margin:0}
+.am-node svg{height:32px;width:32px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.am-node-name{position:absolute;top:calc(100% + 6px);width:130px;text-align:center;white-space:normal;font-size:.77rem;line-height:1.18;color:var(--am-fg);font-weight:600;text-shadow:0 1px 3px #071018}
+.am-node-status{position:absolute;right:-7px;bottom:0;border:1px solid #8294a0;border-radius:999px;font-size:.68rem;padding:2px 5px;background:#17232b;line-height:1.15}
+.achievement-map .am-node[data-state="ready"]{border-color:var(--am-accent);color:var(--am-accent)}
+.achievement-map .am-node[data-state="claimed"]{border-color:var(--am-green);color:var(--am-green)}
+.achievement-map .am-node[aria-pressed="true"]{outline:3px solid #f4c276;outline-offset:4px}
+.achievement-map .am-node.am-inspected{background:#415564}
+.achievement-map .am-node:focus-visible,.achievement-map button:focus-visible{outline:3px solid white;outline-offset:4px}
+.am-detail{display:grid;grid-template-columns:1fr auto;gap:.45rem .8rem;background:var(--am-panel);border:1px solid #536975;border-radius:10px;padding:.85rem;min-width:0}
+.am-title,.am-goal,.am-reward,.am-actions{grid-column:1/-1}
+.achievement-map p{margin:0;line-height:1.45}
+.am-title{font-size:1.1rem;color:var(--am-accent)}
+.am-goal{color:var(--am-fg)}
+.am-detail progress{width:100%;height:.75rem;accent-color:var(--am-green);align-self:center}
+.am-progress-text{font-size:.8rem;color:var(--am-muted);align-self:center;text-align:right}
+.am-reward{font-size:.85rem}
+.am-status{font-size:.8rem;color:var(--am-muted)}
+.am-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.achievement-map .am-actions button{min-height:44px;border-radius:6px;padding:.45rem .75rem;border:1px solid #718b9b;background:#334c5e;color:var(--am-fg);cursor:pointer;font:inherit}
+.achievement-map .am-actions .am-claim:not(:disabled){background:#e7a34a;color:#15212a;border-color:#e7a34a;font-weight:700}
+.achievement-map .am-actions button:disabled{opacity:.55;cursor:default}
+@media(max-width:650px){.am-graph{min-width:590px;height:260px}.achievement-map .am-node{width:56px;height:56px}.am-node-name{font-size:.7rem}.am-detail{grid-template-columns:1fr}.am-progress-text{text-align:left}.am-actions button{flex:1}}
+#trackedAchievement{display:block;color:#ffd36c;line-height:1.25;border-top:1px solid #7897b24f;margin-top:5px;padding-top:5px;font-size:.82em}#trackedAchievement[hidden]{display:none}#achievementGraph[hidden],#achievementList[hidden]{display:none!important}#achievements:has(#achievementGraph:not([hidden])){width:min(790px,95vw)}#achievements:has(#achievementGraph:not([hidden]))>section{width:100%;max-width:none}#quickMenu section{min-width:min(280px,86vw)}#tabletOverview{width:min(690px,92vw)}#tabletOverview p{font-size:.88rem}#tabletMachineList{display:grid;gap:6px;margin:10px 0}.tabletMachineRow{display:grid;gap:2px;background:#223d53;border:1px solid #718a9a;border-radius:8px;padding:.55rem}.tabletMachineRow span{font-size:.85rem;color:#d2e5e5}#toolHotbar[hidden],#quickMenuButton[hidden]{display:none!important}

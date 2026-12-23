@@ -7,6 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+  hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -27,9 +28,18 @@ globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerin
 const bundle=esbuild.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src',loader:'ts'},bundle:true,write:false,platform:'browser'}).outputFiles[0].text;
 const mock=new Proxy({}, {get(){return ()=>{};},set(){return true;}});
 function el(tag){
- return {tag,style:{},hidden:false,open:false,classList:{add(){}},children:[],
- append(...x){this.children.push(...x);this.firstElementChild=this.children[0]},replaceChildren(){this.children=[]},getContext:k=>k==='2d'?mock:null,
- addEventListener(){},setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false}};
+ const handlers=new Map();
+ const e={tag,style:{},dataset:{},hidden:false,open:false,className:'',children:[],
+ append(...x){this.children.push(...x);this.firstElementChild=this.children[0]},replaceChildren(...x){this.children=[...x];this.firstElementChild=this.children[0]},
+ getContext:k=>k==='2d'?mock:null,
+ addEventListener(type,fn){if(!handlers.has(type))handlers.set(type,[]);handlers.get(type).push(fn)},
+ fire(type,extra={}){for(const fn of handlers.get(type)||[])fn({preventDefault(){},stopPropagation(){},...extra});this['on'+type]?.({preventDefault(){},...extra});},
+ setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false;this.fire('close')},
+ focus(){this.fire('focus')},
+ querySelectorAll(sel){const out=[];function visit(node){for(const child of node.children||[]){if(sel.startsWith('.')&&child.className?.split(' ').includes(sel.slice(1)))out.push(child);visit(child);}}visit(this);return out;},
+ querySelector(sel){return this.querySelectorAll(sel)[0]??null;}};
+ e.classList={add(v){if(!e.className.split(' ').includes(v))e.className+=' '+v;},toggle(v,enabled){e.className=e.className.split(' ').filter(c=>c&&c!==v).concat(enabled?[v]:[]).join(' ');}};
+ return e;
 }
 // Bootstrap gives the static loading screen a chance to paint, and shows a
 // recovery link if the browser cannot load the main bundle.
@@ -75,17 +85,89 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
 (async()=>{
  const campaign=process.argv[2]==='--campaign';
  const boot=async (storage, random=Math.random, search=context.location.search)=>{
-  const dom=new Map(), queue=[];
+  const dom=new Map(), queue=[], inputEvents=new Map();
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
-  const sandbox={...context,location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId},requestAnimationFrame:fn=>queue.push(fn),
+  const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
   vm.runInNewContext(bundle,sandbox);
   let time=performance.now()+2;
   const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,byId,tick,face};
+  return {runtime:sandbox.inspect,byId,tick,face,key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--v100-tools'){
+  releaseAudio();releaseLateSound();
+  const storage=new Map();
+  const run=await boot(storage,()=>.43,'?playtest=1'),g=run.runtime;
+  run.tick(2);
+  const initial=Array.from(g.toolInventory.slots);assert.equal(initial.filter(Boolean).length,3);
+  run.key('KeyI');assert(run.byId('inventoryDialog').open);
+  const edit=run.byId('inventoryDialog').querySelectorAll('.ti-edit-slot');assert.equal(edit.length,5);
+  edit[0].fire('dragstart');edit[4].fire('dragover');edit[4].fire('drop');
+  const result=initial.slice();[result[0],result[4]]=[result[4],result[0]];
+  assert.deepEqual(Array.from(g.toolInventory.slots),result);
+  run.byId('inventoryDialog').querySelector('.ti-close').fire('click');
+  assert(!run.byId('inventoryDialog').open);
+  const slot=tool=>'Digit'+(result.indexOf(tool)+1);
+  run.key(slot('magnet'));assert(g.state().tool);
+  run.key(slot('tablet'));assert(g.tabletEquipped()&&!g.state().tool);
+  run.key('KeyE');assert(run.byId('tabletOverview').open);assert(!run.byId('shop').open);
+  const rows=run.byId('tabletMachineList').children;
+  assert(rows.length>=7);assert.equal(rows[0].children[0].textContent,'Metallpresse');
+  const money=g.save.cash;run.byId('tabletOverviewClose').onclick();assert.equal(g.save.cash,money);
+  run.key(slot('tablet'));assert(!g.tabletEquipped());
+  run.key('KeyQ');assert(run.byId('quickMenu').open);
+  run.byId('quickAchievements').onclick();assert(run.byId('achievements').open);
+  const nodes=run.byId('achievementGraph').querySelectorAll('.am-node');assert.equal(nodes.length,7);
+  nodes[0].fire('pointerenter');assert(run.byId('achievementGraph').querySelector('.am-goal').textContent);
+  nodes[0].fire('click');assert.equal(g.tracked(),0);
+  run.byId('achievementBack').onclick();assert(!run.byId('trackedAchievement').hidden);
+  let spot=null;
+  for(let z=-4;z<9&&!spot;z+=.5)for(let x=-8;x<9;x+=.5)if(g.trapFloor(x,z)&&g.trapFloor(x,z+1.25)){spot=[x,z];break;}
+  assert(spot);
+  g.pos.set(spot[0],0,spot[1]+1.25);run.face(spot[0],.23,spot[1]);
+  run.key(slot('trap'));run.key('KeyE');assert(g.rats.trapPlacement);
+  const placed=g.rats.trapPlacement;
+  assert(Math.abs(placed.x-spot[0])<.01&&Math.abs(placed.z-spot[1])<.01);
+  const next=await boot(storage,()=>.43,'?playtest=1');const n=next.runtime;
+  assert.deepEqual(Array.from(n.toolInventory.slots),result);assert.equal(n.tracked(),0);
+  assert(n.rats.trapPlacement);
+  n.pos.set(placed.x,0,placed.z+1.25);next.face(placed.x,.23,placed.z);
+  assert(n.trapAimed());next.key(slot('trap'));next.key('KeyE');assert.equal(n.rats.trapPlacement,null);
+  assert.deepEqual(Array.from(n.toolInventory.slots),result);
+  console.log('PASS: V100 connected inventory drag, number selection, tablet read-only machine view, Q achievement graph and hover, tracked HUD, trap placement/reload/collection');
+  return;
+ }
+ if(process.argv[2]==='--rat-retrieval'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,''),g=run.runtime;
+  run.tick(30);
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  // Disable existing loose items so the rat has exactly one intended pickup.
+  for(const item of g.items)if(item.mode==='loose')item.gone=true;
+  const stolen=g.spawn(1,-6.2,7.1,.15);
+  const cash=g.save.cash;g.rats.setTrap(false);g.rats.timer=0;g.rats.next=0;
+  for(let t=0;t<240&&stolen.mode!=='rat';t++)run.tick(1);
+  assert.equal(stolen.mode,'rat');assert(!stolen.body.world);
+  const rat=g.rats.rats[0];
+  run.tick(6);
+  g.pos.set(stolen.mesh.position.x,0,stolen.mesh.position.z+1.4);
+  run.face(stolen.mesh.position.x,stolen.mesh.position.y,stolen.mesh.position.z);
+  g.camera.lookAt(stolen.mesh.position);g.camera.updateMatrixWorld();g.hud();assert.match(run.byId('focusLabel').textContent,/Ratte/);
+  run.byId('view').onpointerdown({pointerType:'mouse',button:2,preventDefault(){}});
+  assert.equal(stolen.mode,'hand');assert.equal(stolen.hand,1);
+  assert(stolen.body.world);assert(g.state().held.includes(stolen));
+  assert.equal(rat.frightened,true);assert.equal(g.rats.carriedLoot().length,0);
+  const decoy=g.spawn(0,rat.root.position.x,rat.root.position.z,.15);
+  run.tick(130);assert.equal(g.rats.rats.length,0);
+  assert.equal(decoy.mode,'loose');
+  assert.equal(g.save.cash,cash);assert.equal(g.rats.steals,0);assert.equal(g.rats.caught,0);
+  run.byId('view').onpointerdown({pointerType:'mouse',button:2,preventDefault(){}});
+  assert.equal(stolen.mode,'loose');assert(stolen.body.world);
+  console.log('PASS: aimed rat cargo right-hand pickup, body restored, fright and no repeat reward, drop');
+  return;
+ }
  if(campaign){releaseAudio();releaseLateSound();return require(process.argv.includes('--walk')?'./walk.cjs':'./campaign.cjs')(boot);}
  if(process.argv[2]==='--pace'){
   releaseAudio();releaseLateSound();
@@ -160,7 +242,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(g.save.cash,a.value+second.value);assert.equal(g.state().volume,0);
  hold(big,'touch');assert.equal(g.state().held[0],big);
  hold(third,'key');assert.equal(g.state().held.length,1);
- key('KeyQ');assert.equal(g.state().held.length,0);
+ key('KeyX');assert.equal(g.state().held.length,0);
  assert(audioPlays.some(n=>n.includes('bin_light')));assert(audioPlays.some(n=>n.includes('press_manual')));
  assert(writes.has('recyclinghalle-01'));
  // Actual pause stops simulation; the settings sliders save without resetting game progress.
@@ -206,12 +288,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  // Upgrade via same visible shop buttons, then confirm automatic pressing.
  g.save.cash=200;g.pos.set(0,0,3);frames(2);key('KeyU');assert(!get('shop').open);
  g.pos.set(-7.35,0,.66);point(-9.25,1.53,.66);key('KeyU');assert(get('shop').open);
- assert(get('upgrades').children.find(b=>b.children[0].textContent.startsWith('Upgrade-Tablet')).disabled);
+ assert(get('upgrades').children.find(b=>b.children[0].textContent.startsWith('Betriebs-Tablet kaufen')).disabled);
  assert.match(roadmap('shopRoadmap','Automatisierung'),/Automatik/);
  const lockedCarton=get('upgrades').children.find(b=>b.children[0].textContent.startsWith('Sortierband'));
  assert(lockedCarton.disabled);assert.match(lockedCarton.children[2].textContent,/Automatikpresse kaufen.*Metall [0-9]+\/8.*Karton 1\/6/);
  const buttons=get('upgrades').children;
- for(const text of ['Magnetwerkzeug','Größerer Trichter','Schnellere Presse','Lebendfalle am Gully','Automatik','Rollwagen','Sortierband','Anlieferhof erweitern']){
+ for(const text of ['Magnetwerkzeug','Größerer Trichter','Schnellere Presse','Platzierbare Lebendfalle','Automatik','Rollwagen','Sortierband','Anlieferhof erweitern']){
   let b=get('upgrades').children.find(b=>b.children[0].textContent.startsWith(text));
   if(text==='Sortierband'){
    assert(b.disabled);b.onclick();assert.equal(g.save.belt,0);
@@ -245,7 +327,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  frames(76);assert(g.state().mag.includes(b));
  const count=audioPlays.filter(n=>n.includes('tick_')).length;
  frames(70);assert.equal(audioPlays.filter(n=>n.includes('tick_')).length,count);
- g.pos.set(0,0,-4);for(const item of g.state().mag)item.body.position.set(0,1.15,-5.3);point(0,.9,-6.2);key('KeyQ');assert(g.state().volume>0);frames(150);
+ g.pos.set(0,0,-4);for(const item of g.state().mag)item.body.position.set(0,1.15,-5.3);point(0,.9,-6.2);key('KeyX');assert(g.state().volume>0);frames(150);
  assert.equal(g.state().volume,0);assert(audioPlays.some(n=>n.includes('press_auto')));
  // Reopening the optional starter card reflects real progress without another payout.
  const beforeGuide=g.save.cash;key('KeyP');get('firstShiftPause').onclick();assert(get('firstShift').open);
@@ -383,7 +465,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  g.utility.driving=false;
  // A rat takes only the offered scrap; check escape and trap recovery.
  for(const enabled of [false,true]){
-  g.rats.rats=[];g.rats.timer=0;g.rats.next=0;g.rats.setTrap(enabled);
+  g.rats.rats=[];g.rats.timer=0;g.rats.next=0;g.rats.setTrap(false);g.rats.setTrap(enabled);
   let take=0,leave=0,restore=0;
   for(let j=0;j<480;j++)g.rats.update(1/60,take?[]:[{x:-6.2,z:7.1,id:0}],()=>{take++;return true;},()=>leave++,()=>{},()=>restore++,()=>{});
   assert.equal(take,1);assert.equal(leave,enabled?0:1);assert.equal(restore,enabled?1:0);
@@ -655,34 +737,21 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  small.runtime.pets.timer=0;small.tick(2);small.runtime.pets.age=18;small.tick(2);
  assert.equal(small.byId('petTitle').textContent,'Haustier auf dem Gelände');
  assert(small.runtime.pets.target.x<10);
- // One physical tablet, no remote upgrade shortcut, fixed placement across reload.
+ // Tablet purchase migrates ownership into the five-slot inventory. No remote upgrade shortcut.
  const tabStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,shift:{...snapshot,items:[]}})]]);
  const tab=await boot(tabStore), tGame=tab.runtime;
  tGame.pos.set(-7.35,0,.66);tab.face(-9.25,1.53,.66);tab.byId('action').onclick();
  assert.equal(tab.byId('shopTitle').textContent,'Upgrade-Bildschirm');
- assert(tab.byId('shopMachines').hidden);
- const buyTablet=tab.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Upgrade-Tablet'));
- assert(buyTablet&&!buyTablet.disabled);const buy=buyTablet.onclick;buy();buy();assert.equal(tGame.save.cash,68);
- tab.byId('close').onclick();assert(tGame.groundTablet.visible&&!tGame.carriedTablet.visible);
- tGame.pos.set(-7.88,0,3.45);tab.face(-7.88,.16,1.98);tab.byId('action').onclick();
- assert(!tGame.groundTablet.visible&&tGame.carriedTablet.visible);assert.equal(tab.byId('drop').textContent,'Ablegen');
- tGame.pos.set(9.38,0,6.8);tGame.aim(0,0);tGame.keys.add('KeyD');tab.tick(58);tGame.keys.clear();assert(tGame.pos.x>12);
- tab.byId('action').onclick();assert.equal(tab.byId('shopTitle').textContent,'Upgrade-Tablet');
- const portableMagnet=tab.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Magnetwerkzeug'));
- portableMagnet.onclick();assert.equal(tGame.save.magnet,1);assert(!tGame.state().tool);
- tab.byId('close').onclick();tab.byId('drop').onclick();assert(tGame.groundTablet.visible&&!tGame.carriedTablet.visible);
- const [tabletX,,tabletZ]=tGame.groundTablet.position.toArray();
- tGame.pos.set(2,0,3);tab.tick(138);tGame.openShop();assert(!tab.byId('shop').open);
- assert.equal(tGame.groundTablet.position.x,tabletX);assert.equal(tGame.groundTablet.position.z,tabletZ);
- const tabAgain=await boot(tabStore), again=tabAgain.runtime;
- assert.equal(again.groundTablet.position.x,tabletX);assert.equal(again.groundTablet.position.z,tabletZ);
- assert(again.groundTablet.visible&&!again.carriedTablet.visible);
- again.pos.set(tabletX,0,tabletZ+1.5);tabAgain.face(tabletX,.16,tabletZ);tabAgain.byId('action').onclick();
- assert(again.carriedTablet.visible&&!again.groundTablet.visible);
- again.pos.set(17.25,0,8.15);tabAgain.tick(140);
- const tabWhileHeld=await boot(tabStore);
- assert(tabWhileHeld.runtime.groundTablet.visible&&!tabWhileHeld.runtime.carriedTablet.visible);
- assert.equal(tabWhileHeld.runtime.groundTablet.position.x,17.25);
+ const buyTablet=tab.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Betriebs-Tablet kaufen'));
+ const buy=buyTablet.onclick;buy();buy();assert.equal(tGame.save.cash,68);
+ tab.byId('close').onclick();assert(!tGame.groundTablet.visible);
+ const tabletSlot=tGame.toolInventory.slots.indexOf('tablet')+1;assert(tabletSlot>0);
+ tGame.selectToolSlot(tabletSlot);assert(tGame.carriedTablet.visible);
+ tGame.pos.set(15,0,8.15);tab.byId('action').onclick();assert(tab.byId('tabletOverview').open);
+ assert(!tab.byId('shop').open);assert.equal(tGame.save.cash,68);
+ tab.byId('tabletOverviewClose').onclick();tab.byId('drop').onclick();assert(!tGame.carriedTablet.visible);
+ const tabAgain=await boot(tabStore);assert.equal(tabAgain.runtime.toolInventory.slots[tabletSlot-1],'tablet');
+ assert(!tabAgain.runtime.groundTablet.visible);
  // Keep all onboard freight while installing the visible larger bed and reloading.
  const wideRows=[3,3,4,2,2].map(n=>['utility',n,31.8,1,6.85]);
  const wideStore=new Map([[saveKey,JSON.stringify({cash:150,utility:1,yard:1,depot:1,shift:{...snapshot,items:wideRows,utility:[46.7,6.85,Math.PI/2]}})]]);
@@ -1729,17 +1798,18 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  cartonToggle(panelRun);assert.equal(panelGame.save.cartonAutoOn,1);
  hallPanel(panelRun);assert.equal(panelRun.byId('machineCartonSwitch').textContent,'Ein');
  panelRun.byId('close').onclick();
- panelGame.pos.set(-7.88,0,3.45);panelRun.face(-7.88,.16,1.98);panelRun.byId('action').onclick();
- assert(panelGame.carriedTablet.visible);
- panelGame.pos.set(16,0,8.15);panelRun.face(16,1.3,6);panelRun.byId('action').onclick();
- assert.equal(panelRun.byId('shopTitle').textContent,'Upgrade-Tablet');
+ // Remote overview cannot modify settings: use the hall panel instead.
+ panelGame.selectToolSlot(panelGame.toolInventory.slots.indexOf('tablet')+1);
+ panelGame.pos.set(16,0,8.15);panelRun.byId('action').onclick();
+ assert(panelRun.byId('tabletOverview').open&&!panelRun.byId('shop').open);
+ panelRun.byId('tabletOverviewClose').onclick();panelRun.byId('drop').onclick();
+ hallPanel(panelRun);
  panelRun.byId('machineRoofSwitch').onclick();panelRun.byId('machineCollectorSwitch').onclick();
  assert.equal(panelGame.save.chuteAutoOn,1);assert.equal(panelGame.save.collectorOn,1);
  assert.equal(panelGame.save.cash,54);
  const staleRoofSwitch=panelRun.byId('machineRoofSwitch').onclick;
- panelRun.byId('close').onclick();panelRun.byId('drop').onclick();assert(!panelGame.carriedTablet.visible);
- staleRoofSwitch();assert.equal(panelGame.save.chuteAutoOn,1);
- panelGame.openShop();assert(!panelRun.byId('shop').open);
+ panelRun.byId('close').onclick();staleRoofSwitch();assert.equal(panelGame.save.chuteAutoOn,1);
+ panelGame.pos.set(16,0,8.15);panelGame.openShop();assert(!panelRun.byId('shop').open);
  const resumedPanel=await boot(panelStore);
  assert.equal(resumedPanel.runtime.save.cash,54);
  hallPanel(resumedPanel);
@@ -1885,10 +1955,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  waitReload.byId('action').onclick();waitReload.tick(135);assert.equal(waitReload.runtime.save.cash,80);
  const pressPaid=await boot(batchStore,()=>.43);pressPaid.tick(240);
  assert.equal(pressPaid.runtime.save.cash,80);assert.equal(pressPaid.runtime.state().load.length,0);
- pressPaid.runtime.pos.set(-7.88,0,3.45);pressPaid.face(-7.88,.16,1.98);pressPaid.byId('action').onclick();
- assert(pressPaid.runtime.carriedTablet.visible);
- pressPaid.runtime.pos.set(15,0,8.15);pressPaid.face(15,1,6);pressPaid.byId('action').onclick();
- assert.equal(pressPaid.byId('shopTitle').textContent,'Upgrade-Tablet');
+ hallPanel(pressPaid);
  pressPaid.byId('machinePressSwitch').onclick();assert.equal(pressPaid.runtime.save.pressBatch,0);
  const restoredDefault=await boot(batchStore);assert.equal(restoredDefault.runtime.save.pressBatch,0);
  // Two genuine pieces travel together; a missing carton leg does not hold
@@ -1983,10 +2050,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(resumeBands.save.builtBeltsPaused,1);assert.equal(resumeBands.save.cash,38);
  assert.equal(resumeBands.helper.load.length,1);assert.equal([...resumeBands.beltBuffers.values()].flatMap(v=>v.queue).length,1);
  assert.equal(resumeBands.items.filter(s=>s.kind===1&&!s.gone).length,1);
- resumeBands.pos.set(-7.88,0,3.45);resumeBand.face(-7.88,.16,1.98);resumeBand.byId('action').onclick();
- assert(resumeBands.carriedTablet.visible);
- resumeBands.pos.set(15,0,8.15);resumeBand.face(15,1,6);resumeBand.byId('action').onclick();
- assert.equal(resumeBand.byId('shopTitle').textContent,'Upgrade-Tablet');
+ hallPanel(resumeBand);
  resumeBand.byId('machineBuiltSwitch').onclick();assert.equal(resumeBands.save.builtBeltsPaused,0);
  assert.equal(resumeBand.byId('machineBuiltSwitch').textContent,'Pausieren');resumeBand.byId('close').onclick();
  // Two pieces worth $5 each and one worth $6, in addition to the prior $38.

@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const mod={exports:{}};
+new Function('module',require('esbuild').buildSync({entryPoints:[require('node:path').join(__dirname,'../src/tool-inventory-ui.ts')],bundle:true,platform:'node',write:false}).outputFiles[0].text)(mod);
+const {slotLabel,validSwap}=mod.exports;
+assert.equal(slotLabel(null),'Leer');
+assert.equal(slotLabel('magnet'),'Magnetpistole');
+assert.equal(slotLabel('tablet',true),'Tablet');
+assert.equal(slotLabel('trap',true),'Rattenfalle · Aufgestellt');
+assert(validSwap(1,5)&&validSwap(5,1));
+assert(!validSwap(0,2)&&!validSwap(1,6)&&!validSwap(1,1)&&!validSwap('1',2)&&!validSwap(2.5,3));
+console.log('PASS inventory UI labels, deployed trap, and swap validation');

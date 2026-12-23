@@ -14,7 +14,7 @@ Mit `?playtest=1` steht ein getrennter Spielstand mit freigeschalteter Ausrüstu
   die Tasten L und R. Eine leere Hand greift oder entnimmt ein Teil. Eine
   belegte Hand legt nur ihr eigenes Teil ab. Bei zwei kleinen Teilen bleibt
   die andere Hand belegt. Direkt anvisierte Teile haben Vorrang. Beim Zielen
-  auf den Behälter werden Fehlwürfe bevorzugt. Q wirft die gesamte Ladung.
+  auf den Behälter werden Fehlwürfe bevorzugt. Shift+Q oder X wirft die gesamte Ladung; Q öffnet beim Gehen das Schnellmenü.
 - Am Bandpuffer direkt auf das gewünschte Teil zielen. Die Werkbank verarbeitet
   per Handtaste ein einzelnes Metallteil, mit E die passende Ladung.
 - Die Kartonbox lässt sich ab einem Teil mit E oder „Band starten“ bedienen.
@@ -32,6 +32,10 @@ Mit `?playtest=1` steht ein getrennter Spielstand mit freigeschalteter Ausrüstu
   und Stahl, die Krallen greifen Sperrgut. Beim Öffnen über der leeren Ladefläche
   bleibt der seitliche Versatz auf der Ladefläche erhalten. Zum Entladen muss
   das Fahrzeug stillstehen. Vor dem Aussteigen die Last ablegen.
+
+### Werkzeuge, Ratten und Erfolge
+
+Die fünf Werkzeugplätze sind frei belegbar (I bzw. Inventar, per Ziehen oder Antippen tauschen). 1–5 wählen, erneutes Wählen verstaut das Werkzeug. Mit der ausgewählten Falle E oder Linksklick auf freiem Boden; zum Einsammeln anvisieren. Ratten tragen Teile sichtbar im Maul: mit einer freien Hand direkt anvisieren und greifen. Das Tablet zeigt Betriebszustände und Füllstände, Upgrades bleiben am Bildschirm. Q → Erfolge: einen Knoten auswählen, um das Ziel oben links zu verfolgen; eine verfügbare Belohnung sammelt alle fertigen Erfolge ein.
 
 ### Manufacturing and payout
 Small materials start as hands-on work. Later, the collector and player-built
