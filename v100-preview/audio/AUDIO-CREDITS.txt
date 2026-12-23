@@ -22,3 +22,10 @@ Music: "Backed Vibes" by Kevin MacLeod (incompetech.com).
 Source: https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100422
 License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
 Changes: compressed to 96 kb/s MP3 for the game; no composition edits.
+
+Additional V100.18 music tracks by Kevin MacLeod (incompetech.com):
+"Bossa Antigua" — https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069
+"Lobby Time" — https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054
+"Funkorama" — https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474
+License for these tracks: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Original recordings downloaded from Incompetech's royalty-free MP3 directory. Changes: level-matched for background playback and encoded as 96 kb/s stereo MP3. No composition edits.
