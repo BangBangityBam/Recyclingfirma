@@ -67,3 +67,13 @@ console.log('PASS: legacy rows retained, lock states, upgrade purchase, deployme
  ui.render({...base,frameworkRevenue:90,frameworks:[{...base.frameworks[0],state:'complete',goals:[{...base.frameworks[0].goals[0],done:16}]}]});assert(text(mount).includes('Erhaltene Rahmenprämien: $90'));assert(!find(mount,'Großauftrag annehmen'));
  console.log('PASS dedicated framework tab, goal progress, active offer badge, pause and completed reward UI');
 }
+{
+ const mount=new Element('div');let chosen,removed;
+ const ui=new CustomerJobUI(mount,{accept:()=>true,reject:()=>true,buy:()=>true,queue:id=>{chosen=id;return true;},cancelQueued:id=>{removed=id;return true;},dispatch:()=>true});
+ const one={...offers[0],queueAllowed:true,driverReward:45},two={...offers[1],queueAllowed:false,driverReward:129};
+ ui.render({offers:[one,two],active:null,business:[],manualCompleted:0,autoCompleted:0,driverQueue:[{...one,id:'pending'}],driverQueueLimit:3,driverQueueStatus:'Fahrer wartet auf freie Abfahrt am Depot.'});
+ assert(text(mount).includes('1 / 3 vorgemerkt'));assert(text(mount).includes('wartet auf freie Abfahrt'));
+ const controls=descendants(mount).filter(n=>n.tag==='button'&&n.textContent==='Für Fahrer vormerken');assert.equal(controls.length,2);assert(!controls[0].disabled&&controls[1].disabled);
+ controls[0].click();assert.equal(chosen,one.id);find(mount,'Vormerkung entfernen').click();assert.equal(removed,'pending');
+ console.log('PASS disposition status, ordered pending list, reserve/cancel buttons and disabled full queue');
+}

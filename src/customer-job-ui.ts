@@ -5,18 +5,18 @@ import {ROAD_VEHICLES as ROAD_SPEEDS} from './road-fleet';
 // Self-contained Auftragstafel extension. Does not own contracts, money or saves.
 export type ContractId=string;
 export type CustomerSite={id:string,name:string,x:number,z:number,roadZ?:number};
-export type CustomerOffer={id:ContractId,site:string,material:string,amount:number,vehicle:string,reward:number,distanceKm:number,acceptAllowed?:boolean,acceptReason?:string,dispatchAllowed?:boolean,dispatchReason?:string,driverReward?:number;frameworkMatch?:boolean};
+export type CustomerOffer={id:ContractId,site:string,material:string,amount:number,vehicle:string,reward:number,distanceKm:number,acceptAllowed?:boolean,acceptReason?:string,dispatchAllowed?:boolean,dispatchReason?:string,driverReward?:number;frameworkMatch?:boolean;queueAllowed?:boolean};
 export type CustomerActive=CustomerOffer & {phase:'accepted'|'loaded'|'return'|'paid'};
 export type CustomerDriverJob=CustomerOffer & {duration:number,remaining:number,netReward:number,phase?:'outbound'|'loading'|'returning'|'unloading',progress?:number};
 export type BusinessChoice={id:string,label:string,detail:string,owned:boolean,allowed:boolean,cost:number,reason?:string,actionLabel?:string,actionEnabled?:boolean,actionKey?:string};
 export type CustomerJobView={
  offers:readonly CustomerOffer[],active:CustomerActive|null,driverJob?:CustomerDriverJob|null,business:readonly BusinessChoice[],
  sites?:readonly CustomerSite[],manualCompleted:number,autoCompleted:number,
- frameworks?:FrameworkView[],frameworkRevenue?:number,lockedReason?:string,automationStatus?:string,lastPaid?:string
+ frameworks?:FrameworkView[],frameworkRevenue?:number,driverQueue?:CustomerOffer[],driverQueueLimit?:number,driverQueueStatus?:string,lockedReason?:string,automationStatus?:string,lastPaid?:string
 };
 export type CustomerJobActions={
  accept:(id:ContractId)=>boolean,reject:(id:ContractId)=>boolean,
- buy:(key:string)=>boolean,framework?:(id:FrameworkId|null)=>boolean,dispatch?:(id:ContractId)=>boolean,action?:(key:string)=>boolean
+ buy:(key:string)=>boolean,framework?:(id:FrameworkId|null)=>boolean,queue?:(id:ContractId)=>boolean,cancelQueued?:(id:ContractId)=>boolean,dispatch?:(id:ContractId)=>boolean,action?:(key:string)=>boolean
 };
 const defaultSites:readonly CustomerSite[]=[
  {id:'residential',name:'Wohngebiet',x:400,z:-65},
@@ -202,6 +202,12 @@ export class CustomerJobUI{
     node('p','customer-meta',driverPhase+' · noch '+clock+' min'),progress,node('p','customer-caption','Auszahlung nach Rückkehr, abzüglich Fahrerlohn.'));
    this.content.append(card);
   }
+  if(view.driverQueueLimit&&this.actions.queue&&this.actions.cancelQueued){
+   const pending=view.driverQueue??[],queueCard=node('article','customer-card'),header=node('header');
+   header.append(node('strong','','Fahrer-Disposition'),node('span','customer-value',pending.length+' / '+view.driverQueueLimit+' vorgemerkt'));queueCard.append(header,node('span','customer-meta',view.driverQueueStatus??'Vorgemerkte Aufträge werden nacheinander bei freiem Fahrer und Depot gestartet.'));
+   for(const [i,o] of pending.entries()){const row=node('div','customer-card');row.append(node('strong','',(i+1)+'. '+siteName(o.site)),node('span','customer-meta',o.amount+' × '+info(o)+' · '+vehicle(o)+' · '+money(o.driverReward??Math.floor(o.reward*.6))+' netto'),button('Vormerkung entfernen',()=>this.invoke(()=>this.actions.cancelQueued!(o.id),'Auftrag ist bereits gestartet oder nicht mehr vorgemerkt.')));queueCard.append(row);}
+   this.content.append(queueCard);
+  }
   if(!view.offers.length&&!view.lockedReason)this.content.append(node('p','customer-caption','Momentan keine offenen Kundenangebote.'));
   for(const offer of view.offers){
    const card=node('article','customer-card'),head=node('header'),controls=node('div','customer-buttons');
@@ -214,9 +220,10 @@ export class CustomerJobUI{
    if(this.actions.dispatch){
     const blocked=!!view.lockedReason||!!view.driverJob||offer.dispatchAllowed!==true;
     if(typeof offer.driverReward==='number')card.append(node('div','customer-meta','Erlös mit Fahrer: '+money(offer.driverReward)+' netto'));
-    if(blocked)card.append(node('span','customer-warning',view.driverJob?'Der Fahrer erledigt bereits einen Kundenauftrag.':offer.dispatchReason??view.lockedReason??'Vertragsfahrer noch nicht verfügbar.'));
+    if(blocked)card.append(node('span','customer-warning',view.driverJob?'Der Fahrer erledigt bereits einen Kundenauftrag.':view.driverQueue?.length?'Vorgemerkte Aufträge haben Vorrang.':offer.dispatchReason??view.lockedReason??'Vertragsfahrer noch nicht verfügbar.'));
     controls.append(button('Fahrer losschicken',()=>this.invoke(()=>this.actions.dispatch!(offer.id),'Fahrer kann diesen Auftrag aktuell nicht übernehmen.'),blocked,'customer-delegate'));
    }
+   if(this.actions.queue&&view.driverQueueLimit)controls.append(button('Für Fahrer vormerken',()=>this.invoke(()=>this.actions.queue!(offer.id),'Keine freie Vormerkung verfügbar.'),offer.queueAllowed!==true,'customer-delegate'));
    controls.append(button('Ablehnen',()=>this.invoke(()=>this.actions.reject(offer.id),'Angebot nicht mehr verfügbar.'),!!view.lockedReason));
    card.append(controls);this.content.append(card);
   }

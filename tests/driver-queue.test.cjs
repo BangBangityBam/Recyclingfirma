@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+const api={exports:{}};new Function('module','require',esbuild.buildSync({entryPoints:['src/endgame.ts'],bundle:true,platform:'node',write:false}).outputFiles[0].text)(api,require);
+const {Endgame,DRIVER_QUEUE_CAPACITY}=api.exports;
+let e=new Endgame();e.purchase('roadLicense',999,true);assert(!e.driverQueueEnabled);assert(!e.enqueue(e.offers[0].id));
+e=new Endgame(undefined,true);const [manual,a,b,c]=e.offers;assert(e.accept(manual.id,manual.vehicle));
+for(const o of [a,b,c])assert(e.enqueue(o.id));
+assert.equal(DRIVER_QUEUE_CAPACITY,3);assert.deepEqual(e.driverQueue.map(x=>x.id),[a.id,b.id,c.id]);assert.equal(e.offers.length,0);assert.equal(e.driverNetReward(a.id),Math.floor(a.reward*.6));assert(!e.dispatch(a.id));assert(!e.startQueued(false));assert(!e.driverJob);
+e.tick(60);assert.equal(e.offers.length,0);e.tick(15);assert(e.offers.length>0);assert(!e.enqueue(e.offers[0].id));assert(!e.canDispatch(e.offers[0].id));
+assert(e.cancelQueued(b.id));assert(!e.cancelQueued(b.id));assert.deepEqual(e.driverQueue.map(x=>x.id),[a.id,c.id]);assert(!e.offers.some(o=>o.id===b.id));
+e=new Endgame(e.snapshot(),true);assert.equal(e.active.id,manual.id);assert.equal(e.nextQueued.id,a.id);
+assert(e.startQueued(true));assert.equal(e.driverJob.id,a.id);assert.equal(e.nextQueued.id,c.id);assert(!e.startQueued(true));assert(!e.cancelQueued(a.id));assert.equal(e.tickDriver(60,false),0);
+const first=e.driverJob;assert.equal(e.driverCompleted,0);let cash=0;while(e.driverJob)cash+=e.tickDriver(1,true);assert.equal(cash,first.netReward);assert.equal(e.driverCompleted,1);assert.equal(e.nextQueued.id,c.id);
+e=new Endgame(e.snapshot(),true);assert(!e.driverJob);assert.equal(e.nextQueued.id,c.id);assert(e.startQueued(true));const second=e.driverJob;e.tickDriver(1,true);const remaining=e.driverJob.remaining;e=new Endgame(e.snapshot(),true);assert.equal(e.driverJob.remaining,remaining);while(e.driverJob)cash+=e.tickDriver(1,true);assert.equal(cash,first.netReward+second.netReward);assert.equal(e.driverRevenue,cash);assert.equal(e.driverCompleted,2);assert.equal(e.tickDriver(60,true),0);assert.equal(e.active.id,manual.id);assert.equal(e.driverQueue.length,0);
+const old=e.snapshot();delete old.driverQueue;assert.equal(new Endgame(old,true).driverRevenue,cash);assert.equal(new Endgame(old,true).active.id,manual.id);
+const invalid=e.snapshot();invalid.driverQueue=[{serial:manual.id.split('-')[1],template:0},{...invalid.active}];const restored=new Endgame(invalid,true);assert.equal(restored.active.id,manual.id);assert.equal(restored.driverRevenue,cash);assert.equal(restored.driverQueue.length,0);
+console.log('PASS queue gate/capacity/FIFO, duplicate reservation, cancellation, timed refresh, blocked starts, reload, independent manual cargo and unique real driver receipts');

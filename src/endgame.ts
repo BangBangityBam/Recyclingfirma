@@ -55,15 +55,16 @@ const templates:readonly Template[]=[
 const VEHICLES=['van','tow','flatbed','truck'] as const;
 const VEHICLE_UPGRADES=['tow','flatbed','truck'] as const;
 const MAX_OFFERS=4,REFRESH_SECONDS=75,MANUAL_LIMIT=1_000_000,REVENUE_LIMIT=1_000_000_000;
+export const DRIVER_QUEUE_CAPACITY=3;
 export const AUTO_ROUTE_SECONDS=180;
 export const AUTO_ROUTE_REWARD=42;
 export type SavedOffer={serial:number,template:number};
 export type EndgameSave={v:1,roadLicense:boolean,vehicles:RoadVehicleId[],satellite:boolean,driver:boolean,autoRoute:boolean,automationEnabled:boolean,
  manualCompleted:number,manualRevenue:number,autoCompleted:number,autoRevenue:number,autoRemaining:number,refreshRemaining:number,
- driverCompleted:number,driverRevenue:number,driverJob?:SavedOffer&{remaining:number},
+ driverCompleted:number,driverRevenue:number,driverJob?:SavedOffer&{remaining:number},driverQueue:SavedOffer[],
  serial:number,cursor:number,offers:SavedOffer[],active?:SavedOffer&{phase:ActiveContract['phase']}};
 const defaultState=():EndgameSave=>({v:1,roadLicense:false,vehicles:[],satellite:false,driver:false,autoRoute:false,automationEnabled:false,
- manualCompleted:0,manualRevenue:0,autoCompleted:0,autoRevenue:0,driverCompleted:0,driverRevenue:0,autoRemaining:AUTO_ROUTE_SECONDS,refreshRemaining:0,serial:0,cursor:0,offers:[]});
+ manualCompleted:0,manualRevenue:0,autoCompleted:0,autoRevenue:0,driverCompleted:0,driverRevenue:0,autoRemaining:AUTO_ROUTE_SECONDS,refreshRemaining:0,serial:0,cursor:0,offers:[],driverQueue:[]});
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
 const seconds=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=max;
 const cloneOffer=(p:SavedOffer)=>({serial:p.serial,template:p.template});
@@ -86,7 +87,7 @@ function fromSave(raw:unknown,playtest:boolean):EndgameSave{
   !playtest&&((r.satellite&&r.manualCompleted<4)||(r.driver&&r.manualCompleted<3)||(r.autoRoute&&r.manualCompleted<5)))return blank;
  const s:EndgameSave={v:1,roadLicense:r.roadLicense,vehicles:[...r.vehicles],satellite:r.satellite,driver:r.driver,autoRoute:r.autoRoute,automationEnabled:r.automationEnabled,
   manualCompleted:r.manualCompleted,manualRevenue:r.manualRevenue,autoCompleted:r.autoCompleted,autoRevenue:r.autoRevenue,driverCompleted:r.driverCompleted??0,driverRevenue:r.driverRevenue??0,autoRemaining:r.autoRemaining,
-  refreshRemaining:r.refreshRemaining,serial:r.serial,cursor:r.cursor,offers:[]};
+  refreshRemaining:r.refreshRemaining,serial:r.serial,cursor:r.cursor,offers:[],driverQueue:[]};
  const ids=new Set<number>(),usedTemplates=new Set<number>();
  const valid=(p:unknown):p is SavedOffer=>{
   if(!p||typeof p!=='object')return false;
@@ -100,6 +101,9 @@ function fromSave(raw:unknown,playtest:boolean):EndgameSave{
   s.driverJob={...cloneOffer(r.driverJob),remaining:r.driverJob.remaining};
  }
  for(const p of r.offers){if(!valid(p))return blank;s.offers.push(cloneOffer(p));}
+ // Queue is an optional extension. Reject malformed or duplicate queue
+ // entries without invalidating pre-existing offers, active cargo or jobs.
+ if(s.satellite&&s.driver&&Array.isArray(r.driverQueue)&&r.driverQueue.length<=DRIVER_QUEUE_CAPACITY)for(const p of r.driverQueue)if(valid(p))s.driverQueue.push(cloneOffer(p));
  return s;
 }
 export class Endgame{
@@ -112,7 +116,7 @@ export class Endgame{
   if(this.state.roadLicense&&!this.state.offers.length&&!this.state.active&&!this.state.refreshRemaining)this.refreshOffers();
  }
  snapshot():EndgameSave{
-  const s=this.state;return {...s,vehicles:[...s.vehicles],offers:s.offers.map(cloneOffer),active:s.active?{...s.active}:undefined,driverJob:s.driverJob?{...s.driverJob}:undefined};
+  const s=this.state;return {...s,vehicles:[...s.vehicles],offers:s.offers.map(cloneOffer),driverQueue:s.driverQueue.map(cloneOffer),active:s.active?{...s.active}:undefined,driverJob:s.driverJob?{...s.driverJob}:undefined};
  }
  get roadLicense(){return this.state.roadLicense;}
  get vehicles():readonly RoadVehicleId[]{return this.state.vehicles.slice();}
@@ -126,6 +130,9 @@ export class Endgame{
  get manualRevenue(){return this.state.manualRevenue;}
  get driverCompleted(){return this.state.driverCompleted;}
  get driverRevenue(){return this.state.driverRevenue;}
+ get driverQueueEnabled(){return this.state.satellite&&this.state.driver;}
+ get driverQueue():ContractOffer[]{return this.state.driverQueue.map(offer);}
+ get nextQueued():ContractOffer|null{const p=this.state.driverQueue[0];return p?offer(p):null;}
  get driverJob():DriverJob|null{
   const j=this.state.driverJob;if(!j)return null;
   const o=offer(j),duration=jobDuration(j.template);
@@ -166,17 +173,34 @@ export class Endgame{
   s.active={...s.offers.splice(p,1)[0],phase:'accepted'};s.refreshRemaining=REFRESH_SECONDS;return true;
  }
  driverNetReward(id:string){
-  const p=this.state.offers.find(o=>'customer-'+o.serial===id);
+  const p=[...this.state.offers,...this.state.driverQueue].find(o=>'customer-'+o.serial===id);
   return p?driverNetReward(templates[p.template].reward):0;
  }
  canDispatch(id:string){
   const s=this.state,p=s.offers.find(p=>'customer-'+p.serial===id);
-  return s.driver&&!s.driverJob&&!!p&&eligible(templates[p.template],s);
+  return s.driver&&!s.driverJob&&!s.driverQueue.length&&!!p&&eligible(templates[p.template],s);
  }
  dispatch(id:string){
   if(!this.canDispatch(id))return false;
   const s=this.state,i=s.offers.findIndex(p=>'customer-'+p.serial===id),p=s.offers.splice(i,1)[0];
   s.driverJob={...p,remaining:jobDuration(p.template)};s.refreshRemaining=REFRESH_SECONDS;return true;
+ }
+ canQueue(id:string){
+  const s=this.state,p=s.offers.find(o=>'customer-'+o.serial===id);
+  return this.driverQueueEnabled&&s.driverQueue.length<DRIVER_QUEUE_CAPACITY&&!!p&&eligible(templates[p.template],s);
+ }
+ enqueue(id:string){
+  if(!this.canQueue(id))return false;
+  const s=this.state,i=s.offers.findIndex(p=>'customer-'+p.serial===id);
+  s.driverQueue.push(s.offers.splice(i,1)[0]);s.refreshRemaining=REFRESH_SECONDS;return true;
+ }
+ cancelQueued(id:string){
+  const s=this.state,i=s.driverQueue.findIndex(p=>'customer-'+p.serial===id);
+  if(i<0)return false;s.driverQueue.splice(i,1);s.refreshRemaining=REFRESH_SECONDS;return true;
+ }
+ startQueued(canStart:boolean){
+  const s=this.state;if(canStart!==true||!this.driverQueueEnabled||s.driverJob||!s.driverQueue.length)return false;
+  const p=s.driverQueue.shift()!;s.driverJob={...p,remaining:jobDuration(p.template)};return true;
  }
  tickDriver(dt:number,canAdvance:boolean){
   const s=this.state,j=s.driverJob;
@@ -235,6 +259,7 @@ export class Endgame{
   const s=this.state,used=new Set(s.offers.map(p=>p.template));
   if(s.active)used.add(s.active.template);
   if(s.driverJob)used.add(s.driverJob.template);
+  for(const p of s.driverQueue)used.add(p.template);
   // Optional framework can prefer at most one slot during normal timed
   // refresh. No instant offers and no separate refresh/reward mechanism.
   const wanted=(t:Template)=>this.focus.some(g=>g.site===t.site&&g.material===t.material);
