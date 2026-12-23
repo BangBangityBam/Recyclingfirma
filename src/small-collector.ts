@@ -1,11 +1,22 @@
 import * as T from 'three';
 import {HALL} from './hall';
 import {BELT_IN} from './sorter';
+import {factoryModel} from './factory-art';
+import {cargoBounds} from './cargo-layout';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export const COLLECTOR_CONTROL={x:7.35,z:-8.91};
 export const COLLECTOR_PRICES=[65,65,65,65,35] as const;
 const parking=[[5.42,-9.63],[7.1,-10.6],[8.7,-10.6],[7.1,-12.3],[8.7,-12.3]];
 const colors=[0x16b4ae,0xff9f21,0x598bff,0xe6677d,0xab81ef];
+// Canvas fallback uses a low-triangle round tyre rather than projecting
+// all 856 triangles of the shared truck wheel twenty times on a weak PC.
+const lowTyre=new T.CylinderGeometry(.145,.145,.17,12).rotateZ(Math.PI/2);
+const rubber=new T.Color(0x303b41),hub=new T.Color(0x78878a),tireColors:number[]=[];
+const normals=lowTyre.getAttribute('normal');
+for(let i=0;i<normals.count;i++){const c=Math.abs(normals.getX(i))>.7?hub:rubber;tireColors.push(c.r,c.g,c.b);}
+lowTyre.setAttribute('color',new T.Float32BufferAttribute(tireColors,3));
+const lowTyreMaterial=new T.MeshLambertMaterial({vertexColors:true});
+const lowTyreFallback=new T.MeshLambertMaterial({color:rubber});
 type Point={x:number,z:number};
 type Clear=(x:number,z:number)=>boolean;
 export type Goal<S>=Point & {key:object,valid:()=>boolean,take:()=>S|null};
@@ -71,6 +82,11 @@ export class SmallCollector<S extends Load>{
  readonly cart=new T.Group();
  readonly point=new T.Vector3();
  private lamp:T.Mesh;
+ private wheels:{side:number,pivot:T.Group}[]=[];
+ private readonly lampMaterial=new T.MeshBasicMaterial({color:0xffc45c});
+ private readonly cargoOffset=new T.Vector3();
+ private cargoMesh:T.Object3D|null=null;
+ private lampState=0;
  private route:Point[]=[];
  private goal:Goal<S>|null=null;
  private retry=0;
@@ -78,22 +94,41 @@ export class SmallCollector<S extends Load>{
  load:S|null=null;
  state='Abgestellt';
  get claim(){return this.goal?.key;}
- constructor(scene:T.Scene,box:Shape,readonly id:number){
+ constructor(scene:T.Scene,box:Shape,readonly id:number,webgl=true){
   scene.add(this.root);this.root.add(this.cart);
   const [x,z]=parking[id];this.point.set(x,0,z);this.cart.position.copy(this.point);
   this.retry=.13*id;
   const paint=colors[id],frame=new T.Group();this.cart.add(frame);
-  box(frame,0,.22,0,.86,.24,1.13,0x203d4d);
-  box(frame,0,.43,0,.84,.23,1.02,paint);
-  box(frame,0,.57,.06,.69,.09,.7,0x304652);
-  box(frame,0,.45,-.52,.66,.18,.06,0x102731);
+  // Low-profile industrial AMR: recessed wheels, wraparound bumper,
+  // sensor array and a load tray. Keep the original collision footprint.
+  box(frame,0,.22,0,.84,.23,1.12,0x203d4d);
+  box(frame,0,.39,0,.84,.23,1.02,paint);
+  box(frame,0,.535,.05,.72,.10,.76,0x344b56);
+  box(frame,0,.57,.05,.68,.09,.73,0x667a7e);
+  for(let j=0;j<5;j++)box(frame,0,.619,-.23+j*.14,.61,.008,.045,0x374b53);
+  box(frame,0,.29,-.546,.81,.16,.075,0x243641);
+  box(frame,0,.29,.546,.81,.16,.075,0x243641);
+  box(frame,0,.425,-.525,.60,.14,.065,0x142b38);
   for(const side of [-1,1]){
-   box(frame,side*.19,.46,-.56,.105,.063,.035,0x97f6ff);
+   box(frame,side*.20,.43,-.563,.105,.065,.035,0x97f6ff);
    box(frame,side*.38,.61,.08,.072,.16,.78,paint);
-   for(const z of [-.32,.31])box(frame,side*.45,.12,z,.19,.24,.28,0x293536);
+   box(frame,side*.41,.31,0,.058,.21,.32,0x1b303e);
+   for(const z of [-.32,.31]){
+    const pivot=new T.Group();pivot.position.set(side*.45,.145,z);this.cart.add(pivot);
+    if(webgl)factoryModel(pivot,'car-wheel-truck',0,-.145,0,.17,.29,.29,side<0?Math.PI:0,0x303d43);
+    else{const wheel=new T.Mesh(lowTyre,lowTyreMaterial);wheel.userData.fallbackMaterial=lowTyreFallback;pivot.add(wheel);}
+    this.wheels.push({side,pivot});
+    box(frame,side*.415,.30,z,.21,.077,.37,paint);
+   }
   }
+  // Sensor housing and two visible LED apertures at the front.
+  box(frame,0,.52,-.405,.32,.12,.18,0x243641);
+  box(frame,0,.526,-.505,.23,.055,.027,0x83dce1);
   for(let j=0;j<=id;j++)box(frame,(j-id*.5)*.115,.43,.52,.07,.12,.028,0xf8f0da);
-  this.lamp=box(this.cart,0,.59,-.41,.26,.08,.12,0xffe066);
+  this.lamp=box(this.cart,0,.643,-.422,.20,.077,.10,0xffe066);
+  this.lamp.material=this.lampMaterial;
+  this.lamp.name='Roboter · Betriebsleuchte';
+
  }
  position(x:number,z:number,yaw:number,height:number){
   if(!inside(x,z))return;
@@ -102,11 +137,22 @@ export class SmallCollector<S extends Load>{
  restore(load:S){this.load=load;this.placeLoad();}
  private placeLoad(){
   if(!this.load)return;
-  this.load.mesh.position.copy(this.point);this.load.mesh.position.y+=.76;
-  this.load.mesh.rotation.set(.1,this.cart.rotation.y,0);
+  const mesh=this.load.mesh;
+  if(this.cargoMesh!==mesh){
+   const bounds=cargoBounds(mesh),center=bounds.getCenter(new T.Vector3());
+   this.cargoOffset.set(-center.x,.624-bounds.min.y,.05-center.z);
+   this.cargoMesh=mesh;
+  }
+  const yaw=this.cart.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw),p=this.cargoOffset;
+  mesh.position.set(this.point.x+cos*p.x+sin*p.z,this.point.y+p.y,this.point.z-sin*p.x+cos*p.z);
+  mesh.rotation.set(0,yaw,0);
  }
  update(dt:number,enabled:boolean,height:(x:number,z:number)=>number,clear:Clear,search:(pile:boolean)=>Goal<S>[],deliver:(item:S)=>boolean){
   this.lamp.visible=enabled;
+  // No flashing while idle or disabled. Busy / loaded / blocked states are
+  // readable with distinct colors, without introducing new light sources.
+  const signal=enabled?(this.state==='Wartet auf freien Weg'||this.state==='Sortierband voll'?0xffa72f:this.load?0x55e9ac:0x78cdf4):0x697d82;
+  if(signal!==this.lampState){this.lampMaterial.color.setHex(signal);this.lampState=signal;}
   if(!enabled){
    this.state=this.load?'Pausiert mit Ladung':'Aus';this.goal=null;this.route.length=0;return;
   }
@@ -145,7 +191,11 @@ export class SmallCollector<S extends Load>{
    return;
   }
   this.stuck=0;this.state=this.load?'Zum Sortierband':'Zum Schrott';
-  this.position(x,z,Math.atan2(-dx,-dz),height(x,z));this.placeLoad();
+  const yaw=Math.atan2(-dx,-dz),oldYaw=this.cart.rotation.y;
+  const turn=Math.atan2(Math.sin(yaw-oldYaw),Math.cos(yaw-oldYaw));
+  const travel=Math.hypot(x-this.point.x,z-this.point.z);
+  for(const {side,pivot} of this.wheels)pivot.rotation.x=(pivot.rotation.x-(travel+side*.45*turn)/.145)%(Math.PI*2);
+  this.position(x,z,yaw,height(x,z));this.placeLoad();
   if(t===1)this.route.shift();
  }
 }

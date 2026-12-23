@@ -881,7 +881,7 @@ const sorter=new Sorter<Scrap>(scene,box);sorter.root.visible=!!save.belt;
 const robots:SmallCollector<Scrap>[]=[];
 function syncFleet(){
  while(robots.length<Math.max(1,save.collector)){
-  const bot=new SmallCollector<Scrap>(scene,box,robots.length);
+  const bot=new SmallCollector<Scrap>(scene,box,robots.length,fullHall);
   // A previous purchase may still be passing through the new parking spot.
   for(let row=0;row<6&&robots.some(other=>other.point.distanceTo(bot.point)<1.5);row++){
    bot.position(8.7,-14-row*1.6,0,0);
@@ -1281,7 +1281,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.12';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.13';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

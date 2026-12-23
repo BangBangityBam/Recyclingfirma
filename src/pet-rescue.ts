@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {AnimalArt} from './animal-art';
+import {RescueOwnerArt} from './rescue-owner';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 const spots=[
  {area:'in der Recyclinghalle',points:[[-8.5,-8.7],[-8.23,6.35],[8.25,-8.5],[6.36,9.95],[3.24,-.42],[-6.5,-2.25]]},
@@ -11,9 +12,8 @@ export class PetRescue {
  readonly root=new T.Group(); readonly petModels:T.Group[]=[];
  readonly owner=new T.Group();
  carrying=false;
- private arm=new T.Group();
+ private ownerArt:RescueOwnerArt;
  private lastOwner=-1;
- private legs:T.Group[]=[];
  private heading=0;
  private turnIn=0;
  private walkTime=0;
@@ -28,23 +28,8 @@ export class PetRescue {
  private age=0;private home=0;private area=0;private last=-1;private lastArea=-1;
  private readonly animals:AnimalArt[]=[];
  constructor(private scene:T.Scene,box:Shape,private camera:T.Object3D,private free:(x:number,z:number)=>boolean){
-  const npc=this.owner,skin=0xc88c65,coat=0xe97732;
-  scene.add(npc);npc.visible=false;
-  box(npc,0,1,0,.48,.58,.30,coat);
-  box(npc,0,.88,0,.49,.08,.31,0xffdf82);
-  box(npc,0,1.5,0,.36,.39,.34,skin);
-  box(npc,0,1.68,-.02,.4,.13,.39,0x493335);
-  box(npc,0,1.73,0,.42,.14,.41,0x128a8e);
-  box(npc,0,1.67,.22,.4,.045,.18,0x128a8e);
-  for(const side of [-1,1]){
-   box(npc,side*.083,1.52,.174,.045,.054,.022,0x242939);
-   const leg=new T.Group();leg.position.set(side*.13,.75,0);npc.add(leg);this.legs.push(leg);
-   box(leg,0,-.32,0,.20,.64,.24,0x28415d);
-   box(leg,0,-.67,.045,.22,.16,.35,0x172536);
-   const arm=side===1?this.arm:new T.Group();
-   arm.position.set(side*.31,1.22,0);npc.add(arm);
-   box(arm,0,-.16,0,.15,.41,.21,coat);box(arm,0,-.43,0,.13,.18,.16,skin);
-  }
+  scene.add(this.owner);this.owner.visible=false;
+  this.ownerArt=new RescueOwnerArt(this.owner,box);
   scene.add(this.root);this.root.visible=false;
   for(const kind of ['cat','dog'] as const){
    const art=new AnimalArt(kind);this.animals.push(art);
@@ -59,7 +44,6 @@ export class PetRescue {
   }
   this.remaining-=dt;this.age+=dt;
   this.walk(Math.min(.08,dt));
-  this.arm.rotation.z=2.4+.38*Math.sin(this.age*5);
   if(this.remaining<=0){
    this.close();notify('Tier weitergezogen','Die Suche ist vorbei. Es wird wieder eine Gelegenheit geben.');return;
   }
@@ -83,7 +67,7 @@ export class PetRescue {
   }
   const r=this.owner.rotation,d=this.heading-r.y;
   r.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*8);
-  this.legs.forEach((leg,i)=>leg.rotation.x=moving?Math.sin(this.walkTime*6)*.22*(i?-1:1):0);
+  this.ownerArt.pose(this.walkTime,this.age,moving);
   if(this.carrying)this.target.set(p.x,1.17,p.z);
  }
  private show(notify:(title:string,body:string)=>void,expanded:boolean){
@@ -108,7 +92,7 @@ export class PetRescue {
   }
   this.origin.set(x,0,z);this.turnIn=3;this.heading=Math.random()*Math.PI*2;
   this.owner.rotation.y=this.heading;
-  this.owner.position.set(x,0,z);this.owner.visible=true;
+  this.owner.position.set(x,0,z);this.owner.visible=true;this.ownerArt.pose(0,0,false);
   this.root.visible=true;this.pose();
   notify('Haustier auf dem Gelände',(idx===0?'Eine fremde Katze':'Ein fremder Hund')+' wird gesucht. Finde das Tier und bring es zur winkenden Person. Lohn $'+this.reward+'.');
  }
@@ -151,7 +135,7 @@ export class PetRescue {
   this.petModels.forEach((model,i)=>model.visible=kinds[i]===s.kind);
   this.origin.set(s.ox,0,s.oz);this.owner.position.set(safe[0],0,safe[1]);
   if(this.origin.distanceTo(this.owner.position)>4)this.origin.copy(this.owner.position);
-  this.owner.rotation.y=s.yaw;this.active=this.owner.visible=this.root.visible=true;
+  this.owner.rotation.y=s.yaw;this.active=this.owner.visible=this.root.visible=true;this.ownerArt.pose(0,this.age,false);
   this.pose();
   if(s.carrying)this.pickup();
   this.remaining=s.remaining;

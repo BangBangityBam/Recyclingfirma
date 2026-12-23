@@ -16,7 +16,7 @@
     "test:cameras": "node tests/game.test.cjs --vehicle-cameras",
     "test:long-shift": "node tests/game.test.cjs --long-shift-stock && node tests/game.test.cjs --vehicle-entry-target && node tests/game.test.cjs --carton-feed-geometry",
     "test:graphics": "node tests/campus-buildings.test.cjs && node tests/game.test.cjs --sorter-grounding && node tests/game.test.cjs --vehicle-graphics && node tests/workshop-geometry.test.cjs && node tests/game.test.cjs --depot-console && node tests/game.test.cjs --helper-vehicle-clearance && node tests/game.test.cjs --helper-standard-parking",
-    "test:animations": "node tests/game.test.cjs --vehicle-motion-art && node tests/game.test.cjs --round-machine-motion && node tests/warehouse-facades.test.cjs && node tests/workshop-geometry.test.cjs && node tests/crane-helper-animation.test.cjs && node tests/animal-animation.test.cjs"
+    "test:animations": "node tests/game.test.cjs --vehicle-motion-art && node tests/game.test.cjs --round-machine-motion && node tests/warehouse-facades.test.cjs && node tests/workshop-geometry.test.cjs && node tests/crane-helper-animation.test.cjs && node tests/animal-animation.test.cjs && node tests/collector-owner-art.test.cjs"
   },
   "keywords": [],
   "author": "",
