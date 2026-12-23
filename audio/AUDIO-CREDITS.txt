@@ -13,3 +13,6 @@ danielad, Shopping Cart 2: https://freesound.org/people/danielad/sounds/529076/ 
 TiesWijnen, Conveyor belt: https://freesound.org/people/TiesWijnen/sounds/478247/ (CC0; edited loop).
 
 kyles, footsteps boots shoes dirt gravel walk short stop scuff: https://freesound.org/people/kyles/sounds/452633/ (CC0; edited gravel steps).
+
+Version 97. Original synthesized effects for Recyclinghalle (electric, pickup, plastic, granulator).
+Press speed variants (_1 and _2) are time-compressed edits of the existing CC0 hydraulic recordings.
