@@ -5,6 +5,7 @@ import type {ContractOffer,CustomerMaterial} from './endgame';
 import type {Works} from './works';
 import type {RoadCargo,RoadVehicle} from './road-fleet';
 import {PLANTS,plantMaterials,isPlant,blankPlant,validPlant,RESIDUE_PICKUP_SECONDS,energySeconds,type PlantMaterial,type PlantState} from './park-plants';
+import {RESEARCH,RESEARCH_PLANTS,blankResearch,validResearch,researchBit,type ResearchState} from './park-research';
 export const MATERIALS:readonly CustomerMaterial[]=['metal','cardboard','plastic','mixed','wreck','bulk',...plantMaterials];
 export const MATERIAL_NAMES:Record<CustomerMaterial,string>={metal:'Metallschrott',cardboard:'Karton',plastic:'Kunststoff',mixed:'Mischschrott',wreck:'Altfahrzeuge',bulk:'Sperrgut',glass:'Altglas',electronics:'Elektroschrott',rubble:'Bauschutt',tires:'Altreifen',hazardous:'Versiegelter Sondermüll',bio:'Biomüll'};
 export const UNIT_KG:Record<CustomerMaterial,number>={metal:30,cardboard:8,plastic:12,mixed:22,wreck:1200,bulk:75,glass:30,electronics:40,rubble:100,tires:100,hazardous:10,bio:50};
@@ -29,7 +30,7 @@ type SortCycle={material:CustomerMaterial;amount:number;remaining:number};
 export const sortingSeconds=(amount:number)=>2+amount*.5;
 type Receipt={id:string;material:CustomerMaterial;amount:number;source:'manual'|'driver'};
 type LegacyLedger={v:1,inbound:number[],stored:number[],released:number[],total:number[],recent:Receipt[]};
-type LedgerSave=Omit<LegacyLedger,'v'>&{v:2,sorting:number[],shipment:Shipment|null,cycle:SortCycle|null,dismantling:number,dismantleLeft:number,woodQueue:number,woodLeft:number,woodRaw:number,boardLeft:number,woodBoards:number,woodSold:number,plants:Record<PlantMaterial,PlantState>};
+type LedgerSave=Omit<LegacyLedger,'v'>&{v:2,sorting:number[],shipment:Shipment|null,cycle:SortCycle|null,dismantling:number,dismantleLeft:number,woodQueue:number,woodLeft:number,woodRaw:number,boardLeft:number,woodBoards:number,woodSold:number,plants:Record<PlantMaterial,PlantState>,research:ResearchState};
 const zeros=()=>MATERIALS.map(()=>0);
 const count=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>=0&&Number(n)<=999999999;
 const counts=(a:unknown)=>Array.isArray(a)&&a.length>=6&&a.length<=MATERIALS.length&&a.every(count);
@@ -41,7 +42,7 @@ const receiptValid=(x:unknown):x is Receipt=>{
  return /^customer-[1-9][0-9]*$/.test(r.id)&&MATERIALS.includes(r.material)&&count(r.amount)&&r.amount>0&&r.amount<=24&&['manual','driver'].includes(r.source);
 };
 export class ParkWarehouse{
- private s:LedgerSave={v:2,inbound:zeros(),stored:zeros(),released:zeros(),total:zeros(),recent:[],sorting:zeros(),shipment:null,cycle:null,dismantling:0,dismantleLeft:0,woodQueue:0,woodLeft:0,woodRaw:0,boardLeft:0,woodBoards:0,woodSold:0,plants:blankPlants()};
+ private s:LedgerSave={v:2,inbound:zeros(),stored:zeros(),released:zeros(),total:zeros(),recent:[],sorting:zeros(),shipment:null,cycle:null,dismantling:0,dismantleLeft:0,woodQueue:0,woodLeft:0,woodRaw:0,boardLeft:0,woodBoards:0,woodSold:0,plants:blankPlants(),research:blankResearch()};
  constructor(raw?:unknown){
   if(!raw||typeof raw!=='object')return;
   const r=raw as LedgerSave|LegacyLedger;
@@ -57,17 +58,18 @@ export class ParkWarehouse{
   if(sorting.reduce((a,b)=>a+b,0)+(shipment?.route==='storage-sort'?shipment.amount:0)>sortingCapacity||r.stored.reduce((a,b)=>a+b,0)+(shipment?.route==='receipt-storage'?shipment.amount:0)>warehouseCapacity)return;
   if(cycle!==null&&(!cycle||!this.canRelease(cycle.material)||!count(cycle.amount)||!cycle.amount||cycle.amount>sortingBatch||cycle.amount>sorting[MATERIALS.indexOf(cycle.material)]||!Number.isFinite(cycle.remaining)||cycle.remaining<0||cycle.remaining>sortingSeconds(cycle.amount)))return;
   for(const m of plantMaterials){const state=r.v===2?r.plants?.[m]??blankPlant(m):blankPlant(m);if(!validPlant(m,state,r.released[MATERIALS.indexOf(m)]??0,shipment&&routePlant(shipment.route)===m?shipment.amount:0))return;plants[m]={...state,...(PLANTS[m].energyUnits?{energySent:state.energySent??0,energyPaid:state.energyPaid??0,energyJob:state.energyJob?{...state.energyJob}:null}:{}),...(m==='electronics'?{residueInternalOut:state.residueInternalOut??0}:{}),...(PLANTS[m].metalUnits?{metalSent:state.metalSent??0}:{}),...(PLANTS[m].residueCapacity?{residueSent:state.residueSent??0,residueJob:state.residueJob?{...state.residueJob}:null}:{})};}
+  const research=r.v===2?r.research??blankResearch():blankResearch();if(!validResearch(research,plants))return;
   const internal=plants.electronics.residueInternalOut??0;
   if(internal>(r.total[MATERIALS.indexOf('hazardous')]??0)||shipment&&isResidueRoute(shipment.route)&&internal<shipment.amount)return;
   if(pad(r.total).some((n,i)=>n!==(r.inbound[i]??0)+(r.stored[i]??0)+(r.released[i]??0)+sorting[i]+(MATERIALS[i]==='wreck'?dismantling:MATERIALS[i]==='bulk'?woodQueue:isPlant(MATERIALS[i])?plants[MATERIALS[i] as PlantMaterial].queue:0)+(shipment?.material===MATERIALS[i]?shipment.amount:0))||r.stored.reduce((a,b)=>a+b,0)>warehouseCapacity)return;
-  this.s={v:2,inbound:pad(r.inbound),stored:pad(r.stored),released:pad(r.released),total:pad(r.total),recent:r.recent.map(x=>({...x})),sorting:[...sorting],shipment:shipment?{...shipment}:null,cycle:cycle?{...cycle}:null,dismantling,dismantleLeft,woodQueue,woodLeft,woodRaw,boardLeft,woodBoards,woodSold,plants};
+  this.s={v:2,inbound:pad(r.inbound),stored:pad(r.stored),released:pad(r.released),total:pad(r.total),recent:r.recent.map(x=>({...x})),sorting:[...sorting],shipment:shipment?{...shipment}:null,cycle:cycle?{...cycle}:null,dismantling,dismantleLeft,woodQueue,woodLeft,woodRaw,boardLeft,woodBoards,woodSold,plants,research:{...research,active:research.active?{...research.active}:null}};
  }
  snapshot():LedgerSave{
   const shipment=this.s.shipment,stored=[...this.s.stored],inbound=[...this.s.inbound];
   // RoadFleet snapshots rewind unfinished loading; do exactly the same for
   // custody, retaining the stock at its source on reload.
   if(shipment&&!shipment.loaded&&!isResidueRoute(shipment.route))(isReceipt(shipment.route)?inbound:stored)[MATERIALS.indexOf(shipment.material)]+=shipment.amount;
-  return {v:2,inbound,stored,released:[...this.s.released],total:[...this.s.total],recent:this.s.recent.map(x=>({...x})),sorting:[...this.s.sorting],shipment:shipment?.loaded?{...shipment}:null,cycle:this.s.cycle?{...this.s.cycle}:null,dismantling:this.s.dismantling,dismantleLeft:this.s.dismantleLeft,woodQueue:this.s.woodQueue,woodLeft:this.s.woodLeft,woodRaw:this.s.woodRaw,boardLeft:this.s.boardLeft,woodBoards:this.s.woodBoards,woodSold:this.s.woodSold,plants:Object.fromEntries(plantMaterials.map(m=>[m,this.plant(m)])) as Record<PlantMaterial,PlantState>};
+  return {v:2,inbound,stored,released:[...this.s.released],total:[...this.s.total],recent:this.s.recent.map(x=>({...x})),sorting:[...this.s.sorting],shipment:shipment?.loaded?{...shipment}:null,cycle:this.s.cycle?{...this.s.cycle}:null,dismantling:this.s.dismantling,dismantleLeft:this.s.dismantleLeft,woodQueue:this.s.woodQueue,woodLeft:this.s.woodLeft,woodRaw:this.s.woodRaw,boardLeft:this.s.boardLeft,woodBoards:this.s.woodBoards,woodSold:this.s.woodSold,plants:Object.fromEntries(plantMaterials.map(m=>[m,this.plant(m)])) as Record<PlantMaterial,PlantState>,research:this.research};
  }
  get used(){return this.s.stored.reduce((a,b)=>a+b,0)+(this.s.shipment&&(this.s.shipment.route==='receipt-storage'||(!isReceipt(this.s.shipment.route)&&!isResidueRoute(this.s.shipment.route)&&!this.s.shipment.loaded))?this.s.shipment.amount:0);}
  get free(){return warehouseCapacity-this.used;}
@@ -143,6 +145,13 @@ export class ParkWarehouse{
  stagePlant(m:PlantMaterial,amount:number){const i=MATERIALS.indexOf(m);if(!count(amount)||!amount||amount>this.plantFree(m)||amount>this.s.inbound[i])return false;this.s.inbound[i]-=amount;this.s.plants[m].queue+=amount;return true;}
  startPlantFirst(m:PlantMaterial){const s=this.s.plants[m],c=PLANTS[m];if(!s.queue||s.firstLeft||s.raw+c.yield>c.rawCapacity||this.energyHeld(m)+c.energyUnits>c.energyCapacity||this.metalHeld(m)+c.metalUnits>c.metalCapacity||c.residueCapacity&&this.residueHeld(m)>=c.residueCapacity)return false;s.firstLeft=c.firstSeconds;return true;}
  startPlantSecond(m:PlantMaterial){const s=this.s.plants[m],c=PLANTS[m];if(s.secondLeft||s.raw<c.recipe||s.products>=c.productCapacity)return false;s.raw-=c.recipe;s.secondLeft=c.secondSeconds;return true;}
+ get research(){const r=this.s.research;return {...r,active:r.active?{...r.active}:null};}
+ researchReady(id:number){return Number.isSafeInteger(id)&&id>=0&&id<RESEARCH.length&&!this.s.research.active&&!(this.s.research.owned&(1<<id))&&RESEARCH[id].samples.every(([m,n])=>this.s.plants[m].products>=n);}
+ startResearch(id:number){if(!this.researchReady(id))return false;for(const [m,n] of RESEARCH[id].samples){const s=this.s.plants[m];s.products-=n;s.researchUsed=(s.researchUsed??0)+n;}this.s.research.active={id,left:RESEARCH[id].seconds};return true;}
+ autoEnabled(stage:0|1|2,m:PlantMaterial){const r=this.s.research,b=researchBit(m);return stage===2?m==='bio'&&r.autoEnergy:!!(b&&(stage===0?r.autoFirst:r.autoSecond)&b);}
+ setPlantAuto(stage:0|1|2,m:PlantMaterial,enabled:boolean){const r=this.s.research,b=researchBit(m);if(!b||!Number.isInteger(stage)||stage<0||stage>2||typeof enabled!=='boolean'||!(r.owned&(1<<stage))||stage===2&&m!=='bio')return false;
+  if(stage===2)r.autoEnergy=enabled;else{const k=stage===0?'autoFirst':'autoSecond';r[k]=enabled?r[k]|b:r[k]&~b;}return true;
+ }
  tickPlants(dt:number){
   if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;
   for(const m of plantMaterials){const s=this.s.plants[m],c=PLANTS[m];
@@ -150,7 +159,16 @@ export class ParkWarehouse{
    if(s.energyJob){s.energyJob.left=Math.max(0,s.energyJob.left-dt);if(s.energyJob.left<=1e-6){s.energySent=(s.energySent??0)+s.energyJob.amount;s.energyJob=null;changed=true;}}
    if(s.residueJob){s.residueJob.left=Math.max(0,s.residueJob.left-dt);if(s.residueJob.left<=1e-6){s.residueSent=(s.residueSent??0)+s.residueJob.amount;s.residueJob=null;changed=true;}}
    if(s.secondLeft>0){s.secondLeft=Math.max(0,s.secondLeft-dt);if(s.secondLeft<=1e-6){s.secondLeft=0;s.products++;changed=true;}}
-  }return changed;
+  }
+  const r=this.s.research;if(r.active){r.active.left=Math.max(0,r.active.left-dt);if(r.active.left<=1e-6){r.owned|=1<<r.active.id;r.active=null;changed=true;}}
+  // Start only after ticking the existing cycles. No double time credit in
+  // the frame that a new automatic cycle begins, no automatic product sales.
+  if(r.autoFirst||r.autoSecond)for(const m of RESEARCH_PLANTS){
+   if(this.autoEnabled(0,m)&&this.startPlantFirst(m))changed=true;
+   if(this.autoEnabled(1,m)&&this.startPlantSecond(m))changed=true;
+  }
+  if(r.autoEnergy&&this.startEnergyFeed('bio'))changed=true;
+  return changed;
  }
  sellPlant(m:PlantMaterial){const s=this.s.plants[m];if(!PLANTS[m].price||!s.products||s.sold>=999999999)return 0;s.products--;s.sold++;return PLANTS[m].price;}
  handoverHazardous(){const s=this.s.plants.hazardous;if(!s.products||s.sold>=999999999)return false;s.products--;s.sold++;return true;}
@@ -273,11 +291,27 @@ export function renderPlant(root:HTMLElement,ledger:ParkWarehouse,m:PlantMateria
    btn(c.second,!!s.secondLeft||s.raw<c.recipe||s.products>=c.productCapacity,()=>ledger.startPlantSecond(m)),
    n('p',c.product+' '+s.products+' / '+c.productCapacity+(m==='hazardous'?' · übergeben ':' · verkauft ')+s.sold),
    m==='hazardous'?btn('Geprüftes Gebinde an Entsorgung übergeben',!s.products,()=>ledger.handoverHazardous()):btn('1 '+c.product+' verkaufen · $'+c.price,!s.products,()=>{const p=ledger.sellPlant(m);if(!p)return false;pay(p);return true;}));
+  const automation=ledger.research;if(m!=='hazardous'){for(const [stage,label] of [[0,'Automatische Aufbereitung'],[1,'Automatische Fertigung'],...(m==='bio'?[[2,'Automatische Einspeisung']]:[])] as [0|1|2,string][]){if(automation.owned&(1<<stage))root.append(btn(label+(ledger.autoEnabled(stage,m)?' · AN':' · AUS'),false,()=>ledger.setPlantAuto(stage,m,!ledger.autoEnabled(stage,m))));}if(s.researchUsed)root.append(n('p','Forschungsproben entnommen: '+s.researchUsed+' (nicht verkauft).'));}
   if(c.energyUnits)root.append(n('p','Biogas-Energiepuffer: '+ledger.energyHeld(m)+' / '+c.energyCapacity+' Energieeinheiten (je '+c.energyKg+' kg Gasäquivalent in der Spielbilanz). Eingespeist: '+(s.energySent??0)+' · '+(s.energyJob?'Einspeisung läuft '+s.energyJob.left.toFixed(1)+' s. Menü schließen.':'Je Charge bis zu 6 Energieeinheiten, $'+c.energyPrice+' je eingespeister Energieeinheit.')),
    btn('Biogas-Energie einspeisen',!ledger.energyHeld(m)||!!s.energyJob,()=>ledger.startEnergyFeed(m)));
   if(c.metalUnits)root.append(n('p','Je aufbereiteter Charge '+c.metalUnits+' × '+UNIT_KG.metal+' kg Stahl. Stahlrückgewinnung: '+ledger.metalHeld(m)+' / '+c.metalCapacity+' Einheiten à '+UNIT_KG.metal+' kg · Metallfertigung '+works.stock[0]),btn('Stahl an Metallfertigung übergeben',!ledger.metalHeld(m)||works.stock[0]>=999999999,()=>!!ledger.sendPlantMetal(m,works)));
   if(c.residueCapacity){const mass=c.inputKg-c.yield*c.rawKg-c.metalUnits*UNIT_KG.metal-c.energyUnits*c.energyKg;root.append(n('p',c.residueLabel+': '+ledger.residueHeld(m)+' / '+c.residueCapacity+' Chargen ('+ledger.residueHeld(m)*mass+' kg). Abgegeben: '+(s.residueSent??0)*mass+' kg. '+(s.residueJob?'Abholung läuft · '+s.residueJob.left.toFixed(1)+' s; Menü schließen.':'Getrennte Abholung ohne Erlös.')),btn(m==='electronics'?'Versiegelte Reststoffbehälter abgeben':m==='rubble'?'Mineralische Reststoffe abgeben':m==='bio'?'Organische Restmasse abgeben':'Textil- und Gummireste abgeben',!ledger.residueHeld(m)||!!s.residueJob||m==='electronics'&&isResidueRoute(ledger.shipment?.route),()=>ledger.startResiduePickup(m)));}
   if(m==='electronics'&&transport){const amount=transport.vehicle?ledger.transferAmount('hazardous',transport.vehicle,'electronics-hazardous'):0;root.append(n('p','Intern verladen: '+(s.residueInternalOut??0)+' Gebinde · Ziel Sondermüll 17 (Lkw, kein Zusatzerlös).'),btn(transport.selected?'Transportauswahl abbrechen':'Versiegelten Transport vorbereiten · '+amount+' Gebinde → 17',!amount&&!transport.selected,()=>{transport.selected=!transport.selected;transport.choose(transport.selected);return true;}));}
   if(m==='hazardous')root.append(n('p','Gebinde bleiben geschlossen. Dokumentierte Übergabe ohne Verkauf oder zusätzliche Abholvergütung.'));
+ };draw();
+}
+
+export function renderResearch(root:HTMLElement,ledger:ParkWarehouse,commit:()=>void){
+ const n=(tag:string,txt:string)=>{const e=document.createElement(tag);e.textContent=txt;return e;};
+ const draw=()=>{const r=ledger.research;
+  const nodes:HTMLElement[]=[n('h3','Forschung & Entwicklung 02'),n('p','Echte Fertigprodukte als Proben einsetzen. Forschung läuft in aktiver Spielzeit. Neue Automatik bleibt bis zum Einschalten deaktiviert.')];
+  RESEARCH.forEach((p,i)=>{
+   const row=document.createElement('article');row.style.cssText='padding:.7rem;border:1px solid #617c79;border-radius:.45rem;margin:.45rem 0;display:grid;gap:.4rem';
+   row.append(n('strong',p.name),n('p',p.detail),n('p',p.samples.map(([m,count])=>PLANTS[m].product+' '+ledger.plant(m).products+'/'+count).join(' · ')));
+   const btn=document.createElement('button');btn.type='button';btn.textContent=r.owned&(1<<i)?'Erforscht':r.active?.id===i?'Läuft · '+r.active.left.toFixed(1)+' s':'Forschung starten · '+p.seconds+' s';btn.disabled=!ledger.researchReady(i);btn.onclick=()=>{if(ledger.startResearch(i)){commit();draw();}};row.append(btn);
+   if(r.owned&(1<<i)){const which=i===2?['bio'] as const:RESEARCH_PLANTS;for(const m of which){const a=document.createElement('button');a.type='button';a.textContent=PLANTS[m].name+(ledger.autoEnabled(i as 0|1|2,m)?' · AN':' · AUS');a.onclick=()=>{if(ledger.setPlantAuto(i as 0|1|2,m,!ledger.autoEnabled(i as 0|1|2,m))){commit();draw();}};row.append(a);}}
+   nodes.push(row);
+  });
+  root.replaceChildren(...nodes);
  };draw();
 }

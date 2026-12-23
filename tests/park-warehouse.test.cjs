@@ -214,3 +214,19 @@ const brokenBio=bio.snapshot();brokenBio.plants.bio.energyPaid=100;assert.equal(
 console.log('PASS organic waste migration, finite energy output, timed feed, identical payout after reload and no duplicate energy credit');
 assert(bio.startEnergyFeed('bio'));assert(bio.startPlantFirst('bio'));assert(bio.tickPlants(12));assert.equal(bio.plant('bio').energySent,12);assert.equal(bio.energyHeld('bio'),6);assert.equal(bio.claimEnergy('bio'),42);assert.equal(bio.claimEnergy('bio'),0);
 console.log('PASS concurrent new biological charge cannot be swallowed by an earlier reserved feed');
+let lab=new ParkWarehouse(),sampleID=900;
+function sample(m,n=1){assert(lab.receive(r(sampleID++,m,n),'driver'));assert(lab.stagePlant(m,n));for(let i=0;i<n;i++){assert(lab.startPlantFirst(m));assert(lab.tickPlants(12));assert(lab.startPlantSecond(m));assert(lab.tickPlants(12));}}
+assert(!lab.startResearch(0));assert(!lab.setPlantAuto(0,'glass',true));sample('glass',2);
+assert(!lab.startResearch(0));assert.equal(lab.plant('glass').products,2);sample('electronics');sample('rubble');sample('tires');sample('bio');
+assert(lab.startResearch(0));assert.equal(lab.plant('glass').products,1);assert.equal(lab.plant('glass').researchUsed,1);assert.equal(lab.plant('electronics').researchUsed,1);assert(!lab.startResearch(1));assert(!lab.tickPlants(19));lab=new ParkWarehouse(lab.snapshot());assert.equal(lab.research.active.left,1);assert(lab.tickPlants(1));assert.equal(lab.research.owned,1);assert(!lab.autoEnabled(0,'glass'));assert(!lab.setPlantAuto(0,'hazardous',true));
+assert(lab.receive(r(sampleID++,'glass',3),'driver'));assert(lab.stagePlant('glass',3));assert(lab.setPlantAuto(0,'glass',true));assert(lab.tickPlants(1));assert.equal(lab.plant('glass').firstLeft,7);assert(lab.tickPlants(7));assert.equal(lab.plant('glass').queue,2);assert.equal(lab.plant('glass').firstLeft,7);assert(lab.setPlantAuto(0,'glass',false));assert(lab.tickPlants(7));assert.equal(lab.plant('glass').queue,1);assert.equal(lab.plant('glass').firstLeft,0);assert.equal(lab.plant('glass').products,1);
+assert(lab.startResearch(1));assert(lab.tickPlants(24));assert.equal(lab.research.owned,3);assert(lab.setPlantAuto(1,'glass',true));assert(lab.tickPlants(1));assert.equal(lab.plant('glass').secondLeft,9);assert(lab.tickPlants(9));assert.equal(lab.plant('glass').products,2);assert.equal(lab.plant('glass').sold,0);
+assert(lab.startResearch(2));assert(lab.tickPlants(18));assert.equal(lab.research.owned,7);assert.equal(lab.plant('bio').researchUsed,1);assert(!lab.autoEnabled(2,'bio'));assert(!lab.setPlantAuto(2,'glass',true));assert(lab.setPlantAuto(2,'bio',true));assert(lab.tickPlants(1));assert.equal(lab.plant('bio').energyJob.left,5);assert(lab.tickPlants(5));assert.equal(lab.claimEnergy('bio'),7);assert.equal(lab.claimEnergy('bio'),0);
+assert.deepEqual(new ParkWarehouse(lab.snapshot()).snapshot(),lab.snapshot());
+const badLab=lab.snapshot();badLab.research.owned=0;assert.equal(new ParkWarehouse(badLab).balance('glass').total,0);
+console.log('PASS actual sample custody, earned research, timed opt-in automation, stop without cancelling active work, no auto-sale, validated save');
+// The automatic second stage obeys exactly the existing finite output cap.
+assert(lab.setPlantAuto(1,'glass',false));const fill=12-lab.plant('glass').products;assert(fill>0);sample('glass',fill);
+assert.equal(lab.plant('glass').products,12);assert(lab.startPlantFirst('glass'));assert(lab.tickPlants(7));assert(lab.setPlantAuto(1,'glass',true));lab.tickPlants(1);assert.equal(lab.plant('glass').secondLeft,0);
+assert.equal(lab.sellPlant('glass'),22);assert(lab.tickPlants(1));assert.equal(lab.plant('glass').secondLeft,9);assert(lab.tickPlants(9));assert.equal(lab.plant('glass').products,12);assert.equal(lab.plant('glass').sold,1);
+console.log('PASS auto production waits for output capacity and resumes only after manual removal');

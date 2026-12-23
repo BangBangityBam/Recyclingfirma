@@ -11,13 +11,13 @@ export const PLANTS={
 export type PlantMaterial=keyof typeof PLANTS;
 export const plantMaterials=Object.keys(PLANTS) as PlantMaterial[];
 export const isPlant=(m:unknown):m is PlantMaterial=>typeof m==='string'&&Object.hasOwn(PLANTS,m);
-export type PlantState={queue:number,firstLeft:number,raw:number,secondLeft:number,products:number,sold:number,energySent?:number,energyPaid?:number,energyJob?:{amount:number,left:number}|null,metalSent?:number,residueInternalOut?:number,residueSent?:number,residueJob?:{amount:number,left:number}|null};
+export type PlantState={queue:number,firstLeft:number,raw:number,secondLeft:number,products:number,sold:number,researchUsed?:number,energySent?:number,energyPaid?:number,energyJob?:{amount:number,left:number}|null,metalSent?:number,residueInternalOut?:number,residueSent?:number,residueJob?:{amount:number,left:number}|null};
 export const RESIDUE_PICKUP_SECONDS=6;
 export const energySeconds=(amount:number)=>4+amount;
 export const blankPlant=(m?:PlantMaterial):PlantState=>({queue:0,firstLeft:0,raw:0,secondLeft:0,products:0,sold:0,...(m&&PLANTS[m].energyUnits?{energySent:0,energyPaid:0,energyJob:null}:{}),...(m==='electronics'?{residueInternalOut:0}:{}),...(m&&PLANTS[m].metalUnits?{metalSent:0}:{}),...(m&&PLANTS[m].residueCapacity?{residueSent:0,residueJob:null}:{})});
 export function validPlant(m:PlantMaterial,s:PlantState,released:number,reserved:number){
  const c=PLANTS[m],count=(n:number)=>Number.isSafeInteger(n)&&n>=0&&n<=999999999;
- if(!s)return false;
+ if(!s||!count(s.researchUsed??0))return false;
  const energySent=s.energySent??0,energyPaid=s.energyPaid??0,energyJob=s.energyJob??null,energyHeld=released*c.energyUnits-energySent;
  if(!count(energySent)||!count(energyPaid)||energyPaid>energySent||energyHeld<0||energyHeld+Number(s.firstLeft>0)*c.energyUnits>c.energyCapacity||!c.energyUnits&&energyJob||energyJob&&(!count(energyJob.amount)||energyJob.amount<1||energyJob.amount>6||energyJob.amount>energyHeld||!Number.isFinite(energyJob.left)||energyJob.left<=0||energyJob.left>energySeconds(energyJob.amount)))return false;
  const metalSent=s.metalSent??0,metalHeld=released*c.metalUnits-metalSent;
@@ -26,5 +26,5 @@ export function validPlant(m:PlantMaterial,s:PlantState,released:number,reserved
  if(!count(internal)||internal>sent||m!=='electronics'&&internal)return false;
  const job=s.residueJob??null,held=released-sent;
  if(!count(sent)||sent>released||(!c.residueCapacity&&(sent||job))||c.residueCapacity&&(held+Number(s.firstLeft>0)>c.residueCapacity||job&&(!count(job.amount)||job.amount<1||job.amount>held||!Number.isFinite(job.left)||job.left<=0||job.left>RESIDUE_PICKUP_SECONDS)))return false;
- return [s.queue,s.raw,s.products,s.sold].every(count)&&s.queue+reserved<=c.queueCapacity&&s.raw<=c.rawCapacity&&s.products+Number(s.secondLeft>0)<=c.productCapacity&&Number.isFinite(s.firstLeft)&&s.firstLeft>=0&&s.firstLeft<=c.firstSeconds&&(!s.firstLeft||s.queue>0&&s.raw+c.yield<=c.rawCapacity)&&Number.isFinite(s.secondLeft)&&s.secondLeft>=0&&s.secondLeft<=c.secondSeconds&&released*c.yield===s.raw+c.recipe*(s.products+s.sold+Number(s.secondLeft>0));
+ return [s.queue,s.raw,s.products,s.sold].every(count)&&s.queue+reserved<=c.queueCapacity&&s.raw<=c.rawCapacity&&s.products+Number(s.secondLeft>0)<=c.productCapacity&&Number.isFinite(s.firstLeft)&&s.firstLeft>=0&&s.firstLeft<=c.firstSeconds&&(!s.firstLeft||s.queue>0&&s.raw+c.yield<=c.rawCapacity)&&Number.isFinite(s.secondLeft)&&s.secondLeft>=0&&s.secondLeft<=c.secondSeconds&&released*c.yield===s.raw+c.recipe*(s.products+s.sold+(s.researchUsed??0)+Number(s.secondLeft>0));
 }
