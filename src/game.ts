@@ -29,7 +29,7 @@ import {wayfindingSign,laneDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
 import {SortMini, MINI_PANEL, MINI_NAMES} from './sort-mini';
 import {plaque} from './machine-plaques';
-import {ConveyorBuild,WORKBENCH,GRID,MAX_MODULES,MAX_KITS,directions,beltDirection,beltCost,BUFFER,BUFFER_SIZE,isBranch,type BeltCell,type BeltVariant} from './conveyor-build';
+import {ConveyorBuild,bufferPose,BELT_SURFACE,WORKBENCH,GRID,MAX_MODULES,MAX_KITS,directions,beltDirection,beltCost,BUFFER,BUFFER_SIZE,isBranch,type BeltCell,type BeltVariant} from './conveyor-build';
 import {SmallCollector,COLLECTOR_CONTROL,COLLECTOR_PRICES,type Goal} from './small-collector';
 import {ClawStation,BULK_LOAD,BULK_UNLOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_RECEIVING,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
 import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT} from './residue-line';
@@ -904,7 +904,7 @@ const helperPanel=V(HELPER_PANEL.x,.92,HELPER_PANEL.z);
 box(helperDesk,helperPanel.x,.45,helperPanel.z,.19,.90,.19,0x495b58);
 box(helperDesk,helperPanel.x,.91,helperPanel.z,.60,.21,.30,0xdfad56);
 helper.root.visible=helperDesk.visible=!!save.helper;
-const builtBelts=new ConveyorBuild(scene,box);
+const builtBelts=new ConveyorBuild(scene,box,batchBoxes);
 const helperFeedPoint=V(3*GRID,.04,-5*GRID);
 const helperFeedMark=new T.Group();helperFeedMark.position.copy(helperFeedPoint);scene.add(helperFeedMark);
 helperFeedMark.visible=!!save.helper&&!!save.bandbau;
@@ -1260,7 +1260,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.16';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.17';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2902,21 +2902,19 @@ function updateBeltRoute(){
 const fitsBuiltBelt=(s:Scrap)=>s.volume<=2&&s.mass<=1.8&&(s.material==='metal'||s.material==='paper');
 // Keep the save anchor at the module centre, separate from the four visible slots.
 function placeBuffered(cell:BeltCell,item:Scrap,i:number){
- const sideways=(i%2-.5)*.51;
- item.mesh.position.set(cell[0]*GRID+(cell[2]%2?0:sideways),.53+Math.floor(i/2)*.29,cell[1]*GRID+(cell[2]%2?sideways:0));
- item.mesh.rotation.set(0,-cell[2]*Math.PI/2,0);
+ bufferPose(cell,item.mesh,i);
 }
 function aimedBuffer(){
  if(!save.bandbau||!builtBelts.count)return;
  const dir=forward();
  if(dir.y>=0)return;
- for(const y of [.82,.53,.29]){
+ for(const y of [.53,.29]){
   const distance=(y-camera.position.y)/dir.y;
   if(distance<0||distance>2.85)continue;
   const x=camera.position.x+dir.x*distance,z=camera.position.z+dir.z*distance;
   const cell=builtBelts.at(x,z);
   if(cell?.[3]===BUFFER&&Math.abs(x-cell[0]*GRID)<.59&&Math.abs(z-cell[1]*GRID)<.59&&
-     (y===.29||(beltBuffers.get(cell)?.queue.length??0)>(y>.6?2:0)))return cell;
+     (y===.29||(beltBuffers.get(cell)?.queue.length??0)>0))return cell;
  }
 }
 function storeBuffered(cell:BeltCell,s:Scrap){
@@ -2957,7 +2955,7 @@ function toggleBuiltBelts(){
  persist();
 }
 function runBuiltBelts(){
- beltPropelled.clear();
+ builtBelts.beginMotion();beltPropelled.clear();
  if(!save.bandbau||save.builtBeltsPaused||!builtBelts.count)return;
  let movedBuffer=false;
  for(const [c,buffer] of beltBuffers){
@@ -2995,10 +2993,10 @@ function runBuiltBelts(){
   if(isBranch(c[3])&&along>GRID*.18){s.auto=true;s.forkRouted=true;}
   if(!next&&along>GRID*.18){
    const already=s.auto;s.auto=true;
-   if(transferFromBelt(s,c))continue;
+   if(transferFromBelt(s,c)){builtBelts.markTravel(c,paper,1.65);continue;}
    s.auto=already;
   }
-  const min=.257+types[s.kind].size[1]*.50;
+  const min=BELT_SURFACE+types[s.kind].size[1]*.50;
   b.position.y=Math.max(min,b.position.y);b.velocity.y=0;
   // A real output that declined the piece must hold it on the module,
   // including a press running while a paused belt's backlog catches up.
@@ -3009,7 +3007,7 @@ function runBuiltBelts(){
   }
   const speed=waiting?0:lateral>.51?.66:1.65;
   b.velocity.x=dx*speed-sideX*4.5;b.velocity.z=dz*speed-sideZ*4.5;
-  b.wakeUp();s.auto=true;beltPropelled.add(s);
+  b.wakeUp();s.auto=true;beltPropelled.add(s);builtBelts.markTravel(c,paper,speed);
  }
  if(movedBuffer)persist();
 }
@@ -4404,7 +4402,7 @@ function frame(t:number){
   for(const s of items){
    if(s.mode==='loose'&&!s.gone&&now>=s.since&&s.body.position.y<1.09&&s.body.position.y>.58&&Math.abs(s.body.position.x)<.72+save.size*.24&&Math.abs(s.body.position.z+6.2)<.57+save.size*.16)deposit(s);
   }
-  builtBelts.animate(dt,!!save.bandbau&&!save.builtBeltsPaused);runBuiltBelts();updateMag(dt);obstacles.sync();
+  runBuiltBelts();builtBelts.animate(dt,!!save.bandbau&&!save.builtBeltsPaused);updateMag(dt);obstacles.sync();
   // The powered belt carries cargo through the receiving slot of the machine.
   for(const s of beltPropelled)s.body.collisionFilterGroup=BELT_CARGO;
   const flight=items.some(s=>!s.gone&&s.mode==='loose'&&(s.roof||(s.body.position.x< -8&&s.body.velocity.y< -1)));

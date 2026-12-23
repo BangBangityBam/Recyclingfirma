@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -610,7 +610,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const testCell=[22,22,1];assert(m.builtBelts.add(testCell));
   const frame=m.builtBelts.root.children.at(-1),wheel=frame.children.find(o=>o.name==='Antriebsrolle');real(wheel);
   const parked=wheel.quaternion.clone(),axle=axis(wheel);
-  m.builtBelts.animate(.1,false);assert(same(parked,wheel.quaternion));m.builtBelts.animate(.1,true);
+  m.builtBelts.beginMotion();m.builtBelts.animate(.1,false);assert(same(parked,wheel.quaternion));m.builtBelts.animate(.1,true);assert(same(parked,wheel.quaternion),'empty built belt stays still');m.builtBelts.markTravel(testCell,false,1.65);m.builtBelts.animate(.1,true);
   assert(!same(parked,wheel.quaternion)&&axis(wheel).distanceTo(axle)<1e-7,'built belt axle changes direction');
   const paused=wheel.quaternion.clone();m.builtBelts.animate(.1,false);assert(same(paused,wheel.quaternion));
   const mini=m.mini.rollers[0],miniQ=mini.quaternion.clone(),miniAxis=axis(mini);m.mini.begin(false);m.mini.update(.05);
@@ -618,6 +618,51 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   m.mini.close();const miniIdle=mini.quaternion.clone();m.mini.update(.1);assert(same(miniIdle,mini.quaternion));
   assert.equal(m.shaft.geometry.type,'CylinderGeometry');assert(m.shaft.userData.fallbackMaterial);
   console.log('PASS: real shared round machine rollers, stationary axles, opposite flow direction, static motor, off/pause behavior, mini conveyor and round hydraulic press');return;
+ }
+ if(process.argv[2]==='--built-belt-art'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),m=run.runtime;
+  run.flushLock();m.save.helper=0;m.save.collector=0;m.save.roofAuto=0;
+  m.rats.timer=1e5;
+  for(const s of m.items){s.gone=true;s.mesh.visible=false;m.phys.removeBody(s.body);}
+  const main=[-10,-5,0,1],idle=[-12,-5,0],buffer=[-2,-4,3,2];
+  for(const c of [main,idle,buffer])assert(m.builtBelts.add(c));
+  const [junction,unused,storage]=m.builtBelts.root.children;
+  const motion=(o)=>o.children.filter(c=>c.name==='Antriebsrolle');
+  const [straight,branch]=[motion(junction).filter(o=>!o.userData.beltBranch),motion(junction).filter(o=>o.userData.beltBranch)];
+  const empty=motion(unused)[0],idleQ=empty.quaternion.clone(),q0=straight[0].quaternion.clone(),q1=branch[0].quaternion.clone();
+  const same=(a,b)=>Math.abs(a.dot(b))>1-1e-8;
+  m.runBuiltBelts();m.builtBelts.animate(.05,true);assert(same(q0,straight[0].quaternion)&&same(q1,branch[0].quaternion));
+  const metal=m.spawn(0,-16,-8,.45);m.runBuiltBelts();m.builtBelts.animate(.05,true);
+  assert(!same(q0,straight[0].quaternion)&&same(q1,branch[0].quaternion)&&same(idleQ,empty.quaternion),'real metal drives only its straight module');
+  metal.gone=true;m.phys.removeBody(metal.body);
+  const paper=m.spawn(5,-16,-8,.45),metalStop=straight[0].quaternion.clone();
+  m.runBuiltBelts();m.builtBelts.animate(.05,true);
+  assert(same(metalStop,straight[0].quaternion)&&!same(q1,branch[0].quaternion)&&paper.body.velocity.x>0,'real paper drives only transverse rollers');
+  m.toggleBuiltBelts();const paused=branch[0].quaternion.clone();m.runBuiltBelts();m.builtBelts.animate(.05,!m.save.builtBeltsPaused);assert(same(paused,branch[0].quaternion));
+  m.toggleBuiltBelts();paper.gone=true;m.phys.removeBody(paper.body);
+  // Real output to a full carton box must stop the last module. Loaded
+  // buffer cannot be sold while blocked; all four diverse parts stay grounded.
+  m.save.cartonAutoOn=0;for(let i=0;i<3;i++)assert(m.depositPaper(m.spawn(5,-4.3,-5.95,1)));
+  const blockedCell=m.builtBelts.at(-3.2,-6.4);
+  for(const kind of [5,7,0,2])assert(m.storeBuffered(blockedCell,m.spawn(kind,-3.2,-6.4,.45)));
+  const box=(mesh)=>new m.T.Box3().setFromObject(mesh,true);
+  const stock=m.beltBuffers.get(blockedCell).queue;
+  for(let i=0;i<stock.length;i++){
+   const a=box(stock[i].mesh);assert(Math.abs(a.min.y-.265)<.002,'buffer material rests on deck');
+   for(let j=0;j<i;j++){const b=box(stock[j].mesh);assert(['x','z'].some(k=>Math.min(a.max[k],b.max[k])-Math.max(a.min[k],b.min[k])<=.001),'buffer parts do not intersect');}
+  }
+  m.persist();const restored=await boot(store,()=>.43,'?playtest=1&touch=1'),r=restored.runtime;
+  const queue=[...r.beltBuffers.values()][0].queue;assert.equal(queue.length,4);assert.equal(r.paperLine.load.length,3);
+  for(const s of queue)assert(Math.abs(new r.T.Box3().setFromObject(s.mesh,true).min.y-.265)<.002);
+  restored.tick(15);assert.equal([...r.beltBuffers.values()][0].queue.length,4,'full exit keeps buffer stocked');
+  assert.equal(r.builtBelts.count,3);
+  // Place a direct ordinary output into the occupied carton box.
+  const last=[-3,-3,0];assert(r.builtBelts.add(last));
+  const end=r.builtBelts.root.children.at(-1),roller=motion(end)[0],phase=roller.quaternion.clone();
+  const outgoing=r.spawn(5,-4.8,-5.4,.40);r.runBuiltBelts();r.builtBelts.animate(.05,true);
+  assert.equal(outgoing.mode,'loose');assert(same(phase,roller.quaternion),'full carton box stops final belt roller');
+  console.log('PASS: live metal and paper routing animate only relevant rollers, pause, mixed grounded buffer, desktop and touch reload, blocked output remains stationary');return;
  }
  if(process.argv[2]==='--sorter-grounding'){
   releaseAudio();releaseLateSound();
