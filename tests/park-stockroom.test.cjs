@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');const mod={exports:{}};
+new Function('module','require',esbuild.buildSync({stdin:{contents:"export * from './park-stockroom'; export {Works} from './works';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text)(mod,require);
+const {ParkStockroom,Works,stockSourcePlot,stockTargetPlot,STOCK_CAPACITY}=mod.exports;
+let room=new ParkStockroom(),works=new Works(),company={cash:0,yard:1,depot:1,industry:1};
+works.recover('metal',12);for(let i=0;i<4;i++){assert(works.start(company,0));works.tick(company,4);}assert.equal(works.stock[3],4);
+const plan={good:3,direction:'store'},ret={good:3,direction:'return'};
+assert.equal(stockSourcePlot(plan),8);assert.equal(stockTargetPlot(plan),20);assert.equal(stockTargetPlot(ret),19);
+assert.equal(room.amount(plan,'tow',works),0);let c=room.reserve(plan,'van',works);assert.equal(works.stock[3],0);assert.equal(room.used,4);assert(!room.reserve(plan,'van',works));
+let saved=room.snapshot(works);assert.equal(saved.works.stock[3],4);assert.equal(saved.stockroom.shipment,null);assert.equal(works.stock[3],0);
+assert(room.cancelLoading(works));assert.equal(works.stock[3],4);c=room.reserve(plan,'truck',works);assert(room.completeLoading(c));assert(!room.completeLoading(c));
+saved=room.snapshot(works);room=new ParkStockroom(saved.stockroom);works=new Works(saved.works);assert.deepEqual(room.transferCargo,c);assert.equal(works.stock[3],0);
+assert.equal(room.completeUnloading(c,works,company).paid,0);assert.equal(room.stock[3],4);assert.equal(room.completeUnloading(c,works,company),null);
+c=room.reserve(ret,'truck',works);assert.equal(room.stock[3],0);assert.equal(room.used,4);saved=room.snapshot(works);assert.equal(saved.stockroom.stock[3],4);assert(room.completeLoading(c));assert.equal(room.completeUnloading(c,works,company).paid,0);assert.equal(works.stock[3],4);
+c=room.reserve(plan,'truck',works);assert(room.completeLoading(c));assert(room.completeUnloading(c,works,company));c=room.reserve({good:3,direction:'dispatch'},'truck',works);assert(room.completeLoading(c));const shadow=new Works();shadow.stock[3]=4;const shadowCompany={...company};let expected=0;for(let i=0;i<4;i++)expected+=shadow.sell(shadowCompany,0);
+const done=room.completeUnloading(c,works,company);assert.equal(done.paid,expected);assert.equal(company.cash,expected);assert.equal(works.stock[3],0);assert.equal(works.sent[0],4);assert.equal(works.orders,shadow.orders);assert.equal(room.completeUnloading(c,works,company),null);assert.equal(company.cash,expected);
+let big=new ParkStockroom(),from=new Works();from.stock[0]=100;
+for(let i=0;i<7;i++){const x=big.reserve({good:0,direction:'store'},'truck',from);assert(x&&big.completeLoading(x)&&big.completeUnloading(x,from,company));}
+assert.equal(big.used,STOCK_CAPACITY);assert.equal(big.amount({good:0,direction:'store'},'truck',from),0);
+c=big.reserve({good:0,direction:'return'},'truck',from);assert.equal(big.used,STOCK_CAPACITY);assert(big.completeLoading(c));assert(big.recover(from));assert.equal(big.stock[0],STOCK_CAPACITY);
+const bad=big.snapshot(from).stockroom;bad.exported[0]++;assert.equal(new ParkStockroom(bad).used,0);
+console.log('PASS actual Works production, finite centralized custody, interrupted-load snapshots, correct return destinations and dispatch through existing order bonus exactly once');
