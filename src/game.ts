@@ -1,3 +1,4 @@
+import {clipVerge} from './street-finish';
 import {stableBoxBatch} from './stable-box-faces';
 import {magnetTiers} from './magnet-tier';
 import {initializeSortingShift,advanceSortingShift,sortingCombo,observeHeap} from './sorting-progress';
@@ -265,6 +266,12 @@ function mat(color:number){
 function box(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number) {
  const mesh=new T.Mesh(cube,mat(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);return mesh;
 }
+function verge(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
+ for(const r of clipVerge({x:x-w/2,z:z-d/2,w,d})){
+  const m=box(parent,r.x+r.w/2,y,r.z+r.d/2,r.w,h,r.d,color);
+  m.name='Straßenrand · Grünstreifen';m.userData.shell=true;
+ }
+}
 function solid(x:number,y:number,z:number,w:number,h:number,d:number,color:number) {
  const mesh=box(scene,x,y,z,w,h,d,color);mesh.userData.shell=true;
  const body=new P.Body({mass:0,position:new P.Vec3(x,y,z)});
@@ -328,7 +335,7 @@ const arrival=factoryModel.bind(null,arrivalArt);
 // depot and gate route entirely clear.
 for(const side of [-1,1]){
  const outside=side<0?1.54:11.73;
- box(arrivalArt,17.20,-.21,outside+side*2.1,13.8,.36,5.45,0x84977a).userData.shell=true;
+ verge(arrivalArt,17.20,-.21,outside+side*2.1,13.8,.36,5.45,0x84977a);
 }
 // Run the paint over each matching floor height (concrete, pallet bay, concrete).
 laneDashes(arrivalArt,box,GATE_Z,[[10.81,17.10,0],[22.80,23.83,0]]);
@@ -364,7 +371,7 @@ const depotScenery=(x:number,y:number,z:number,w:number,h:number,d:number,c:numb
 };
 depotFloor.mesh.material=mat(0x777f85);
 for(const z of [1.96,11.24]){
- depotScenery(36,-.16,z+(z<5?-2.5:2.5),23.9,.30,5.35,0x8b9671);
+ verge(depotArt,36,-.16,z+(z<5?-2.5:2.5),23.9,.30,5.35,0x8b9671);
  for(const x of [27.3,33.1,38.9]){
   if(z>5&&x>33)continue;
   const outer=z+(z<5?-.22:.22);
@@ -547,7 +554,7 @@ for(const z of [CAR_BAY.z-1.65,CAR_BAY.z+1.65]){
 }
 for(const z of [1.75,13.62]){
  const near=z<7;
- const land=box(industryArt,60.55,-.18,z+(near?-1.36:1.36),24.8,.32,3.85,near?0x929f6e:0x879668);land.userData.shell=true;
+ verge(industryArt,60.55,-.18,z+(near?-1.36:1.36),24.8,.32,3.85,near?0x929f6e:0x879668);
  for(const x of [55.5,64.7,70.5]){
   box(industryArt,x,1.22,z+(near?-.19:.19),4.9,2.44,.18,0x607e83).userData.shell=true;
   factoryModel(industryArt,'structure-window-wide',x,.99,z,3.4,.90,.28,near?0:Math.PI,0x89a9b7);

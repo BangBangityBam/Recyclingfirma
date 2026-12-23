@@ -15,6 +15,13 @@ assert(marks.some(m=>m.z>10&&m.x<43&&m.x+m.w>55),'opposite lane edge must be int
 assert(!marks.some(m=>m.z<7&&m.x<55&&m.x+m.w>43),'no stripe crosses the turn');
 const tuple=b=>[b.min.x,b.max.x,b.min.z,b.max.z];
 const overlap=(a,b)=>Math.min(a[1],b[1])-Math.max(a[0],b[0])>1e-5&&Math.min(a[3],b[3])-Math.max(a[2],b[2])>1e-5;
+// Reproduce the old green strip across the Anlieferhof feeder. No part
+// of any surviving decoration can occupy any existing pavement footprint.
+const old=[{x:10.3,z:-3.285,w:13.8,d:5.45},{x:24.05,z:11.065,w:23.9,d:5.35}];
+const parts=old.flatMap(r=>A.clipVerge(r));assert(parts.length>0);
+const bounds=r=>[r.x,r.x+r.w,r.z,r.z+r.d];
+for(const p of parts)for(const road of A.LEGACY_PAVEMENT)assert(!overlap(bounds(p),bounds(road)),'verge paints across driveway');
+assert(!parts.some(p=>p.x<=18&&p.x+p.w>=18&&p.z<=-1&&p.z+p.d>=-1),'A entrance still green');
 let treesCompared;
 for(const webgl of [true,false]){
  const scene=new T.Scene(),customer=new T.Group(),park=new T.Group(),groups=[new T.Group(),new T.Group(),new T.Group()];

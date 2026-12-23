@@ -1,5 +1,6 @@
 import * as T from 'three';
-import type {Rect} from './campus';
+import {sectors,type Rect} from './campus';
+import {HALL} from './hall';
 import {splitMarking} from './park-detail';
 export type StreetMark=Rect&{color:number};
 type Gap=readonly [number,number];
@@ -73,4 +74,26 @@ export function streetShoulders(root:T.Object3D,r:Rect,gaps:StreetGaps,terrainY:
   mesh.userData.fallbackMaterial=mesh.material;mesh.userData.lowPolySilhouette=true;
  }
  root.add(mesh);
+}
+
+// These legacy green strips were visual decoration, not collision. Their
+// rectangles previously extended straight across the feeder roads. Canvas
+// painter sorting could hide several meters of road even though the two
+// slabs have different heights in WebGL. Subtract pavement in plan view.
+export const LEGACY_PAVEMENT:readonly Rect[]=[
+ {x:HALL.minX-.16,z:HALL.minZ-.16,w:HALL.maxX-HALL.minX+.32,d:HALL.maxZ-HALL.minZ+.32},
+ {x:10.51,z:2.05,w:13.49,d:9.08},
+ {x:24,z:2.19,w:24,d:8.82},
+ {x:48,z:2.17,w:25.115,d:10.98},
+ ...sectors.flatMap(s=>[s.lot,s.road])
+];
+export function clipVerge(r:Rect,avoid:readonly Rect[]=LEGACY_PAVEMENT){
+ let parts=[r];
+ for(const a of avoid)parts=parts.flatMap(p=>{
+  const x0=Math.max(p.x,a.x),x1=Math.min(p.x+p.w,a.x+a.w),z0=Math.max(p.z,a.z),z1=Math.min(p.z+p.d,a.z+a.d);
+  if(x1<=x0+EPS||z1<=z0+EPS)return [p];
+  return [{x:p.x,z:p.z,w:x0-p.x,d:p.d},{x:x1,z:p.z,w:p.x+p.w-x1,d:p.d},
+   {x:x0,z:p.z,w:x1-x0,d:z0-p.z},{x:x0,z:z1,w:x1-x0,d:p.z+p.d-z1}].filter(q=>q.w>EPS&&q.d>EPS);
+ });
+ return parts;
 }
