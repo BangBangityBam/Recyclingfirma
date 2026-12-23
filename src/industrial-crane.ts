@@ -1,5 +1,6 @@
 import {MobileCrane} from './mobile-crane';
 import * as T from 'three';
+import {factoryModel} from './factory-art';
 
 
 export const STEEL_BAY={x:65.9,z:6.85,minX:64.4,maxX:67.4,minZ:5.25,maxZ:8.45};
@@ -17,8 +18,7 @@ export class IndustrialCrane<S> extends MobileCrane<S>{
   // Keep the southbound loading lane open while the head stays over the steel.
   super(area,box,51.75,5.52,Math.hypot(3.55,1.33),false);
   this.slew=-Math.atan2(1.33,3.55);
-  box(this.head,0,0,0,.76,.23,.76,0x506464);
-  box(this.head,0,-.13,0,.61,.105,.61,0xb38b49);
+  factoryModel(this.head,'crane-magnet',0,-.19,0,.76,.35,.76,0,0x55716e);
   this.lamp=box(this.head,0,.135,0,.27,.08,.27,0x88dda6);this.sync();
  }
  sync(){this.lamp.visible=this.powered;this.updateRig();}

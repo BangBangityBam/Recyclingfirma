@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {factoryModel} from './factory-art';
+import {hydraulicCylinder} from './round-motion';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export type CranePose=[number,number,number,number,number];
 export type Clear=(x:number,z:number,margin:number)=>boolean;
@@ -15,9 +17,17 @@ export class MobileCrane<S>{
  blocked=false;
  private readonly axis=new T.Vector3(0,0,1);
  private readonly direction=new T.Vector3();
- private boom:T.Mesh;
+ private readonly boomRig=new T.Group();
+ private readonly cabGlass=new T.Group();
+ private readonly pulley=new T.Group();
+ private boomOuter:T.Mesh;
+ private boomInner:T.Mesh;
+ private boomCollar:T.Mesh;
  private cable:T.Mesh;
- private wheels:T.Mesh[]=[];
+ private winch:T.Group;
+ private wheels:T.Group[]=[];
+ private readonly boomStart=new T.Vector3(.54,2.59,0);
+ private readonly boomTip=new T.Vector3();
  private marker=new T.Group();
  heading=-Math.PI/2;
  slew=0;
@@ -36,19 +46,40 @@ export class MobileCrane<S>{
   box(this.carrier,0,.62,0,1.86,.53,2.94,steel);
   box(this.carrier,0,.94,0,1.98,.19,3,paint);
   for(const side of [-1,1]){
-   box(this.carrier,side*.97,.44,0,.43,.72,2.81,0x182530);
+   // Real imported wheels are visible underneath a raised mudguard.
+   box(this.carrier,side*.97,.94,0,.46,.13,2.83,0x182530);
    for(const dz of [-.96,0,.96]){
-    const wheel=new T.Mesh(new T.CylinderGeometry(.43,.43,.5,12).rotateZ(Math.PI/2),new T.MeshLambertMaterial({color:0x24303a}));
+    const wheel=new T.Group();wheel.name='Kranrad';
     wheel.position.set(side*.97,.43002,dz);this.carrier.add(wheel);this.wheels.push(wheel);
-    box(wheel,side*.26,0,0,.06,.32,.32,paint);
+    factoryModel(wheel,'car-wheel-truck',0,-.43,0,.46,.86,.86,side<0?Math.PI:0,0x26323b);
    }
   }
+  hydraulicCylinder(this.carrier,0,1.055,0,1.55,.17,steel).name='Drehkranz';
   box(this.turret,0,1.22,0,1.89,.42,2.23,paint);
   box(this.turret,0,1.63,.91,1.87,.6,.66,steel);
   box(this.turret,-.46,1.64,-.35,.97,.51,1.22,steel);
   box(this.turret,-.46,2.95,-.35,1.17,.17,1.43,paint);
   for(const a of [-1,1])for(const b of [-1,1])box(this.turret,-.46+a*.5,2.36,-.35+b*.61,.07,1.14,.07,steel);
+  this.turret.add(this.cabGlass);this.cabGlass.name='Krankabine · Außenverglasung';
+  const glass=0x537b8c,windowTrim=0x374d5d;
+  for(const side of [-1,1]){
+   box(this.cabGlass,-.46+side*.50,2.42,-.35,.035,.81,1.13,glass);
+   box(this.cabGlass,-.46+side*.52,2.46,-.35,.026,.056,1.15,windowTrim);
+   box(this.cabGlass,-.46+side*.52,2.42,.04,.028,.80,.045,windowTrim);
+   box(this.turret,-.46+side*.50,1.99,-.35,.075,.15,1.19,paint);
+  }
+  for(const side of [-1,1]){
+   box(this.cabGlass,-.46,2.42,-.35+side*.61,.92,.81,.035,glass);
+   box(this.cabGlass,-.46,2.46,-.35+side*.632,.94,.054,.025,windowTrim);
+  }
   box(this.turret,-.46,1.98,-.93,.95,.14,.19,0x344b5a);
+  box(this.turret,-.46,2.12,.12,.48,.45,.16,0x253b47);
+  box(this.turret,-.46,1.93,-.05,.46,.16,.43,0x3a505c);
+  for(const s of [-1,1]){
+   box(this.turret,-.46+s*.37,2.04,-.50,.13,.13,.26,steel);
+   box(this.turret,-.46+s*.37,2.17,-.55,.045,.22,.045,0x63767f);
+   box(this.turret,-.46+s*.37,2.29,-.55,.095,.08,.075,0x263747);
+  }
   for(let j=0;j<4;j++)box(this.turret,-.77+j*.18,2.06,-.92,.11,.025,.08,j?0x60dec6:0xff7330);
   box(this.turret,.53,2.12,.05,.67,1.54,.8,paint);
   for(const side of [-1,1]){
@@ -59,8 +90,21 @@ export class MobileCrane<S>{
   for(let j=0;j<7;j++)box(this.turret,(j-3)*.25,1.56,1.25,.12,.32,.055,paint).rotation.z=-.4;
   box(this.turret,.53,2.86,.05,.48,.39,.85,steel);
   box(this.turret,-.46,3.12,-.28,.16,.23,.16,0xff8a23);
-  this.boom=box(this.turret,0,0,0,.4,.41,1,paint);
-  this.cable=box(this.root,0,0,0,.043,1,.043,steel);
+  // Telescopic shell and exposed sliding stage track the exact old line
+  // between the pivot and cable attachment, with a fixed overlap.
+  this.turret.add(this.boomRig);this.boomRig.name='Teleskopausleger';
+  this.boomOuter=box(this.boomRig,0,0,0,.52,.54,1,paint);this.boomOuter.name='Ausleger · Außenprofil';
+  this.boomInner=box(this.boomRig,0,0,0,.34,.34,1,0x9aaab0);this.boomInner.name='Ausleger · Teleskopprofil';
+  this.boomCollar=box(this.boomRig,0,0,0,.57,.59,.15,steel);this.boomCollar.name='Ausleger · Gleitführung';
+  this.boomRig.add(this.pulley);this.pulley.name='Seilrolle';
+  // Fixed pin and drum align with the boom end in all poses.
+  const disc=hydraulicCylinder(this.pulley,0,0,0,.36,.30,0x334653);disc.rotation.z=Math.PI/2;
+  for(const side of [-1,1])box(this.pulley,side*.185,0,0,.075,.43,.40,paint);
+  this.winch=new T.Group();this.winch.position.set(.54,2.75,.48);this.turret.add(this.winch);
+  const drum=hydraulicCylinder(this.winch,0,0,0,.34,.45,0x4d6069);drum.rotation.z=Math.PI/2;
+  for(const side of [-1,1]){const flange=hydraulicCylinder(this.winch,side*.24,0,0,.47,.065,steel);flange.rotation.z=Math.PI/2;}
+  box(this.winch,0,.16,0,.36,.035,.045,0xabbdc0);
+  this.cable=hydraulicCylinder(this.root,0,0,0,.043,1,0x293a44);this.cable.name='Hubseil';
   for(let k=0;k<4;k++){
    const a=k*Math.PI/2;
    box(this.marker,Math.sin(a)*.24,0,Math.cos(a)*.24,k%2?.11:.035,.024,k%2?.035:.11,0xffed69);
@@ -81,13 +125,22 @@ export class MobileCrane<S>{
   this.carrier.position.set(this.panel.x,0,this.panel.z);this.carrier.rotation.y=this.heading;
   this.turret.rotation.y=this.slew;
   const boomEnd=4.35;
-  this.boom.position.set(.27,3.47,-this.reach/2);
-  this.boom.scale.z=Math.hypot(this.reach,1.76,.54);
-  this.boom.quaternion.setFromUnitVectors(this.axis,this.direction.set(-.54,1.76,-this.reach).normalize());
+  this.boomTip.set(0,boomEnd,-this.reach);
+  this.direction.subVectors(this.boomTip,this.boomStart);
+  const length=this.direction.length(),shell=Math.min(length-.26,2.85);
+  this.boomRig.position.copy(this.boomStart);
+  this.boomRig.quaternion.setFromUnitVectors(this.axis,this.direction.normalize());
+  this.boomOuter.position.z=shell/2;this.boomOuter.scale.z=shell;
+  const innerStart=Math.max(.15,shell-.45);
+  this.boomInner.position.z=(innerStart+length)/2;this.boomInner.scale.z=length-innerStart;
+  this.boomCollar.position.z=shell-.10;this.pulley.position.z=length;
+  this.winch.rotation.x=(boomEnd-this.height)/.17;
   this.cable.position.set(this.x,(boomEnd+this.height)/2,this.z);this.cable.scale.y=boomEnd-this.height;
   this.head.position.set(this.x,this.height,this.z);this.head.rotation.y=this.heading+this.slew;
   this.marker.position.set(this.x,.105,this.z);
  }
+ setCabView(value:boolean){this.cabGlass.visible=!value;}
+ protected animateTool(_dt:number){}
  camera(cam:T.PerspectiveCamera){
   this.turret.localToWorld(cam.position.set(-.46,2.64,-.69));
   cam.lookAt(this.x,this.boomMode?.68:1.21,this.z);
@@ -124,9 +177,13 @@ export class MobileCrane<S>{
     }
    }
   }
-  for(const wheel of this.wheels)wheel.rotation.x-=this.speed*dt/.43;
+  // Roll from accepted travel, not input or a blocked movement. Turning
+  // in place drives each side in opposite directions.
+  const travelled=Math.hypot(this.panel.x-x,this.panel.z-z)*Math.sign(this.speed);
+  const turned=this.heading-heading;
+  for(const wheel of this.wheels)wheel.rotation.x-=(travelled+Math.sign(wheel.position.x)*turned*.97)/.43;
   const goal=this.load?(this.low?this.offset.y*-1+.52:2.97):engaged?(this.claw?.68:.22):2.45;
   this.height+=T.MathUtils.clamp(goal-this.height,-dt*3.9,dt*3.9);
-  this.updateRig();
+  this.animateTool(dt);this.updateRig();
  }
 }

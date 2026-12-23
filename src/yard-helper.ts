@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {BELT_IN} from './sorter';
 import {GATE_X,GATE_Z} from './yard';
+import {hydraulicCylinder} from './round-motion';
 
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Load={mesh:T.Object3D};
@@ -24,7 +25,9 @@ export type HelperState='paused'|'seeking'|'returning'|'carrying'|'blocked'|'wai
 
 export class YardHelper<S extends Load>{
  readonly root=new T.Group();
- private readonly limbs:T.Group[]=[];
+ private readonly legs:{hip:T.Group,knee:T.Group,boot:T.Group}[]=[];
+ private readonly arms:{shoulder:T.Group,elbow:T.Group}[]=[];
+ private readonly torso=new T.Group();
  progress=0;
  readonly load:S[]=[];
  get cargo(){return this.load[0]??null;}
@@ -35,17 +38,41 @@ export class YardHelper<S extends Load>{
  private phase:'walking'|'handoff'='walking';
  constructor(scene:T.Scene,box:Shape){
   scene.add(this.root);this.root.visible=false;
-  const coat=0xe0a143,navy=0x263c53,skin=0xb77e5b;
-  box(this.root,0,1.23,0,.44,.55,.26,coat);
-  box(this.root,0,1.13,0,.448,.085,.27,0xf4e5a4);
-  box(this.root,0,1.67,0,.24,.26,.24,skin);
-  box(this.root,0,1.83,0,.30,.13,.30,0xe6be62);
-  box(this.root,0,1.77,-.024,.35,.045,.37,0xe6be62);
+  const coat=0xe0a143,navy=0x263c53,skin=0xb77e5b,reflective=0xf4e5a4;
+  this.root.add(this.torso);this.torso.name='Hofhelfer · Workwear';
+  box(this.torso,0,1.23,0,.44,.55,.26,coat);
+  box(this.torso,0,1.13,0,.448,.085,.27,reflective);
   for(const side of [-1,1]){
-   const leg=new T.Group();leg.position.set(side*.13,.92,0);this.root.add(leg);this.limbs.push(leg);
-   box(leg,0,-.42,0,.17,.82,.22,navy);box(leg,0,-.83,-.05,.20,.12,.34,0x263039);
-   const arm=new T.Group();arm.position.set(side*.27,1.4,0);this.root.add(arm);this.limbs.push(arm);
-   box(arm,0,-.26,0,.13,.50,.14,coat);box(arm,0,-.52,0,.13,.12,.13,skin);
+   box(this.torso,side*.13,1.32,-.134,.075,.27,.023,reflective);
+   box(this.torso,side*.14,1.19,-.149,.125,.11,.031,0x9b7b49);
+   box(this.torso,side*.14,1.255,-.168,.125,.034,.026,0x594d3c);
+  }
+  box(this.torso,0,1.49,0,.24,.115,.19,navy);
+  box(this.torso,0,1.67,0,.24,.26,.24,skin);
+  for(const side of [-1,1]){
+   box(this.torso,side*.125,1.67,0,.041,.066,.072,skin);
+   box(this.torso,side*.054,1.69,-.124,.036,.034,.018,0x283844);
+  }
+  box(this.torso,0,1.625,-.127,.06,.038,.035,0xa86848);
+  hydraulicCylinder(this.torso,0,1.82,0,.31,.13,0xe6be62).name='Schutzhelm';
+  hydraulicCylinder(this.torso,0,1.766,-.032,.37,.047,0xe6be62);
+  box(this.torso,0,1.77,-.16,.29,.035,.12,0xe6be62);
+  for(const side of [-1,1]){
+   const hip=new T.Group();hip.position.set(side*.13,.90,0);this.root.add(hip);hip.name='Hüftgelenk';
+   box(hip,0,-.204,0,.18,.417,.22,navy);
+   const knee=new T.Group();knee.position.y=-.414;hip.add(knee);knee.name='Kniegelenk';
+   box(knee,0,-.205,0,.166,.413,.20,navy);box(knee,0,-.045,-.109,.174,.13,.035,0x3e5061);
+   const boot=new T.Group();boot.position.y=-.414;knee.add(boot);boot.name='Arbeitsschuh';
+   box(boot,0,-.052,-.065,.20,.104,.34,0x263039);
+   box(boot,0,-.110,-.065,.208,.020,.35,0x1d2630);
+   box(boot,0,-.018,-.182,.20,.08,.10,0x45545b);
+   this.legs.push({hip,knee,boot});
+   const shoulder=new T.Group();shoulder.position.set(side*.27,1.40,0);this.torso.add(shoulder);
+   box(shoulder,0,-.125,0,.145,.27,.15,coat);
+   const elbow=new T.Group();elbow.position.y=-.255;shoulder.add(elbow);
+   box(elbow,0,-.11,0,.135,.235,.14,coat);
+   box(elbow,0,-.23,-.01,.135,.125,.13,0x343f45);
+   this.arms.push({shoulder,elbow});
   }
   this.sync(false);
  }
@@ -100,7 +127,7 @@ export class YardHelper<S extends Load>{
       Math.hypot(player.x-p.x,player.z-p.z)<Math.hypot(player.x-x,player.z-z))){
    this.sync(false);return false;
   }
-  this.progress=next;this.stride+=dt*8;this.sync(true);return true;
+  this.progress=next;this.stride+=dt*11;this.sync(true);return true;
  }
  private pathPoint(progress:number){
   let left=progress,index=0;
@@ -112,9 +139,20 @@ export class YardHelper<S extends Load>{
   const p=this.pathPoint(this.progress);
   this.root.position.set(p.x,0,p.z);
   this.root.rotation.y=p.yaw+(this.face<0?Math.PI:0);
-  for(let i=0;i<4;i++){
-   const swing=moving?Math.sin(this.stride+i*.5)*.41*(i<2?1:-1):0;
-   this.limbs[i].rotation.x=i%2&&this.cargo?Math.PI*.36:swing;
+  // Opposite footfalls with articulated knees. Plant the boot on the
+  // ground during the stance phase rather than swinging through the floor.
+  this.torso.position.y=moving?.025*Math.sin(this.stride*2):0;
+  for(let i=0;i<2;i++){
+   const phase=this.stride+i*Math.PI;
+   const z=moving?.21*Math.sin(phase):0,lift=moving?.14*Math.max(0,Math.cos(phase)):0;
+   const down=.90-(.12+lift),limb=.414;
+   const distance=Math.min(limb*2-.0001,Math.hypot(z,down));
+   const hipAngle=Math.atan2(-z,down)+Math.acos(T.MathUtils.clamp(distance/(2*limb),-1,1));
+   const kneeAngle=-2*Math.acos(T.MathUtils.clamp(distance/(2*limb),-1,1));
+   const {hip,knee,boot}=this.legs[i];hip.rotation.x=hipAngle;knee.rotation.x=kneeAngle;boot.rotation.x=-hipAngle-kneeAngle;
+   const {shoulder,elbow}=this.arms[i];
+   shoulder.rotation.x=this.cargo?.83:moving?-.27*Math.sin(phase):0;
+   elbow.rotation.x=this.cargo?.59:moving?.13+.10*Math.max(0,Math.sin(phase)):.10;
   }
   if(this.cargo){
    this.root.updateMatrixWorld(true);

@@ -35,3 +35,7 @@ Die obersten Teile außerhalb des Nahbereichs verwenden sechs selbst erstellte G
 ### Blender
 
 Nach npm ci erzeugt der Befehl `node art/export-hall.mjs Starthalle.glb` eine Modellübersicht. In Blender über Datei → Importieren → glTF 2.0 öffnen. Die 44 Kenney-Objekte stammen aus dem oben verlinkten Factory Kit 3.0 (CC0). Die sechs weiteren Objekte „Fernmodell 0“ bis „Fernmodell 5“ stammen aus dem Projekt (ISC). Alle Modelle sind für die Verwendung im Spiel auf Einheitsmaße normalisiert. Die Szene im Spiel setzt die einzelnen Abmessungen, Positionen und Drehungen. Änderungen an der GLB-Datei werden nicht automatisch ins Spiel übernommen.
+
+## Kräne und Hofhelfer (V100.10)
+
+Die drei Fahrzeugkräne nutzen die wiederverwendeten CC0-Räder aus Kenneys Car Kit, transparente Sicht im Kabinenmodus (die Außenverglasung wird dann ausgeblendet), einen zweiteiligen Teleskopausleger, Seilrolle, Hubseil und rotierende Seiltrommel. Der Magnetkopf und der Krallenadapter kommen aus dem bereits gebündelten Factory Kit. Die Krallenfinger schließen und öffnen mit zwei sichtbaren Gelenken; Fahr-, Greif- und Hubparameter bleiben unverändert. Beim Hofhelfer sind Helm, Arbeitskleidung und Schuhe detaillierter; Knie-, Hüft- und Fußgelenke folgen einem gegenphasigen Gang mit bodennaher Standphase. Ladungspositionen und Routen bleiben unverändert.

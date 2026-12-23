@@ -1281,7 +1281,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.9.1';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.10';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1539,6 +1539,7 @@ function cameraClear(target:T.Vector3,desired:T.Vector3){
 }
 function vehicleView(){
  const rig=activeRig();
+ for(const c of [crane,bulkLoader,bulkReceiver])c.setCabView(c===rig&&vehicleCameras.mode==='cab');
  if(vehicleCameras.mode!=='cab'&&(rig||utility.driving)){
   return vehicleCameras.update(rig?{position:rig.carrier.position,heading:rig.heading,reach:rig.reach,head:rig.head.position}:{position:utility.model.position,heading:utility.model.rotation.y},camera.aspect,cameraClear);
  }
@@ -2603,7 +2604,7 @@ function lowerClaw(c:ClawStation<Scrap>){
 }
 function operateClaw(c:ClawStation<Scrap>){
  if(clawActive){
-  if(!leaveCab(clawActive))return;clawActive.closed=false;lowerClaw(clawActive);clawActive.sync();clawActive=null;resetVehicleCamera();viewmodel.visible=true;clearInput();persist();return;
+  if(!leaveCab(clawActive))return;clawActive.closed=false;lowerClaw(clawActive);clawActive.sync(true);clawActive=null;resetVehicleCamera();viewmodel.visible=true;clearInput();persist();return;
  }
  if(held.length||mag.length||tabletHeld){msg('Leg zuerst ab, was du trägst.');return;}
  tool=false;active=false;device.visible=false;clawActive=c;resetVehicleCamera();viewmodel.visible=false;clearInput();
