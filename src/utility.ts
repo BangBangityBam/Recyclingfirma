@@ -29,6 +29,8 @@ export class Utility<S extends Freight>{
  private pickup=false;
  private large=false;
  private inDriverSeat=false;
+ private externalView=false;
+ setExternalView(value:boolean){if(this.externalView!==value){this.externalView=value;this.syncAppearance();}}
  get driving(){return this.inDriverSeat;}
  set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();}
  speed=0;
@@ -87,13 +89,14 @@ export class Utility<S extends Freight>{
  }
  private syncAppearance(){
   // Keep the old unobstructed cab/hood in the driver camera.
-  this.vanCab.visible=!this.pickup&&this.driving;
-  this.pickupHood.visible=this.driving;
-  this.parkedVan.visible=!this.pickup&&!this.driving;
-  this.parkedPickup.visible=this.pickup&&!this.driving;
+  const inside=this.driving&&!this.externalView;
+  this.vanCab.visible=!this.pickup&&inside;
+  this.pickupHood.visible=inside;
+  this.parkedVan.visible=!this.pickup&&!inside;
+  this.parkedPickup.visible=this.pickup&&!inside;
   for(const tire of this.tires){
    tire.van.visible=!this.pickup;tire.pickup.visible=this.pickup;
-   if(tire.front)tire.carrier.position.z=this.driving?-.82:this.pickup?-.768:-.555;
+   if(tire.front)tire.carrier.position.z=inside?-.82:this.pickup?-.768:-.555;
   }
  }
  get isPickup(){return this.pickup;}

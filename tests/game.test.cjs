@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+  vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -104,6 +104,64 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--vehicle-cameras'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();
+  run.tick(4);const button=run.byId('vehicleCamera'),v=g.utility;
+  assert(button.hidden,'camera control hidden on foot');
+  v.model.position.set(14.5,0,6.85);v.model.rotation.y=-Math.PI/2;v.sync();
+  g.pos.set(14.5,0,8.75);run.face(14.5,.96,6.85);run.byId('action').onclick();run.tick(3);
+  assert(v.driving&&!button.hidden);assert.equal(g.vehicleCameras.mode,'cab');
+  assert.equal(g.vehicleView(),g.camera);assert(g.viewmodel.visible);assert(v.vanCab.visible&&!v.parkedVan.visible);
+  run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'chase');
+  const chase=g.vehicleView();assert.notEqual(chase,g.camera);assert(chase.position.distanceTo(v.model.position)>3);
+  assert(v.parkedVan.visible&&!v.vanCab.visible&&!g.viewmodel.visible);
+  const oldVehicle=v.model.position.clone(),oldCamera=chase.position.clone();
+  g.keys.add('KeyW');run.tick(24);g.keys.clear();assert(v.model.position.distanceTo(oldVehicle)>.1);
+  assert(chase.position.distanceTo(oldCamera)>.1,'chase follows vehicle');
+  button.onclick();run.tick(2);assert.equal(g.vehicleCameras.mode,'orbit');
+  const before=g.vehicleView().position.clone();g.look(270,70);run.tick(2);
+  assert(g.vehicleView().position.distanceTo(before)>.3,'orbit rotates and elevates');
+  assert(v.driving,'orbit rotation must not exit vehicle');
+  const dist=g.vehicleView().position.distanceTo(v.model.position);
+  run.byId('view').fire('wheel',{deltaY:300});run.tick(2);
+  assert(g.vehicleView().position.distanceTo(v.model.position)>dist,'wheel zoom');
+  run.byId('view').onpointerdown({pointerType:'mouse',button:0,pointerId:1,clientX:40,clientY:40,preventDefault(){}});
+  assert(v.driving,'orbit pointer press cannot eject');
+  run.tick(50);button.onclick();run.tick(2);assert.equal(g.vehicleCameras.mode,'cab');
+  assert(v.vanCab.visible&&g.viewmodel.visible);run.byId('action').onclick();run.tick(3);
+  assert(!v.driving&&button.hidden&&g.viewmodel.visible&&!run.byId('cross').hidden);
+  assert(v.setPickup(true));g.pos.set(v.model.position.x,0,v.model.position.z+1.6);run.face(v.model.position.x,.96,v.model.position.z);
+  run.byId('action').onclick();assert(v.driving&&v.isPickup);
+  run.key('KeyV');run.tick(2);assert(v.parkedPickup.visible&&!v.pickupHood.visible);
+  run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'orbit');
+  run.byId('action').onclick();run.tick(4);assert(!v.driving&&button.hidden&&v.parkedPickup.visible);
+  // Real crane controls and projection in all three modes.
+  const c=g.crane;g.pos.set(c.panel.x,0,c.panel.z+1.88);run.face(c.panel.x,c.panel.y,c.panel.z);run.byId('action').onclick();run.tick(4);
+  assert(c.working&&!button.hidden);
+  for(const mode of ['chase','orbit','cab']){
+   button.onclick();run.tick(3);assert.equal(g.vehicleCameras.mode,mode);
+   assert.equal(g.vehicleView(),mode==='cab'?g.craneCam:g.vehicleCameras.camera);
+   const cross=run.byId('cross');assert(Number.isFinite(parseFloat(cross.style.left))&&Number.isFinite(parseFloat(cross.style.top)));
+  }
+  const target=new g.T.Vector3(9,1,1),outside=new g.T.Vector3(14,3,1),safe=g.cameraClear(target,outside);
+  assert(safe.x<10.35&&safe.x>9,'external camera clips before hall wall');
+  run.byId('action').onclick();run.tick(4);assert(!c.working&&button.hidden&&g.viewmodel.visible);
+  const claw=g.bulkLoader;g.pos.set(claw.panel.x,0,claw.panel.z+1.88);run.face(claw.panel.x,claw.panel.y,claw.panel.z);
+  run.byId('action').onclick();run.tick(3);assert(!button.hidden);button.onclick();run.tick(3);
+  assert.equal(g.vehicleCameras.mode,'chase');assert.equal(g.vehicleView(),g.vehicleCameras.camera);
+  button.onclick();run.tick(3);assert.equal(g.vehicleCameras.mode,'orbit');
+  run.byId('action').onclick();run.tick(4);assert(button.hidden&&g.viewmodel.visible);
+  // Touch button and swipe: no pointer lock and no accidental interaction.
+  const mobile=await boot(new Map(),()=>.43,'?playtest=1&touch=1'),m=mobile.runtime;
+  m.utility.model.position.set(18,0,7.5);m.utility.sync();
+  m.pos.set(18,0,9.4);mobile.face(18,.96,7.5);mobile.byId('action').onclick();mobile.tick(4);
+  const cam=mobile.byId('vehicleCamera');cam.onclick();cam.onclick();mobile.tick(3);
+  const pos=m.vehicleView().position.clone();m.look(100,80);mobile.tick(2);
+  assert.equal(m.vehicleCameras.mode,'orbit');assert(m.vehicleView().position.distanceTo(pos)>.2);assert(m.utility.driving);assert.equal(mobile.lockCalls.length,0);
+  console.log('PASS: PC cab/chase/orbit and zoom, active full cab model, camera follows movement, no accidental exit, real crane camera projection, collision clip, mobile orbit control');
+  return;
+ }
  if(process.argv[2]==='--late-economy'){
   releaseAudio();releaseLateSound();
   const storage=new Map(),run=await boot(storage,()=>.42,'?playtest=1'),g=run.runtime;

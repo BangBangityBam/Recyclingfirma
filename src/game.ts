@@ -36,6 +36,7 @@ import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bul
 import {HALL,CHUTE,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
 import {routeTo} from './transport-route';
 import {DepotPress} from './depot-press';
+import {VehicleCameras,CAMERA_LABEL} from './vehicle-cameras';
 import {CargoLayout,cargoBounds} from './cargo-layout';
 import {AreaReveal} from './area-reveal';
 import {shiftFrom, type Shift, type Owner, type ItemRow, type Pose} from './shift-store';
@@ -383,6 +384,7 @@ function positionCarLoad(wreck:Scrap,scale=1){
 let carLoad:Scrap|null=null,carTime=0;
 const CAR_CYCLE=3.40;
 const craneCam=new T.PerspectiveCamera(62,1,.035,100);
+const vehicleCameras=new VehicleCameras();
 const crane=new IndustrialCrane<Scrap>(industryScene,box);
 const cranePanel=crane.panel;
 factoryModel(crane.head,'crane-magnet',0,-.19,0,.78,.29,.78,0,0x466c7e);
@@ -1256,7 +1258,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.5';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.6';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1383,7 +1385,7 @@ function guideToLine(){
   msg(d.label+' · '+destination.name+' · Gelb liefert, Grün startet.');
   destination=undefined;el.hidden=true;return;
  }
- const rig=activeRig(),dir=rig?craneCam.getWorldDirection(V()):null;
+ const rig=activeRig(),dir=rig||utility.driving?vehicleView().getWorldDirection(V()):null;
  const r=routeTo(p,d,dir?Math.atan2(-dir.x,-dir.z):yaw);
  q('yardNeedle').style.transform='rotate('+r.angle+'rad)';
  q('yardGoalName').textContent=d.label+' · '+destination.name+' · '+r.metres+' m';
@@ -1392,8 +1394,9 @@ function showPause(){
  if(!running||paused())return;clearInput();pause.showModal();releasePointerLock();
 }
 q('pauseButton').onclick=showPause;
+q('vehicleCamera').onclick=()=>{cycleVehicleCamera();if(!touch&&!paused())lock();};
 q('resume').onclick=()=>closeGameplayDialog(pause);
-q('toMenu').onclick=()=>{pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();sound.interrupt();persist();};
+q('toMenu').onclick=()=>{q('vehicleCamera').hidden=true;pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();sound.interrupt();persist();};
 function dialogButton(selector:string,dialog:HTMLDialogElement){
  document.querySelectorAll<HTMLButtonElement>(selector).forEach(b=>b.onclick=()=>{clearInput();dialog.showModal();});
 }
@@ -1496,10 +1499,46 @@ function contactSound(s:Scrap,metal:string){
  return s.material==='paper'?'cardboard':s.material==='plastic'?'plastic':metal;
 }
 const outdoorVoices=new Map<AudioBufferSourceNode,{at:T.Vector3,gain:number}>();
-function audioListener(){
+const vehicleCamBox=new T.Box3(),vehicleCamRay=new T.Ray(),vehicleCamHit=V();
+function cameraClear(target:T.Vector3,desired:T.Vector3){
+ const delta=desired.clone().sub(target),distance=delta.length();if(distance<.01)return desired;
+ vehicleCamRay.set(target,delta.normalize());let limit=distance;
+ for(const wall of barriers){
+  if(!wall.world)continue;
+  const {lowerBound:lo,upperBound:hi}=wall.aabb;
+  vehicleCamBox.min.set(lo.x,lo.y,lo.z);vehicleCamBox.max.set(hi.x,hi.y,hi.z);vehicleCamBox.expandByScalar(.10);
+  if(vehicleCamBox.containsPoint(target))continue;
+  if(vehicleCamRay.intersectBox(vehicleCamBox,vehicleCamHit)){
+   const d=target.distanceTo(vehicleCamHit);if(d<limit)limit=Math.max(.12,d-.15);
+  }
+ }
+ return target.clone().addScaledVector(delta,limit);
+}
+function vehicleView(){
  const rig=activeRig();
+ if(vehicleCameras.mode!=='cab'&&(rig||utility.driving)){
+  return vehicleCameras.update(rig?{position:rig.carrier.position,heading:rig.heading,reach:rig.reach,head:rig.head.position}:{position:utility.model.position,heading:utility.model.rotation.y},camera.aspect,cameraClear);
+ }
  if(rig){rig.camera(craneCam);return craneCam;}
  return camera;
+}
+function updateCameraButton(){
+ const button=q<HTMLButtonElement>('vehicleCamera');
+ button.hidden=!running||!(activeRig()||utility.driving)||paused();
+ const label=CAMERA_LABEL[vehicleCameras.mode];
+ button.textContent='Kamera: '+label;button.setAttribute('aria-label','Kamera: '+label+' · Ansicht wechseln');
+}
+function resetVehicleCamera(){vehicleCameras.reset();utility.setExternalView(false);updateCameraButton();}
+function cycleVehicleCamera(){
+ if(!running||paused()||!(activeRig()||utility.driving))return;
+ const mode=vehicleCameras.cycle();
+ utility.setExternalView(utility.driving&&mode!=='cab');
+ viewmodel.visible=!!utility.driving&&mode==='cab';
+ freeLookX=null;updateCameraButton();
+ msg('Kamera: '+CAMERA_LABEL[mode]+(mode==='orbit'?(touch?' · Ziehen zum Drehen':' · Maus drehen · Rad zoomt'):''));
+}
+function audioListener(){
+ return vehicleView();
 }
 function spatialSound(at:T.Vector3,gain:number,listener:T.PerspectiveCamera){
  const off=at.clone().sub(listener.position);
@@ -1801,10 +1840,10 @@ function toggleDrive(){
   obstacles.sync();
   const out=choices.find(v=>safeCabExit(v.x,v.z));
   if(!out){msg('Kein Platz zum Aussteigen.');return;}
-  utility.driving=false;utility.speed=0;pos.copy(out);yaw=y;pitch=-.10;q('drop').textContent='Werfen';q<HTMLButtonElement>('drop').disabled=false;msg(utility.name+' abgestellt.');return;
+  utility.driving=false;resetVehicleCamera();viewmodel.visible=true;utility.speed=0;pos.copy(out);yaw=y;pitch=-.10;q('drop').textContent='Werfen';q<HTMLButtonElement>('drop').disabled=false;msg(utility.name+' abgestellt.');return;
  }
  if(held.length||mag.length){drop(true);return;}
- active=false;tool=false;device.visible=false;utility.driving=true;utility.speed=0;
+ active=false;tool=false;device.visible=false;utility.driving=true;resetVehicleCamera();viewmodel.visible=true;utility.speed=0;
  q('tool').textContent='Hand';q('drop').textContent='Laden';driveLook=0;pitch=-.10;pos.copy(utility.model.position);clearInput();
  msg('WASD oder Steuerkreis · Aktion steigt aus · Werfen lädt oder entlädt.');
 }
@@ -2350,10 +2389,10 @@ function switchCraneMagnet(){
 }
 function useCrane(){
  if(crane.working){
-  if(!leaveCab(crane))return;crane.working=false;crane.powered=false;lowerCraneLoad();crane.sync();viewmodel.visible=true;clearInput();persist();return;
+  if(!leaveCab(crane))return;crane.working=false;resetVehicleCamera();crane.powered=false;lowerCraneLoad();crane.sync();viewmodel.visible=true;clearInput();persist();return;
  }
  if(held.length||mag.length||tabletHeld){msg('Leg die Ladung zuerst ab.');return;}
- active=false;tool=false;device.visible=false;crane.working=true;viewmodel.visible=false;clearInput();
+ active=false;tool=false;device.visible=false;crane.working=true;resetVehicleCamera();viewmodel.visible=false;clearInput();
  msg(touch?'Fahren · Ausleger zum Schwenken':'WASD fahren · F Ausleger · Q Magnet · E aussteigen');
 }
 function updateIndustrial(dt:number,dx:number,dz:number){
@@ -2496,10 +2535,10 @@ function lowerClaw(c:ClawStation<Scrap>){
 }
 function operateClaw(c:ClawStation<Scrap>){
  if(clawActive){
-  if(!leaveCab(clawActive))return;clawActive.closed=false;lowerClaw(clawActive);clawActive.sync();clawActive=null;viewmodel.visible=true;clearInput();persist();return;
+  if(!leaveCab(clawActive))return;clawActive.closed=false;lowerClaw(clawActive);clawActive.sync();clawActive=null;resetVehicleCamera();viewmodel.visible=true;clearInput();persist();return;
  }
  if(held.length||mag.length||tabletHeld){msg('Leg zuerst ab, was du trägst.');return;}
- tool=false;active=false;device.visible=false;clawActive=c;viewmodel.visible=false;clearInput();
+ tool=false;active=false;device.visible=false;clawActive=c;resetVehicleCamera();viewmodel.visible=false;clearInput();
  msg(touch?'Fahren · Ausleger zum Schwenken':'WASD fahren · F Ausleger · Q Kralle · E aussteigen');
 }
 function toggleClaw(){
@@ -3799,8 +3838,9 @@ q('start').onclick=async()=>{
 };
 function lock(){if(document.pointerLockElement===q('view'))return;try{const r=q('view').requestPointerLock?.();(r as unknown as Promise<void>|undefined)?.catch?.(()=>{});}catch{}}
 function look(dx:number,dy:number){
- if(crane.working||clawActive)return;
  const sensitivity=(touch?.0055:.00225)*prefs.sensitivity/100;
+ if((activeRig()||utility.driving)&&vehicleCameras.mode!=='cab'){vehicleCameras.look(dx,dy,sensitivity);return;}
+ if(crane.working||clawActive)return;
  if(utility.driving)driveLook=T.MathUtils.clamp(driveLook-dx*sensitivity,-.66,.66);else yaw-=dx*sensitivity;pitch=T.MathUtils.clamp(pitch-dy*sensitivity,-1.26,1.18);
 }
 const view=q('view');
@@ -3811,6 +3851,10 @@ view.onpointerdown=e=>{
  if(e.pointerType==='mouse'||(!touch&&!e.pointerType)){
   if(e.button!==0&&e.button!==2)return;
   e.preventDefault();
+  if((activeRig()||utility.driving)&&vehicleCameras.mode==='orbit'){
+   if(e.button===0&&!document.pointerLockElement){dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;try{view.setPointerCapture?.(e.pointerId);}catch{dragLook=null;}if(!touch)lock();}
+   return;
+  }
   const manual=handMode();
   if(manual)useHand(e.button===0?0:1);
   if(e.button===0){
@@ -3841,6 +3885,7 @@ view.onpointermove=e=>{
   freeLookX=e.clientX;freeLookY=e.clientY;
  }
 };
+view.addEventListener('wheel',e=>{if(running&&!paused()&&(activeRig()||utility.driving)&&vehicleCameras.mode==='orbit'){e.preventDefault();vehicleCameras.zoom(e.deltaY);}}, {passive:false});
 view.onpointerleave=()=>{freeLookX=null;};
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;freeLookX=null;};
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
@@ -3861,6 +3906,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&buildingBelt){e.preventDefault();toggleBuild();return;}
  if(e.code==='KeyT'&&buildingBelt){e.preventDefault();if(!e.repeat)toggleBeltPlan();return;}
  if(e.code==='KeyR'&&buildingBelt){e.preventDefault();if(!e.repeat)changeBeltVariant();return;}
+ if(e.code==='KeyV'){e.preventDefault();if(!e.repeat)cycleVehicleCamera();return;}
  if(e.code==='KeyB'){e.preventDefault();if(!e.repeat)toggleBuild();return;}
  if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();showPause();return;}
  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyQ','KeyF','KeyU','KeyH','ShiftLeft','ShiftRight','Space'].includes(e.code))e.preventDefault();
@@ -4012,13 +4058,14 @@ function updateDriveRoute(){
  dropButton.disabled=status?.disabled??false;
  if(!status)return;
  dropButton.textContent=status.label;indicator.textContent=status.text;indicator.setAttribute('data-state',status.state);
- const goal=transportTarget(), route=routeTo(utility.model.position,goal,utility.model.rotation.y);
+ const dir=vehicleCameras.mode==='cab'?null:vehicleView().getWorldDirection(V());
+ const goal=transportTarget(), route=routeTo(utility.model.position,goal,dir?Math.atan2(-dir.x,-dir.z):utility.model.rotation.y);
  const arrow=q('routeArrow');
  arrow.hidden=goal.ready;arrow.style.transform='rotate('+route.angle+'rad)';
  q('routeText').textContent=goal.name+' · '+(goal.ready?(status.state==='ready'&&status.label===goal.action?goal.action:'Haltezone'):route.metres+' m'+(route.viaGate?' · durchs EXIT-Tor':''));
 }
 function hud(){
- updateToolUI();updateTrackedAchievement();q('quickMenuButton').hidden=!running;
+ updateToolUI();updateTrackedAchievement();q('quickMenuButton').hidden=!running;updateCameraButton();
  const free=!tabletHeld&&!buildingBelt&&!utility.driving&&!cart.pushing&&!clawActive&&!crane.working;
  const {hit,buffer,bay,item,direct,station:handStation}=handFocus(handMode()&&!paused());
  guideToLine();guideYard();refreshMeters();updateDriveRoute();updateBeltRoute();updateBeltPlan(buildingBelt&&!paused());
@@ -4027,7 +4074,7 @@ function hud(){
  const dock=!hit&&!utility.driving&&dockAimed();
  const district=sectorAt(pos.x,pos.z);
  if(fullHall){
-  const rig=activeRig(),dir=rig?craneCam.getWorldDirection(V()):null;
+  const rig=activeRig(),dir=rig||utility.driving?vehicleView().getWorldDirection(V()):null;
   const player=rig?rig.carrier.position:pos;
   siteMap(rig?sectorAt(player.x,player.z):district,player,dir?Math.atan2(-dir.x,-dir.z):yaw,destination?.dock);
  }
@@ -4167,10 +4214,12 @@ function hud(){
  if(cycle&&(pressAimed()||grip===lever))text=(elapsed/cycle<.15?'Hebel eingerastet':elapsed/cycle<.54?'Verdichten':elapsed/cycle<.67?'Druck halten':'Rückhub')+' · '+Math.round(100*elapsed/cycle)+' %';
  q('cross').setAttribute('data-grab',grip||canLift(hit)||fits?'yes':'no');
  const rig=activeRig();
+ const keyGuide=utility.driving?'WASD Fahren · E Aussteigen · Q/X Laden oder Abladen · V Kamera · Maus Orbit · Mausrad Zoom · P Pause':'WASD Laufen · Shift Sprint · Leertaste Springen · Maus Blick · Maus links / rechts · jeweilige Hand · E Bedienen · Shift+Q / X Werfen · Q Menü · I Inventar · 1–5 Werkzeug · F Hand / Magnet · U Upgrades · H Erfolge · M Hofplan · G Werk · P Pause';
+ if(q('keys').textContent!==keyGuide)q('keys').textContent=keyGuide;
  q('keys').hidden=!!rig;q('sprint').hidden=!!rig;q('jump').hidden=!touch||!!rig||cart.pushing||utility.driving||buildingBelt;q('jump').disabled=airborne;
- if(!rig){q('cross').style.left='50%';q('cross').style.top='50%';}
+ if(!rig){q('cross').style.left='50%';q('cross').style.top='50%';q('cross').hidden=utility.driving&&vehicleCameras.mode!=='cab';}
  if(rig){
-  text=(rig.boomMode?'Ausleger · schwenken / ausfahren':'Fahrwerk · lenken / fahren')+(touch?'':' · F wechseln · Q greifen · E aussteigen')+(rig.load?(touch?' · Last':' · R Höhe'):'');
+  text=(rig.boomMode?'Ausleger · schwenken / ausfahren':'Fahrwerk · lenken / fahren')+(touch?'':' · F wechseln · Q greifen · E aussteigen · V Kamera')+(rig.load?(touch?' · Last':' · R Höhe'):'');
   if(rig.blocked)text=rig.boomMode?'Ausleger blockiert · einfahren oder schwenken':'Fahrweg blockiert · zurücksetzen oder lenken';
   else if(rig.boomMode)text=text.replace('Ausleger','Ausleger '+rig.reach.toFixed(1).replace('.',',')+' m');
   q('retrieve').hidden=!touch||!rig.load;
@@ -4440,19 +4489,20 @@ function frame(t:number){
  if(!cursor){builtBelts.markEnd(null);q('beltRoute').hidden=true;if(beltPlan)updateBeltPlan(false);}
  builtBelts.preview(cursor,!!cursor&&validBuild(cursor)&&save.beltKits>=beltCost(cursor)&&!builtBelts.has(cursor));
  shadeLoose?.(items,types);
- bulkPile.sync(reveal.active?exitCam.position:camera.position,paused()?0:dt);
+ bulkPile.sync(reveal.active?exitCam.position:vehicleView().position,paused()?0:dt);
  updateSelection();
  if(crane.working||clawActive){
   const machine=clawActive??crane;
   craneCam.aspect=camera.aspect;craneCam.fov=79;craneCam.updateProjectionMatrix();
-  machine.camera(craneCam);renderWorld(craneCam);
+  const usedCamera=vehicleView();renderWorld(usedCamera);
   const {target,top}=contact(machine),cross=q('cross');
-  const point=V(machine.x,machine.load?.mesh.position.y??(target?top:.08),machine.z).project(craneCam);
+  const point=V(machine.x,machine.load?.mesh.position.y??(target?top:.08),machine.z).project(usedCamera);
+  cross.hidden=point.z>1||point.z< -1||Math.abs(point.x)>1||Math.abs(point.y)>1;
   cross.style.left=(50+point.x*50)+'%';cross.style.top=(50-point.y*50)+'%';
   cross.setAttribute('data-grab',target||machine.load?'yes':'no');
  }
  else if(reveal.active){exitCam.aspect=camera.aspect;exitCam.updateProjectionMatrix();renderWorld(exitCam);}
- else renderWorld(camera);
+ else renderWorld(vehicleView());
 }
 const savedPose=(p:T.Vector3,angle:number):Pose=>[p.x,p.z,angle];
 function captureShift():Shift{

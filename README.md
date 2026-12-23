@@ -21,6 +21,7 @@ Mit `?playtest=1` steht ein getrennter Spielstand mit freigeschalteter Ausrüstu
   Die Automatik wartet weiterhin auf drei Teile.
 - Shift oder die Sprinttaste halten. „Sprint umschalten“ in den Einstellungen
   aktiviert und beendet den Sprint mit jeweils einem Tastendruck.
+- Bei Transporter, Pickup und Kränen wechselt V bzw. die Kamera-Taste zwischen Kabine, Außenansicht und Orbit. Orbit per Maus oder Touch drehen; Mausrad zoomt.
 - An der Kabine mit E einsteigen oder aussteigen. W/S fährt vor und zurück,
   A/D lenkt. F schaltet auf den Ausleger um. Dann ändert W/S die Reichweite
   und A/D schwenkt. Q betätigt Magnet oder Kralle. R senkt und hebt die Last.
