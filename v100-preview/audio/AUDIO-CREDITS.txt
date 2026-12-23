@@ -8,7 +8,8 @@ CC0: https://creativecommons.org/publicdomain/zero/1.0/
 
 WasabiWielder, Cardboard Box Rustle 1: https://freesound.org/people/WasabiWielder/sounds/334213/ (CC0; edited).
 
-danielad, Shopping Cart 2: https://freesound.org/people/danielad/sounds/529076/ (CC0; edited loop).
+Versions before 100.2 used danielad, Shopping Cart 2 (CC0): https://freesound.org/people/danielad/sounds/529076/.
+V100.2: cart.wav and cart_squeak.wav are original synthesized sounds; no YouTube audio copied. Source generator: art/synthesize-cart-audio.py.
 
 TiesWijnen, Conveyor belt: https://freesound.org/people/TiesWijnen/sounds/478247/ (CC0; edited loop).
 
@@ -16,3 +17,8 @@ kyles, footsteps boots shoes dirt gravel walk short stop scuff: https://freesoun
 
 Version 97. Original synthesized effects for Recyclinghalle (electric, pickup, plastic, granulator).
 Press speed variants (_1 and _2) are time-compressed edits of the existing CC0 hydraulic recordings.
+
+Music: "Backed Vibes" by Kevin MacLeod (incompetech.com).
+Source: https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100422
+License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
+Changes: compressed to 96 kb/s MP3 for the game; no composition edits.
