@@ -100,3 +100,21 @@ Eine zusätzliche Sicherung synchronisiert die Fertigungsuhr unmittelbar vor UI-
 **Offen:** echte 1080p/60-FPS-Messung auf dem Ziel-Windows-PC, GPU-/VRAM- und Langzeit-Heap-Analyse, Kontrolle von WebGL-Fillrate und entfernten Maschinen/Gebäuden unter realer Last. Bei sehr langsamen Frames bleibt die physikalische Bewegung bewusst begrenzt. Es gibt keine Garantie, dass alle denkbaren Bugs beseitigt wurden.
 
 Empfohlener Windows-Abnahmelauf: im separaten Playtest bei 1920 × 1080 und normaler Grafik 30–60 s in der Starthalle mit fünf aktiven Robotern verbringen, F3-Bericht speichern; dieselbe Route in allen Gebieten und F4-Benchmark bei 4.000, 7.500, 10.000 Bodenteilen wiederholen. F4-Auswertung zeigt reine Renderlast bei eingefrorener Simulation; F3 im Spiel erfasst die gesamte aktive Browser-Framezeit. Den GPU-Namen und das 1%-Low gemeinsam auswerten. Für den normalen Testspielstand nach F4 die Seite neu laden.
+
+## Live-Abnahme der veröffentlichten Vorschau
+
+Die öffentliche Vorschau zeigte V100.26 und lud HTML sowie JavaScript bytegleich zum geprüften Build. F3 und F4 öffneten sich im echten Cloud-Browser; der Teleport zur Starthalle und die vollständige Messfahrt mit 168 Messpunkten waren erfolgreich.
+
+Die Cloud-Browser-Messung lief über **Canvas 2D, ohne bestätigten WebGL-GPU-Renderer**, mit 1360 × 934 Pixeln und 3.996 Bodenteilen. Sie ist nicht mit dem 1080p-Windows-Ziel vergleichbar. Ein aktiver F3-Schnappschuss am Verbindungsweg meldete 9,5 FPS Durchschnitt, 6,7 FPS 1%-Low und 105,4 ms mittlere Framezeit. Diese einzelne Messung ist kein Vorher-Nachher-Vergleich.
+
+F4: eingefrorene Simulation, vier feste Kamerasegmente, 42 gültige Messwerte je Bereich, 12 Uhr/klar. Gemessene Browser-Framezeiten:
+
+| Gebiet | Ø Framezeit | P95 | Ø FPS (nur Render-Messfahrt) |
+|---|---:|---:|---:|
+| Starthalle | 39,28 ms | 50,00 ms | 25,46 |
+| Anlieferhof | 16,66 ms | 16,80 ms | 60,02 |
+| Umschlaglager | 16,66 ms | 16,80 ms | 60,02 |
+| Industriehof | 16,66 ms | 16,70 ms | 60,02 |
+| Gesamt (168 Messungen) | 22,32 ms | 50,00 ms | 44,81 |
+
+Das bestätigt, dass der Bericht auch im veröffentlichten Spiel funktionsfähig ist. Es beweist weder 60 FPS bei laufender Physik noch eine konkrete Verbesserung der GPU-Framerate. Die Windows-Abnahme bleibt offen.
