@@ -1,3 +1,4 @@
+import {RollupGate} from './rollup-gate';
 import {bigScrapArt} from './big-scrap-art';
 import {clearOutlet,separateFlight} from './flight';
 import {contactLift} from './contact-rest';
@@ -19,7 +20,7 @@ import {roadArt} from './road-art';
 import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
 import type {MobileCrane} from './mobile-crane';
-import {buildCampus,workMotion} from './campus-art';
+import {buildCampus,workMotion,campusAmbient} from './campus-art';
 import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
 import {districts,docks,sectorAt,type Dock} from './campus';
@@ -450,10 +451,9 @@ const mini=new SortMini(box,(cash,won)=>{
 });
 const lineArt=buildCampus([yardScene,depotScene,industryScene],phys,fullHall);
 const updateWind=fullHall?windPark(industryScene):undefined;
-function exitDoor(door:typeof gate,t:number){
- door.mesh.position.y=2.65+5.55*T.MathUtils.smoothstep(t,0,1);
- door.mesh.visible=t<1;
-}
+const shutters=new Map([gate,depotGate,industryGate].map(door=>[door,new RollupGate(door.mesh)]));
+function exitDoor(door:typeof gate,t:number){shutters.get(door)!.pose(t);}
+
 function syncYard(){
  yardScene.visible=!!save.yard;exitDoor(gate,save.yard?1:0);
  depotScene.visible=!!save.depot;exitDoor(depotGate,save.depot?1:0);
@@ -960,8 +960,8 @@ function syncAwards(){
 }
 syncAwards();
 const utility=new Utility<Scrap>(scene,box);utility.model.visible=!!save.utility;utility.setBed(!!save.utilityBed);utility.setPickup(!!save.pickupMode);
-if(fullHall)roadArt([outFloor.mesh,depotFloor.mesh,industryFloor.mesh],
- [utility.model,crane.carrier,bulkLoader.carrier,bulkReceiver.carrier],[yardScene,depotScene,industryScene]);
+roadArt([outFloor.mesh,depotFloor.mesh,industryFloor.mesh],
+ [utility.model,crane.carrier,bulkLoader.carrier,bulkReceiver.carrier],[yardScene,depotScene,industryScene],fullHall);
 const paperLine=new PaperLine<Scrap>(scene,paperTarget,box);
 const cartonControl=V(-5.66,.88,-5.12),cartonSwitch=new T.Group();scene.add(cartonSwitch);
 box(cartonSwitch,cartonControl.x,.43,cartonControl.z,.16,.86,.18,0x3b5b67);
@@ -1260,7 +1260,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.14';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.15';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -4529,6 +4529,7 @@ function frame(t:number){
  const clearSky=save.yard?T.MathUtils.smoothstep(sightX,8.7,12.0)*(1-T.MathUtils.smoothstep(sightX,skyEnd,skyEnd+3.8)):0;
  (scene.background as T.Color).copy(regularSky).lerp(yardSky,clearSky).lerp(industrySky,save.industry?T.MathUtils.smoothstep(sightX,46.5,50.5):0);
  const outdoors=sectorAt(camera.position.x,camera.position.z);
+ if(running&&!paused()&&outdoors)campusAmbient[outdoors.code.charCodeAt(0)-65]?.(now);
  if(outdoors)(scene.background as T.Color).copy(yardSky);
  const fog=scene.fog as T.Fog;
  fog.near=outdoors?43:33;fog.far=outdoors?79:68;

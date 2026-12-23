@@ -43,6 +43,19 @@ export function paving(root:T.Group,s:Sector,islands:Rect[],docks:Dock[]){
   }
   g.restore();
  }
+ // Wide footways follow the outer wall; they are painted and flush, not
+ // collision obstacles. Docks get separate black/yellow hazard areas.
+ for(const side of [-1,1]){
+  const v=side<0?z+.35:z+d-1.65;
+  rect(x+.35,v,w-.7,1.3,'#c4ccc4');
+  rect(x+.35,v+.05,w-.7,.07,paint);
+  for(let u=x+.6;u<x+w-1;u+=2.8){
+   rect(u,v+.33,1.45,.08,'#e8eddb');
+   // Flush rainwater grates, outside the roadway.
+   rect(u+.95,v+.69,.39,.33,'#54656c');
+   for(let j=0;j<4;j++)rect(u+1.01+j*.085,v+.74,.035,.23,'#a9b4b1');
+  }
+ }
  for(const a of islands){
   for(const side of [-1,1]){
    const edge=side>0?a.z+10:a.z;
@@ -68,6 +81,9 @@ export function paving(root:T.Group,s:Sector,islands:Rect[],docks:Dock[]){
   g.rotate(p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0);
   rect(-1.32,3.34,2.64,4.54,'#203647');
   rect(-1.15,3.34,2.3,4.34,paint);
+  // Paint legible station codes on the apron, not floating in the air.
+  g.fillStyle='#fff5dd';g.font='bold 1.2px sans-serif';g.textAlign='center';
+  g.fillText(p.label,0,7.43);
   for(const u of [3.86,4.99,6.12])
    path('#fff8df',-.87,u+.52,0,u,.87,u+.52,.87,u+.96,0,u+.44,-.87,u+.96);
   g.restore();

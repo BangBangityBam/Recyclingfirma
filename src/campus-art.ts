@@ -10,8 +10,10 @@ import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
 
 export const workMotion:((progress:number,stock:number,active?:boolean)=>void)[]=[];
+export const campusAmbient:((time:number)=>void)[]=[];
 export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
  const controls=new Map<Dock,(active:boolean,progress:number)=>void>();
+ campusAmbient.length=0;
  const steel=0x304758,cream=0xffdf94,white=0xe0f0ee;
  const cube=new T.BoxGeometry();
  districts.forEach(({s,edges,islands,docks},i)=>{
@@ -227,9 +229,9 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
    // The two logistics workshops have real visual recesses while the
    // original single solid collision body remains exactly the same.
-   const upgraded=i===1&&webgl;
-   solid(a,height/2,height,color,!upgraded);
-   if(upgraded){
+   const upgraded=i===1&&webgl,industrialFace=i===2&&webgl;
+   solid(a,height/2,height,color,!upgraded&&!industrialFace);
+   if(upgraded||industrialFace){
     // Core stops .58 m behind each front surface; the bays are built
     // in the outer shell. Closed shutters are not passable entrances.
     block(X,height/2,Z,14,height,8.84,color);
@@ -303,6 +305,51 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      }
      frontBlock(0,5.24,8.64,.55,.065,.16,ink);
      sign(s.code+(id+1)+' '+workshops[i][id].toUpperCase(),X,5.24,front+side*.148,8.4,.48,side>0?0:Math.PI);
+    }else if(industrialFace){
+     const accent=id===1?0x20b890:0xf79621,clad=0xbfc5bd,ink=0x34495a;
+     const frontBlock=(u:number,y:number,w:number,h:number,v:number,d:number,c:number)=>block(X+u,y,front+side*v,w,h,d,c);
+     const doors=[-4.35,0,4.35],half=1.79;
+     let edge=-7;
+     for(const center of doors){
+      const start=center-half;if(start>edge)frontBlock((edge+start)/2,1.65,start-edge,3.3,-.26,.52,color);
+      edge=center+half;
+     }
+     if(edge<7)frontBlock((edge+7)/2,1.65,7-edge,3.3,-.26,.52,color);
+     for(const [j,u] of doors.entries()){
+      // True visual reveal .36 m deep, while the old solid collision
+      // footprint remains. Closed shutters are not a new entrance.
+      frontBlock(u,1.60,3.28,3.14,-.40,.08,0x576d73);
+      for(let k=0;k<15;k++)frontBlock(u,.18+k*.20,3.28,.055,-.345,.045,0x899b9d);
+      for(const off of [-1.02,0,1.02]){
+       frontBlock(u+off,2.06,.89,.36,-.31,.08,ink);
+       frontBlock(u+off,2.06,.73,.23,-.254,.03,0x87bfc3);
+      }
+      for(const f of [-1,1]){
+       frontBlock(u+f*1.68,1.63,.21,3.27,-.13,.46,steel);
+       detail('structure-yellow-high',X+u+f*1.76,0,front+side*.13,.20,.88,.22,side>0?0:Math.PI);
+      }
+      frontBlock(u,.10,3.46,.20,-.15,.52,dark);
+      frontBlock(u,3.24,3.62,.19,-.12,.48,steel);
+      frontBlock(u,3.38,3.93,.10,.30,.72,accent);
+      sign(String(j+1).padStart(2,'0'),X+u-1.16,2.90,front-side*.248,.39,.32,side>0?0:Math.PI);
+     }
+     frontBlock(0,3.56,14,.31,-.25,.50,clad);
+     frontBlock(0,4.81,14,.46,-.25,.50,clad);
+     const windows=[-5.12,-2.56,0,2.56,5.12];edge=-7;
+     for(const u of windows){
+      const start=u-1.1;if(start>edge)frontBlock((edge+start)/2,4.17,start-edge,.92,-.25,.50,clad);
+      edge=u+1.1;
+      frontBlock(u,4.17,2.03,.82,-.40,.08,0x427989);
+      detail('structure-window-wide',X+u,3.74,front-side*.25,2.10,.86,.23,side>0?0:Math.PI);
+      frontBlock(u,4.17,1.72,.55,-.105,.026,0x6b9fa8);
+      frontBlock(u,4.31,1.72,.22,-.092,.010,0x99c2c1);
+      for(const f of [-1,1])frontBlock(u+f*1.05,4.17,.13,.94,-.14,.43,steel);
+      frontBlock(u,3.73,2.22,.09,-.10,.42,steel);
+      frontBlock(u,4.63,2.22,.09,-.10,.42,steel);
+     }
+     if(edge<7)frontBlock((edge+7)/2,4.17,7-edge,.92,-.25,.50,clad);
+     frontBlock(0,3.56,8.8,.32,.065,.17,ink);
+     sign(s.code+(id+1)+' '+workshops[i][id].toUpperCase(),X,3.56,front+side*.153,8.5,.30,side>0?0:Math.PI);
     }else for(const offset of [-4.35,0,4.35]){
      const x=X+offset,h=i===0?2.87:4.12;
      block(x,h/2,front+side*.07,3.95,h,.16,dark);
@@ -393,6 +440,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      block(X+side*5.96,6.69,Z-2.2,.59,3.2,.59,gold);
      block(X+side*3.16,8.3,Z-2.2,6.28,.61,.61,gold);
     }
+    if(webgl){
+     for(const side of [-1,1]){
+      detail('pipe-large-valve',X+side*4.88,5.15,Z-3.6,2.14,1.18,.77,side*Math.PI/2);
+      detail('machine-connection-pipe',X+side*3.63,5.13,Z+1.9,2.8,.36,2.8,0);
+     }
+    }
     const h=13+(id%3)*3;
     tube(X,5+h/2,Z-2.23,1.26,h,steel);
     for(let j=0;j<4;j++)tube(X,h+4.32-j*1.4,Z-2.23,1.29,1.4,j%2?white:0xff5734);
@@ -421,7 +474,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     }
    }
    // Two strings across the central avenue, attached only to the rooflines.
-   const vertices:number[]=[],rgb:number[]=[],rope=new T.Color(dark);
+   const vertices:number[]=[],rgb:number[]=[],tips:{index:number,x:number,y:number,z:number,phase:number}[]=[],rope=new T.Color(dark);
    for(const side of [-1,1]){
     const center=midX+side*w*.2,reach=d*.2-4;
     for(const end of [-1,1]){
@@ -436,15 +489,25 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     for(let j=0;j<count;j++){
      const t=j*2/count-1,u=t+2/count;
      const a=point(t),b=point(u),tip=point((t+u)/2,-1.48);
+     tips.push({index:vertices.length/3+2,x:tip[0],y:tip[1],z:tip[2],phase:(j+side*3)*.67});
      vertices.push(...a,...b,...tip,...a,...b,...point(u,.09),...a,...point(t,.09),...point(u,.09));
      const color=new T.Color([s.paint,0xffc434,0xff6550,white][j%4]);
      for(let k=0;k<9;k++)rgb.push(...(k<3?color:rope).toArray());
     }
    }
    const cloth=new T.BufferGeometry();
-   cloth.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-   cloth.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-   root.add(new T.Mesh(cloth,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})));
+   const positions=new T.Float32BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage);
+   cloth.setAttribute('position',positions);
+   cloth.setAttribute('color',new T.Float32BufferAttribute(rgb,3));cloth.computeBoundingSphere();cloth.boundingSphere!.radius+=.5;
+   const flags=new T.Mesh(cloth,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));flags.name='Geländefahnen · '+s.code;root.add(flags);
+   let last=-1;
+   campusAmbient[i]=(time:number)=>{
+    const frame=Math.floor(time*12);
+    if(frame===last)return;last=frame;
+    const t=frame/12;
+    for(const tip of tips)positions.setXYZ(tip.index,tip.x+.38*Math.sin(t*2.5+tip.phase),tip.y+.11*Math.sin(t*4+tip.phase),tip.z+.09*Math.sin(t*2+tip.phase));
+    positions.needsUpdate=true;
+   };
   }
   // Service bridges between the two production halls, above the driving lane.
   if(i>0){
