@@ -205,7 +205,8 @@ export class CustomerJobUI{
   }
   if(view.driverQueueLimit&&this.actions.queue&&this.actions.cancelQueued){
    const pending=view.driverQueue??[],queueCard=node('article','customer-card'),header=node('header');
-   header.append(node('strong','',view.secondDriverEnabled?'Fahrer-Disposition · 2 Fahrer':'Fahrer-Disposition'),node('span','customer-value',pending.length+' / '+view.driverQueueLimit+' vorgemerkt'));queueCard.append(header,node('span','customer-meta',view.driverQueueStatus??'Vorgemerkte Aufträge werden nacheinander bei freiem Fahrer und Depot gestartet.'));
+   header.append(node('strong','',view.secondDriverEnabled?'Fahrer-Disposition · 2 Fahrer':'Fahrer-Disposition'),node('span','customer-value',pending.length+' / '+view.driverQueueLimit+' vorgemerkt'));queueCard.append(header,node('span','customer-meta',view.driverQueueStatus??'Vorgemerkte Aufträge starten bei freiem Fahrer und Depot.'));
+   if(view.secondDriverEnabled)queueCard.append(node('span','customer-meta','Fahrer 1: '+(view.driverJob?'auf Tour':'frei')+' · Fahrer 2: '+(view.secondDriverJob?'auf Tour':'frei')));
    for(const [i,o] of pending.entries()){const row=node('div','customer-card');row.append(node('strong','',(i+1)+'. '+siteName(o.site)),node('span','customer-meta',o.amount+' × '+info(o)+' · '+vehicle(o)+' · '+money(o.driverReward??Math.floor(o.reward*.6))+' netto'),button('Vormerkung entfernen',()=>this.invoke(()=>this.actions.cancelQueued!(o.id),'Auftrag ist bereits gestartet oder nicht mehr vorgemerkt.')));queueCard.append(row);}
    this.content.append(queueCard);
   }

@@ -1517,7 +1517,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.23-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.24-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2582,6 +2582,8 @@ function renderCustomerJobs(){
  });
  const f=roadFleet;
  const dispatch=!!fleetSwapAt();
+ const first=empire.driverJob,second=empire.secondDriverJob,head=empire.nextQueued;
+ const queueStatus=()=>{if(!head)return undefined;if(first?.site===head.site||second?.site===head.site)return 'Nächster Kundenstandort ist noch reserviert. Die Reihenfolge bleibt erhalten.';if(first&&(!empire.secondDriver||second))return 'Alle Fahrer unterwegs · nächste Vormerkung startet nach Rückkehr.';return 'Vormerkung wartet auf freie Abfahrt am Depot.';};
  const rows=Object.entries(ENDGAME_UPGRADES).map(([id,e])=>{
   const key=id as EndgameUpgrade,owned=!!empire.owns(key),required=empire.requirements(key,!!save.industry);
   const type=(['tow','flatbed','truck'].includes(id)?id:id==='roadLicense'?'van':undefined) as RoadVehicle|undefined;
@@ -2590,7 +2592,7 @@ function renderCustomerJobs(){
    reason:required.join(' · ')||'Nicht genügend Geld',actionLabel:type?(active?'Bereits ausgewählt':EMPIRE_VEHICLES[type].name+' einsetzen'):id==='autoRoute'?(empire.automationEnabled?'Automatik stoppen':'Automatik starten'):undefined,
    actionKey:type?'select:'+type:'automation',actionEnabled:type?dispatch&&!active:owned};
  });
- customerUI.render({offers:empire.offers.map(offer=>({...offer,frameworkMatch:frameworks.matches(offer),queueAllowed:empire.canQueue(offer.id),dispatchAllowed:empire.canDispatch(offer.id)&&dispatchStartFree(offer),dispatchReason:!empire.driver?'Vertragsfahrer unter Unternehmen freischalten.':empire.driverJob?'Fahrer auf anderer Tour.':'Fahrer-Depot freihalten.',driverReward:empire.driverNetReward(offer.id)})),active:empire.active,driverJob:empire.driverJob,secondDriverJob:empire.secondDriverJob,secondDriverEnabled:empire.secondDriver,business:rows,sites:CUSTOMER_SITES,manualCompleted:empire.manualCompleted,autoCompleted:empire.autoCompleted+empire.driverCompleted,frameworks:frameworks.view({satellite:empire.satellite,vehicles:empire.vehicles}),frameworkRevenue:frameworks.revenue,driverQueue:empire.driverQueue.map(o=>({...o,driverReward:empire.driverNetReward(o.id)})),driverQueueLimit:empire.driverQueueEnabled?DRIVER_QUEUE_CAPACITY:undefined,driverQueueStatus:empire.driverQueue.length?(empire.secondDriver?'FIFO: nächster freier Fahrer; gleicher Kundenstandort bleibt reserviert.':empire.driverJob?'Nächster Auftrag startet nach Rückkehr und bei freier Abfahrt.':'Fahrer wartet auf freie Abfahrt am Depot.'):undefined,
+ customerUI.render({offers:empire.offers.map(offer=>({...offer,frameworkMatch:frameworks.matches(offer),queueAllowed:empire.canQueue(offer.id),dispatchAllowed:empire.canDispatch(offer.id)&&dispatchStartFree(offer),dispatchReason:!empire.driver?'Vertragsfahrer unter Unternehmen freischalten.':first?'Fahrer auf anderer Tour.':second?.site===offer.site?'Kundenstandort durch Fahrer 2 reserviert.':head?'Vorgemerkte Aufträge haben Vorrang.':'Fahrer-Depot freihalten.',driverReward:empire.driverNetReward(offer.id)})),active:empire.active,driverJob:empire.driverJob,secondDriverJob:empire.secondDriverJob,secondDriverEnabled:empire.secondDriver,business:rows,sites:CUSTOMER_SITES,manualCompleted:empire.manualCompleted,autoCompleted:empire.autoCompleted+empire.driverCompleted,frameworks:frameworks.view({satellite:empire.satellite,vehicles:empire.vehicles}),frameworkRevenue:frameworks.revenue,driverQueue:empire.driverQueue.map(o=>({...o,driverReward:empire.driverNetReward(o.id)})),driverQueueLimit:empire.driverQueueEnabled?DRIVER_QUEUE_CAPACITY:undefined,driverQueueStatus:queueStatus(),
  lockedReason:!save.industry?'Industriehof freischalten.':!empire.roadLicense?'Straßenlizenz unter Unternehmen erwerben.':undefined,
  automationStatus:empire.autoRoute?(empire.automationEnabled?(sharedLogistics()&&scheduledAtBerth()?'Linien-Lkw wartet auf Kundenfahrer':autoFleet?.blocked?'Vertragsfahrer: Fahrweg blockiert · wartet':'Vertragsfahrer: '+(autoFleet?.model.userData.status==='loading'?'Beladen':autoFleet?.model.userData.status==='unloading'?'Entladen':autoFleet?.model.userData.status==='parked'?'Ladepause':'Unterwegs')+' · Tour noch '+Math.ceil(empire.autoRemaining)+' s · +$'+AUTO_ROUTE_REWARD):'Vertragsfahrer wartet. Automatik starten.'):undefined,
  lastPaid:lastCustomerPaid||undefined});
@@ -5411,7 +5413,8 @@ function hud(){
  const driver=empire.driverJob,driver2=empire.secondDriverJob,queued=empire.driverQueue.length,driverHud=q('driverHud');driverHud.hidden=!save.industry||(!driver&&!driver2&&!queued);
  const driverStatus=(job:DriverJob,fleet:DispatchRoute|null,slot:DriverSlot)=>{const label=driverWaitingForBay(slot)?'Wartet auf Linien-Lkw':fleet?.blocked?'Fahrweg blockiert · wartet':job.phase==='outbound'?'zum Kunden':job.phase==='loading'?'Abholung':job.phase==='returning'?'Rückfahrt':'Entladung';return 'Fahrer'+(slot===2?' 2':'')+': '+label+' · '+Math.ceil(job.remaining)+' s · '+money(job.netReward);};
  if(driver||driver2||queued){
-  const text=[driver?driverStatus(driver,dispatchFleet,1):'',driver2?driverStatus(driver2,dispatchFleet2,2):'',queued?queued+' vorgemerkt':''].filter(Boolean).join(' · ');
+  const head=empire.nextQueued,waiting=!!head&&(driver?.site===head.site||driver2?.site===head.site)?'wartet auf Kundenstandort':driver&&(!empire.secondDriver||driver2)?'wartet auf Fahrer':'wartet auf Abfahrt';
+  const text=[driver?driverStatus(driver,dispatchFleet,1):'',driver2?driverStatus(driver2,dispatchFleet2,2):'',queued?queued+' vorgemerkt · '+waiting:''].filter(Boolean).join(' · ');
   if(driverHud.textContent!==text)driverHud.textContent=text;
  }
  const customerHud=q('customerHud');customerHud.hidden=!save.industry||(!customer&&!warehouse.shipment&&!plannedSortMaterial&&!stockroom.shipment&&!plannedStock);

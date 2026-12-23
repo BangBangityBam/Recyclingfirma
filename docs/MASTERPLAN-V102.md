@@ -183,3 +183,7 @@ Jede Stufe sichert einen eigenständigen Stand. Keine Freigabe auf der stabilen 
 - Zweiter Vertragsfahrer optional nach Außenlager und drei abgeschlossenen Fahrertouren für $320; Playtest frei. Aktive Vormerkungen werden ausschließlich von den beiden vorhandenen Fahrern übernommen, zwei Zielstandorte werden gleichzeitig bedient; derselbe Standort ist reserviert und der FIFO-Kopf wartet.
 - Zweites physisch gepflastertes Depot mit eigener Abfahrt/Rückkehr, vier Fahrzeugklassen, gemeinsames Straßennetz, getrennte Fahrzeugkollisionen und gebuchte Fahrzeiten, Anzeige beider Fahrer im Auftragsmenü/HUD. Unveränderte alte Fahrerstrecken, Nettoquote und externe Ladebuchten. Beide Jobs und die Warteschlange über Reload erhalten, keine Zahlung ohne vollständige physische Route.
 - V102.22-Spielstand exakt sichern, bevor die neuen Felder erstmals geschrieben werden. Regressionen gesondert dokumentieren.
+
+## V102.24: Verkehrsstress und Dispositionsstatus
+- 12 Paarläufe mit realen Fahrzeugen, Linien-Lkw, 7 Kundenregionen, Kreuzungen, zeitversetzter Abfahrt und 0,25–2 s Simulationsschritten; 24 eindeutige Lieferungen, keine gemessenen Hull-Überlappungen. Vier Fälle warteten tatsächlich und kamen anschließend ans Ziel. Keine Fahrzeit-/Balanceänderung.
+- UI nennt beide Fahrerzustände und den konkreten FIFO-Wartegrund; bestehende direkte und manuelle Auftragsvergabe bleibt unverändert. Alte V102.22-Spielstände werden gesichert.
