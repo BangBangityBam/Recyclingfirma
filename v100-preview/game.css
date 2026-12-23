@@ -358,3 +358,11 @@ body.touch .ti-bar .ti-icon .ti-portrait{width:26px;height:26px}
 @media(max-height:420px){.ti-dialog .ti-edit-slot{min-height:92px}.ti-edit-slot .ti-icon .ti-portrait{width:44px;height:44px}}
 
 .music-credit{font-size:.78rem;color:#bdd0d8;line-height:1.4;margin:.8rem 0}.music-credit a{color:#9ddfd2}
+
+/* Keep the two desktop control rows apart even when the keyboard guide wraps. */
+body:not(.touch) .ti-host {
+ bottom:max(14px,calc(env(safe-area-inset-bottom) + 14px))
+}
+body:not(.touch):has(.ti-host:not([hidden])) #keys {
+ bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px))
+}
