@@ -648,13 +648,13 @@ for(let z=-20;z<=20;z+=8){
 
 }
 for(const z of [-18,-8,3,14,22])for(const x of [-33.17,10.04]){
- box(scene,x,3.61,z,.34,7.10,.36,0x427783);
+ box(scene,x,3.61,z,.34,7.10,.36,0x216284);
 }
 // Visual-only hall kit. All collision bodies and interaction anchors stay put.
 const hallDecor=new T.Group();hallDecor.name='Starthalle · Kenney';scene.add(hallDecor);
 for(const z of [HALL.minZ+.25,HALL.maxZ-.25]){
- box(hallDecor,floorX,.75,z,hallWidth,1.5,.10,0x367d79).userData.shell=true;
- box(hallDecor,floorX,1.555,z,hallWidth,.11,.11,0xe1b25f).userData.shell=true;
+ box(hallDecor,floorX,.75,z,hallWidth,1.5,.10,0x168581).userData.shell=true;
+ box(hallDecor,floorX,1.555,z,hallWidth,.11,.11,0xffaf23).userData.shell=true;
 }
 const props=factoryModel.bind(null,hallDecor);
 for(const x of [-5.57,2.99])props('cone',x,0,-6.89,.32,.52,.32,.1,0xfa964e);

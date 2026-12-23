@@ -1,3 +1,4 @@
+import {windowTrim,slabPaint} from './hall-finish';
 import * as T from 'three';
 import {HALL,CHUTE,CHUTE_CEILING,clearRoofSpan} from './hall';
 import {PAPER_BIN} from './intake';
@@ -72,10 +73,11 @@ export function concrete(){
   for(let i=0;i<5500;i++){c.fillStyle=i%3?'#46504f0d':'#f1f2ea15';c.fillRect(left+random()*W,north+random()*D,.025+random()*.09,.025+random()*.04);}
   // Faint tire traces irregularly broken by prior traffic, never a lane.
   for(let i=0;i<32;i++){c.fillStyle='#4a504914';const x=2.2+Math.sin(i*.47)*.31,z=4-i*.21;c.fillRect(x,z,.17,.08);c.fillRect(x+.64,z,.16,.08);}
+  slabPaint(c,left,north,W,D);
  });
 }
 export function hallFloor(scene:T.Scene,webgl:boolean){
- const floor=new T.Mesh(new T.PlaneGeometry(W,D),webgl?new T.MeshLambertMaterial({map:concrete().map,color:0xbfbfbf}):new T.MeshBasicMaterial({color:baseConcrete}));
+ const floor=new T.Mesh(new T.PlaneGeometry(W,D),webgl?new T.MeshLambertMaterial({map:concrete().map,color:0xd2d7db}):new T.MeshBasicMaterial({color:baseConcrete}));
  floor.name='Starthalle · Betonboden';floor.rotation.x=-Math.PI/2;floor.position.set((left+right)/2,.001,0);
  if(!webgl)floor.userData.groundPaint=hallFloorPlan().map(m=>({paint:m.paint,points:Array.from({length:m.points.length/2},(_,i)=>new T.Vector3(m.points[2*i]-(left+right)/2,-m.points[2*i+1],0))}));
  scene.add(floor);return floor;
@@ -98,7 +100,8 @@ function batchHall(root:T.Group){
 // bodies are retained so neither people nor stock can escape the hall.
 export function hallWindows(scene:T.Scene,box:Box,webgl:boolean,gateZ:number,gateMin:number,gateMax:number){
  const root=new T.Group();root.name='Starthalle · Fensterfassade';scene.add(root);
- const sill=3.35,header=5.72,frame=0x38525f,wall=0xb4c1c4;
+ if(webgl)windowTrim(scene);
+ const sill=3.35,header=5.72,frame=0x193853,wall=0x93b2c6;
  const glass=new T.MeshBasicMaterial({color:0x9fd8e6,transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide});
  function wallRun(axis:'x'|'z',constant:number,lo:number,hi:number,centers:number[],width:number){
   const panel=(u:number,y:number,w:number,h:number,depth:number,color:number,name:string)=>{
@@ -135,8 +138,8 @@ export function hallVentilation(scene:T.Scene,box:Box,webgl:boolean){
  for(const z of [-14,-3,14]){
   for(let n=0;n<7;n++){
    const x=-29.72+n*5.68;
-   const tube=hydraulicCylinder(root,x,5.94,z,.83,5.66,n%2?0xa7b5b8:0x99aaae);tube.rotation.z=Math.PI/2;tube.name='Lüftungsrohr';
-   const band=hydraulicCylinder(root,x-2.83,5.94,z,.89,.10,0x5d747d);band.rotation.z=Math.PI/2;band.name='Rohrflansch';
+   const tube=hydraulicCylinder(root,x,5.94,z,.83,5.66,n%2?0xf4e7d1:0xe3edf0);tube.rotation.z=Math.PI/2;tube.name='Lüftungsrohr';
+   const band=hydraulicCylinder(root,x-2.83,5.94,z,.89,.10,0x193853);band.rotation.z=Math.PI/2;band.name='Rohrflansch';
    for(const off of [-1.42,0,1.42]){const seam=hydraulicCylinder(root,x+off,5.94,z,.842,.025,0x718894);seam.rotation.z=Math.PI/2;seam.name='Rohrfalz';}
    box(root,x-1.6,6.78,z,.095,.97,.11,0x506773).name='Rohrabhängung';
    box(root,x-1.6,6.40,z,.30,.085,.23,0x627d85);
@@ -169,7 +172,7 @@ export function hallCeilingRibs(scene:T.Scene,box:Box,webgl:boolean){
  return root;
 }
 export function fitHall(scene:T.Scene){
- const steel=0x344d5e,trim=0x78949f;
+ const steel=0x193853,trim=0x159fac;
  const beams:T.Matrix4[]=[],colors:number[]=[];
  function beam(x:number,y:number,z:number,w:number,h:number,d:number,color:number,angle=0){
   const m=new T.Matrix4().makeRotationZ(angle).scale(new T.Vector3(w,h,d)).setPosition(x,y,z);
