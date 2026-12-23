@@ -1,3 +1,4 @@
+import {scanner} from './fleet-finish';
 import * as T from 'three';
 import {HALL} from './hall';
 import {BELT_IN} from './sorter';
@@ -119,9 +120,9 @@ export class SmallCollector<S extends Load>{
   for(let j=0;j<5;j++)box(frame,0,.619,-.23+j*.14,.61,.008,.045,0x374b53);
   box(frame,0,.29,-.546,.81,.16,.075,0x243641);
   box(frame,0,.29,.546,.81,.16,.075,0x243641);
-  box(frame,0,.425,-.525,.60,.14,.065,0x142b38);
+  if(webgl)scanner(frame);else box(frame,0,.425,-.525,.60,.14,.065,0x142b38);
   for(const side of [-1,1]){
-   box(frame,side*.20,.43,-.563,.105,.065,.035,0x97f6ff);
+   if(!webgl)box(frame,side*.20,.43,-.563,.105,.065,.035,0x97f6ff);
    box(frame,side*.38,.61,.08,.072,.16,.78,paint);
    box(frame,side*.41,.31,0,.058,.21,.32,0x1b303e);
    for(const z of [-.32,.31]){

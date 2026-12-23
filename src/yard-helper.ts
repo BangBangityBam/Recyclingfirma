@@ -1,3 +1,5 @@
+import {workerPPE} from './fleet-finish';
+import {mould} from './enamel';
 import * as T from 'three';
 import {BELT_IN} from './sorter';
 import {GATE_X,GATE_Z} from './yard';
@@ -42,8 +44,9 @@ export class YardHelper<S extends Load>{
  private detour:{points:{x:number,z:number}[],end:number,dir:1|-1}|null=null;
  private offPath:{x:number,z:number,yaw:number}|null=null;
  constructor(scene:T.Scene,box:Shape){
+  box=mould(box);
   scene.add(this.root);this.root.visible=false;
-  const coat=0xe0a143,navy=0x263c53,skin=0xb77e5b,reflective=0xf4e5a4;
+  const coat=0x1484ab,navy=0x263c53,skin=0xb77e5b,reflective=0xffbc30;
   this.root.add(this.torso);this.torso.name='Hofhelfer · Workwear';
   box(this.torso,0,1.23,0,.44,.55,.26,coat);
   box(this.torso,0,1.13,0,.448,.085,.27,reflective);
@@ -53,15 +56,17 @@ export class YardHelper<S extends Load>{
    box(this.torso,side*.14,1.255,-.168,.125,.034,.026,0x594d3c);
   }
   box(this.torso,0,1.49,0,.24,.115,.19,navy);
+  workerPPE(this.torso);
   box(this.torso,0,1.67,0,.24,.26,.24,skin);
   for(const side of [-1,1]){
    box(this.torso,side*.125,1.67,0,.041,.066,.072,skin);
    box(this.torso,side*.054,1.69,-.124,.036,.034,.018,0x283844);
+
   }
   box(this.torso,0,1.625,-.127,.06,.038,.035,0xa86848);
-  hydraulicCylinder(this.torso,0,1.82,0,.31,.13,0xe6be62).name='Schutzhelm';
-  hydraulicCylinder(this.torso,0,1.766,-.032,.37,.047,0xe6be62);
-  box(this.torso,0,1.77,-.16,.29,.035,.12,0xe6be62);
+  hydraulicCylinder(this.torso,0,1.798,0,.308,.058,0xffad20).name='Schutzhelm';
+  hydraulicCylinder(this.torso,0,1.766,-.032,.37,.047,0xffad20);
+  box(this.torso,0,1.77,-.16,.29,.035,.12,0xffad20);
   for(const side of [-1,1]){
    const hip=new T.Group();hip.position.set(side*.13,.90,0);this.root.add(hip);hip.name='Hüftgelenk';
    box(hip,0,-.204,0,.18,.417,.22,navy);

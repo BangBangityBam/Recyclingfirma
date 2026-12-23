@@ -32,6 +32,7 @@ export class Kit {
  finish(parent:T.Object3D,name:string){
   for(const [shape,items] of this.groups){
    const batch=new T.InstancedMesh(shapes[shape],paint,items.length);
+   batch.userData.webglDetail=true;
    batch.name=name+' · '+shape;
    items.forEach(({matrix,color},i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,new T.Color(color));});
    batch.computeBoundingSphere();

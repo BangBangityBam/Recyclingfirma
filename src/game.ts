@@ -1029,7 +1029,7 @@ function syncFleet(){
   for(let row=0;row<6&&robots.some(other=>other.point.distanceTo(bot.point)<1.5);row++){
    bot.position(8.7,-14-row*1.6,0,0);
   }
-  batchBoxes(bot.cart.children[0]);robots.push(bot);
+  batchBoxes(bot.cart.children[0],[],true);robots.push(bot);
  }
  for(const bot of robots){bot.root.visible=bot.id<save.collector;bot.upgrades={rack:!!save.collectorRack,heavy:!!save.collectorHeavy,drive:!!save.collectorDrive,reach:!!save.collectorReach};}
 }

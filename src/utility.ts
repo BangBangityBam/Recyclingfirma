@@ -1,3 +1,5 @@
+import {cabShell} from './fleet-finish';
+import {mould} from './enamel';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {CargoLayout,cargoBounds,type Support} from './cargo-layout';
@@ -43,9 +45,10 @@ export class Utility<S extends Freight>{
  private wheels:T.Group[]=[];
  private cargoLayout=new CargoLayout();
  constructor(scene:T.Scene,box:Shape){
+  box=mould(box);
   scene.add(this.model);this.model.visible=false;this.model.position.set(16.25,0,6.86);this.model.rotation.y=Math.PI/2;
   this.model.add(this.originalBed,this.expandedBed,this.pickupBody,this.vanCab);this.expandedBed.visible=false;this.pickupBody.visible=false;this.pickupBody.add(this.pickupHood,this.pickupInterior,this.parkedPickup);this.model.add(this.parkedVan,this.driverControls);
-  const orange=0xcb8d38, charcoal=0x344644;
+  const orange=0xffa422, charcoal=0x1e394d;
   box(this.model,0,.33,0,1.62,.23,2.55,charcoal);
   box(this.vanCab,0,.61,-.82,1.35,.32,.83,orange);
   box(this.originalBed,0,.62,.60,1.45,.13,1.30,orange);
@@ -119,10 +122,8 @@ export class Utility<S extends Freight>{
    box(this.pickupBody,side*.51,.74,1.24,.19,.13,.034,0xdd5142);
   }
   tailLights(this.pickupBody,.53,1.277,.74);
-  factoryModel(this.parkedVan,'car-delivery-cab',0,.08,-.535,1.49,1.71,1.49,Math.PI,0xcc8138);
-  factoryModel(this.parkedPickup,'car-pickup-cab',0,.075,-.574,1.49,1.565,1.42,Math.PI,0x39948c);
-  box(this.parkedVan,0,.63,.205,1.28,.58,.047,0xa65d3f);
-  box(this.parkedPickup,0,.76,.132,1.26,.86,.045,0x3d956f);
+  cabShell(this.parkedVan,box,false);
+  cabShell(this.parkedPickup,box,true);
   this.syncAppearance();
  }
  private syncAppearance(){

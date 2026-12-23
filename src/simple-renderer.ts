@@ -72,6 +72,7 @@ export class SimpleRenderer {
    for(const child of obj.children)visit(child,exterior);
   };
   const draw=(obj:T.Mesh,exterior:boolean)=>{
+   if(obj.userData.webglDetail)return;
    if(!frustum.intersectsObject(obj))return;
    const box=(obj.geometry as T.BufferGeometry);
    if(!box.boundingBox)box.computeBoundingBox();

@@ -1,3 +1,4 @@
+import {enamel} from './enamel';
 import * as T from 'three';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
 export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed'|'organics';
@@ -30,13 +31,13 @@ type Art={group:T.Group;cab:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:
 const MAT=new Map<number,T.MeshLambertMaterial>();
 function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
- const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);
+ const mesh=new T.Mesh(enamel,m);mesh.scale.set(w,h,d);
  mesh.position.set(x,y,z);p.add(mesh);return mesh;
 }
 function wheel(p:T.Object3D,x:number,z:number,r:number,front:boolean):Wheel{
  const axle=new T.Group(),tire=new T.Group();p.add(axle);axle.position.set(x,r,z);axle.add(tire);
  const rubber=new T.Mesh(new T.CylinderGeometry(r,r,.23,14),new T.MeshLambertMaterial({color:0x272c30}));rubber.rotation.z=Math.PI/2;tire.add(rubber);
- const rim=new T.Mesh(new T.CylinderGeometry(r*.57,r*.57,.25,12),new T.MeshLambertMaterial({color:0x899394}));rim.rotation.z=Math.PI/2;tire.add(rim);
+ const rim=new T.Mesh(new T.CylinderGeometry(r*.57,r*.57,.25,12),new T.MeshLambertMaterial({color:0xffac24}));rim.rotation.z=Math.PI/2;tire.add(rim);
  return {axle,tire,front,radius:r};
 }
 function build(type:RoadVehicle):Art{

@@ -28,7 +28,7 @@ function funnelWall(side:number){
   for(const pt of pts){positions.push(...pt);colors.push(c.r,c.g,c.b);}
   indices.push(i,i+1,i+2,i,i+2,i+3);
  };
- surface([outerTop[a],outerTop[b],outerLow[b],outerLow[a]],side%2?0x607985:0x718993);
+ surface([outerTop[a],outerTop[b],outerLow[b],outerLow[a]],side%2?0x078996:0x13afae);
  surface([innerTop[b],innerTop[a],innerLow[a],innerLow[b]],0x33474e);
  surface([outerTop[b],outerTop[a],innerTop[a],innerTop[b]],0x566e78);
  surface([outerLow[a],outerLow[b],innerLow[b],innerLow[a]],0x354a54);

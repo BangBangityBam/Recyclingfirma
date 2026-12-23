@@ -16,7 +16,7 @@ function roundedGeometry(){
  return g;
 }
 const shape=roundedGeometry(), colors=new Map<number,{geometry:T.BufferGeometry; material:T.MeshLambertMaterial}>();
-const rubber=0x303b43,back=0xe19a3f,grip=0x58676a,sleeve=0x304653,cuff=0x23343e,trim=0xaebbc0;
+const rubber=0x162f46,back=0xffac1b,grip=0x00b3ad,sleeve=0x107b97,cuff=0x16334b,trim=0xffedba;
 function part(parent:T.Object3D,name:string,color:number,x:number,y:number,z:number,w:number,h:number,l:number){
  let art=colors.get(color);
  if(!art){
@@ -53,6 +53,10 @@ export function playerGlove(viewmodel:T.Group,side:number){
  const jacket=part(arm,'Arbeitsjacke',sleeve,0,-.066,.215,.151,.128,.41);jacket.rotation.x=.10;
  part(arm,'Elastischer Bund',cuff,0,-.031,.066,.158,.107,.073);
  part(arm,'Reflexstreifen',trim,0,.025,.080,.128,.014,.025);
+ {
+  const rib=part(arm,'Stoßpolster',grip,0,.041,-.043,.064,.009,.062);
+  rib.rotation.y=.24*side;
+ }
  const palm=new T.Mesh(palmShape,palmMaterial);palm.name='Handfläche mit Handrückenschutz';
  palm.position.set(0,-.002,-.044);palm.scale.set(.141,.087,.158);palm.userData.fallbackMaterial=palmMaterial;arm.add(palm);
  // Four independent segmented digits, anchored to the existing curl group.
