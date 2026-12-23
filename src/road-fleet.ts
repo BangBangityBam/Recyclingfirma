@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
 export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed'|'organics';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
@@ -7,10 +8,10 @@ export type RoadAvailable=(x:number,z:number,width:number,depth:number,yaw:numbe
 export type RoadPhase='idle'|'loading'|'unloading';
 export type RoadResult={action:'loaded'|'unloaded';cargo:RoadCargo};
 export const ROAD_VEHICLES={
- van:{width:1.85,depth:4.45,maxSpeed:9.7,seatY:1.43,seatZ:-1.45,bedY:.72,bedZ:.48,deckDepth:2.6,reach:1.5,color:0xcf923d},
- tow:{width:2.08,depth:5.85,maxSpeed:8.2,seatY:1.78,seatZ:-2.07,bedY:.89,bedZ:.55,deckDepth:4.48,reach:3.5,color:0x375b6c},
- flatbed:{width:2.30,depth:6.5,maxSpeed:7.7,seatY:1.91,seatZ:-2.40,bedY:1.03,bedZ:.50,deckDepth:4.95,reach:3.3,color:0xb76537},
- truck:{width:2.42,depth:7.45,maxSpeed:7.0,seatY:2.07,seatZ:-2.75,bedY:1.13,bedZ:.53,deckDepth:5.95,reach:2.1,color:0x6c884b}
+ van:{width:1.85,depth:4.45,maxSpeed:kmh(180),seatY:1.43,seatZ:-1.45,bedY:.72,bedZ:.48,deckDepth:2.6,reach:1.5,color:0xcf923d},
+ tow:{width:2.08,depth:5.85,maxSpeed:kmh(100),seatY:1.78,seatZ:-2.07,bedY:.89,bedZ:.55,deckDepth:4.48,reach:3.5,color:0x375b6c},
+ flatbed:{width:2.30,depth:6.5,maxSpeed:kmh(100),seatY:1.91,seatZ:-2.40,bedY:1.03,bedZ:.50,deckDepth:4.95,reach:3.3,color:0xb76537},
+ truck:{width:2.42,depth:7.45,maxSpeed:kmh(100),seatY:2.07,seatZ:-2.75,bedY:1.13,bedZ:.53,deckDepth:5.95,reach:2.1,color:0x6c884b}
 } as const;
 const keys=Object.keys(ROAD_VEHICLES) as RoadVehicle[];
 const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble','tires','sealed','organics'];
@@ -151,6 +152,7 @@ export class RoadFleet{
  private drivingValue=false;
  private cabView=false;
  speed=0;
+ private steering=0;
  constructor(scene:T.Scene,spawn:RoadPose={x:245,z:23,yaw:-Math.PI/2}){
   this.art=build('van');this.model.add(this.art.group);scene.add(this.model);this.setPose(spawn);this.poseCargo(1);
  }
@@ -183,7 +185,7 @@ export class RoadFleet{
   const dx=player.x-p.x,dz=player.z-p.z;
   const localX=dx*c-dz*si,localZ=dx*si+dz*c;
   if(Math.abs(localX)>s.width/2+1.4||Math.abs(localZ-s.seatZ)>1.85)return false;
-  this.drivingValue=true;return true;
+  this.drivingValue=true;this.steering=0;return true;
  }
  exit(available:(x:number,z:number)=>boolean){
   if(!this.driving||Math.abs(this.speed)>.1||this.phase!=='idle')return null;
@@ -191,23 +193,23 @@ export class RoadFleet{
   for(const side of [-1,1])for(const pad of [.55,.85,1.2]){
    const xLocal=side*(s.width/2+pad),zLocal=s.seatZ;
    const x=p.x+xLocal*c+zLocal*si,z=p.z-xLocal*si+zLocal*c;
-   if(available(x,z)){this.drivingValue=false;this.setCabView(false);this.speed=0;return new T.Vector3(x,0,z);}
+   if(available(x,z)){this.drivingValue=false;this.steering=0;this.setCabView(false);this.speed=0;return new T.Vector3(x,0,z);}
   }
   return null;
  }
  update(dt:number,throttle:number,steer:number,available:RoadAvailable){
   if(!Number.isFinite(dt)||dt<=0)return;
   dt=Math.min(dt,.25);
-  if(this.phase!=='idle'){this.speed=0;this.advanceCargo(dt);return;}
-  if(!this.driving){this.speed=0;return;}
-  throttle=Number.isFinite(throttle)?clamp(throttle,-1,1):0;steer=Number.isFinite(steer)?clamp(steer,-1,1):0;
-  const spec=this.spec,desired=throttle>=0?throttle*spec.maxSpeed:throttle*spec.maxSpeed*.52;
-  const accel=throttle===0?4.6:desired*this.speed<0?6.8:2.9;
-  this.speed+=clamp(desired-this.speed,-accel*dt,accel*dt);
-  if(Math.abs(this.speed)<.015)this.speed=0;
+  if(this.phase!=='idle'){this.speed=0;this.steering=0;this.advanceCargo(dt);return;}
+  if(!this.driving){this.speed=0;this.steering=0;return;}
+  throttle=input(throttle);steer=input(steer);
+  const spec=this.spec,light=this.type==='van',desired=throttle>=0?throttle*spec.maxSpeed:throttle*kmh(light?25:18);
+  const before=this.speed;
+  this.speed=driveSpeed(before,desired,dt,light?5.4:3.3,light?7.2:6.4,light?10:8);
+  this.steering=smoothSteering(this.steering,steer,dt);
   // Subdivide translation and steering, so a long tick cannot tunnel through
   // narrow gates or let the rear swing through a wall during turns.
-  const yawDelta=steer*clamp(this.speed/(Math.max(2,spec.depth*.67)),-1.15,1.15)*dt;
+  const yawDelta=turnDelta(this.steering,this.speed,Math.max(2,spec.depth*.67),dt);
   const distance=this.speed*dt,steps=Math.max(1,Math.ceil(Math.max(Math.abs(distance)/.12,Math.abs(yawDelta)*spec.depth/.12)));
   let accepted=0;
   for(let i=0;i<steps;i++){
@@ -216,7 +218,7 @@ export class RoadFleet{
    if(!available(x,z,spec.width,spec.depth,yaw,old)){this.speed=0;break;}
    this.setPose({x,z,yaw});accepted+=distance/steps;
   }
-  for(const wheel of this.art.wheels){wheel.axle.rotation.y=wheel.front?-steer*.35:0;wheel.tire.rotation.x-=accepted/wheel.radius;}
+  for(const wheel of this.art.wheels){wheel.axle.rotation.y=wheel.front?-this.steering*.35:0;wheel.tire.rotation.x-=accepted/wheel.radius;}
  }
  private clearCargoArt(){
   if(!this.cargoModel)return;
@@ -299,7 +301,7 @@ export class RoadFleet{
   if(!validType(v.type)||!this.validPose(v)||v.cargo!==null&&(!validCargo(v.cargo)||v.cargo.vehicle!==v.type))return false;
   const s=ROAD_VEHICLES[v.type];
   if(!available(v.x,v.z,s.width,s.depth,v.yaw,this.pose))return false;
-  this.clearCargoArt();this.cargoValue=null;this.phaseValue='idle';this.completed=null;this.loadingTime=0;this.speed=0;this.drivingValue=false;this.setCabView(false);
+  this.clearCargoArt();this.cargoValue=null;this.phaseValue='idle';this.completed=null;this.loadingTime=0;this.speed=0;this.steering=0;this.drivingValue=false;this.setCabView(false);
   this.replace(v.type);this.setPose(v);if(v.cargo)this.renderCargo(v.cargo);this.poseCargo(1);return true;
  }
 }

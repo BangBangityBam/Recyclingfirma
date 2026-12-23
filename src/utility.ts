@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
 import {CargoLayout,cargoBounds,type Support} from './cargo-layout';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
@@ -29,6 +30,8 @@ export class Utility<S extends Freight>{
  private readonly driverControls=new T.Group();
  private readonly steeringWheel=new T.Group();
  private steerVisual=0;
+ private steering=0;
+ get maxSpeed(){return kmh(180);}
  private readonly brakeMaterial=new T.MeshBasicMaterial({color:0x973c31});
  private readonly reverseMaterial=new T.MeshBasicMaterial({color:0xa59e81});
  private readonly tires:{carrier:T.Group,front:boolean,van:T.Mesh,pickup:T.Mesh}[]=[];
@@ -38,7 +41,7 @@ export class Utility<S extends Freight>{
  private externalView=false;
  setExternalView(value:boolean){if(this.externalView!==value){this.externalView=value;this.syncAppearance();}}
  get driving(){return this.inDriverSeat;}
- set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();if(!value){this.steerVisual=0;this.poseDriveArt(0,false,false);}}
+ set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();if(!value){this.steering=0;this.steerVisual=0;this.poseDriveArt(0,false,false);}}
  speed=0;
  private wheels:T.Group[]=[];
  private cargoLayout=new CargoLayout();
@@ -198,21 +201,24 @@ export class Utility<S extends Freight>{
   this.reverseMaterial.color.setHex(reversing?0xfff4d2:0xa59e81);
  }
  update(dt:number,throttle:number,steer:number,available:(x:number,z:number)=>boolean,clearHelper?:(x:number,z:number,yaw:number)=>boolean){
-  const before=this.speed,goal=throttle>=0?throttle*(this.pickup?7.4:5.4):throttle*(this.pickup?3.2:2.7);
-  const rate=(Math.abs(throttle)>.02?(this.pickup?5.9:4.3):9.0)*dt;
-  this.speed+=Math.max(-rate,Math.min(rate,goal-this.speed));
-  const turning=Math.abs(this.speed)>.23?steer*Math.sign(this.speed)*Math.min(1.45,.72+Math.abs(this.speed)*.17)*dt:0;
-  const yaw=this.model.rotation.y-turning;
-  const x=this.model.position.x-Math.sin(yaw)*this.speed*dt;
-  const z=this.model.position.z-Math.cos(yaw)*this.speed*dt;
-  if(this.fits(x,z,yaw,available)&&(!clearHelper||clearHelper(x,z,yaw))){
-   this.model.position.set(x,0,z);this.model.rotation.y=yaw;
-   for(const w of this.wheels)w.rotation.x-=this.speed*dt/.24;
-  }else this.speed=0;
-  // Front wheel steering and steering-ring motion follow the control input
-  // continuously, even at standstill, without altering driving physics.
-  const lock=.48-.17*Math.min(1,Math.abs(this.speed)/6);
-  this.steerVisual+=(Math.max(-1,Math.min(1,-steer))*lock-this.steerVisual)*(1-Math.exp(-dt*10));
+  if(!Number.isFinite(dt)||dt<=0)return this.speed;
+  dt=Math.min(dt,.25);throttle=input(throttle);steer=input(steer);
+  const before=this.speed,goal=throttle>=0?throttle*this.maxSpeed:throttle*kmh(this.pickup?25:18);
+  this.speed=driveSpeed(before,goal,dt,this.pickup?5.9:4.3,9,10);
+  this.steering=smoothSteering(this.steering,steer,dt);
+  const turning=turnDelta(this.steering,this.speed,2.15,dt),distance=this.speed*dt;
+  // The old single endpoint check could jump across obstacles at road speed.
+  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(distance)/.10,Math.abs(turning)*2.8/.10)));
+  let accepted=0;
+  for(let i=0;i<steps;i++){
+   const oldYaw=this.model.rotation.y,yaw=oldYaw+turning/steps,mid=(oldYaw+yaw)/2;
+   const x=this.model.position.x-Math.sin(mid)*distance/steps,z=this.model.position.z-Math.cos(mid)*distance/steps;
+   if(!this.fits(x,z,yaw,available)||(clearHelper&&!clearHelper(x,z,yaw))){this.speed=0;break;}
+   this.model.position.set(x,0,z);this.model.rotation.y=yaw;accepted+=distance/steps;
+  }
+  for(const w of this.wheels)w.rotation.x-=accepted/.24;
+  const lock=.48-.30*Math.min(1,Math.abs(this.speed)/25);
+  this.steerVisual=-this.steering*lock;
   this.poseDriveArt(this.steerVisual,Math.abs(before)-Math.abs(this.speed)>.025,this.speed<-.12);
   this.sync();return before;
  }

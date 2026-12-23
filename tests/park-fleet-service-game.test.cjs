@@ -12,7 +12,7 @@ const branch=String.raw`
   assert(!g.obstacles.allows(pump.x,pump.z,.15));assert(g.obstacles.allows(bay.x,bay.z,.9));assert(g.obstacles.allows(bay.x,-384,1.3));
   let f=g.roadFleet;assert(f.restore({type:'van',x:bay.x,z:-384,yaw:0,cargo:null},g.roadStrict));g.fitObstacles();
   const fresh=g.fleetService.state('van');g.pos.set(bay.x+2,0,-384+f.spec.seatZ);assert(g.toggleRoadDrive()&&f.driving);
-  let i=0;while(f.pose.z>bay.z+1&&i++<1000)g.tickRoadFleet(.1,.1,.75,0);assert(i<1000);
+  let i=0;while(f.pose.z>bay.z+1&&i++<1000)g.tickRoadFleet(.1,.1,7.275/f.spec.maxSpeed,0);assert(i<1000);
   for(let j=0;j<60&&Math.abs(f.speed)>.08;j++)g.tickRoadFleet(.1,.1,0,0);
   assert(g.toggleRoadDrive()&&!f.driving);
   const used=g.fleetService.state('van');assert(used.metres>15&&used.fuel<fresh.fuel&&used.condition<100);

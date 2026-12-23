@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -2671,7 +2671,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  depot.tick(20);assert(!d.reveal.active);assert(!d.depotGate.body.world);
  assert.match(depot.byId('areaNotice').textContent,/Umschlaglager.*\n.*drei Teile/);assert.equal(d.save.cash,30);
  d.pos.set(21.6,0,5.40);depot.face(21.6,.96,6.85);depot.byId('action').onclick();assert(d.utility.driving);
- d.keys.add('KeyW');depot.tick(263);d.keys.clear();depot.tick(45);
+ d.joy.y=-5.4/d.utility.maxSpeed;depot.tick(263);d.joy.y=0;depot.tick(45);
  assert(d.utility.model.position.x>43&&d.utility.model.position.x<46);assert(Math.abs(d.utility.speed)<.15);
  depot.byId('action').onclick();assert(!d.utility.driving);
  const stock=d.items.length;
@@ -2689,7 +2689,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(pressUpgrade&&!pressUpgrade.disabled);pressUpgrade.onclick();depotReload.byId('close').onclick();
  assert.equal(dp.save.depotPress,1);assert.equal(dp.save.cash,55);
  dp.utility.model.rotation.y=Math.PI/2;dp.utility.driving=true;
- dp.keys.add('KeyW');depotReload.tick(145);dp.keys.clear();depotReload.tick(38);
+ dp.joy.y=-5.4/dp.utility.maxSpeed;depotReload.tick(145);dp.joy.y=0;depotReload.tick(38);
  assert(Math.abs(dp.utility.model.position.x-31.8)<1.6);assert(Math.abs(dp.utility.speed)<.15);
  depotReload.byId('drop').onclick();
  assert.equal(dp.depotPress.queue.length,7);assert.equal(dp.utility.cargo.length,7);
@@ -2722,7 +2722,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const shipment=x.items.slice(start);assert.equal(shipment.length,6);assert(shipment.every(s=>s.material==='metal'));
   x.utility.model.position.set(19.4,0,6.85);x.utility.model.rotation.y=-Math.PI/2;x.utility.driving=true;run.tick(2);
   run.byId('drop').onclick();assert.equal(x.utility.cargo.length,6);
-  x.keys.add('KeyW');run.tick(141);x.keys.clear();run.tick(36);
+  x.joy.y=-5.4/x.utility.maxSpeed;run.tick(141);x.joy.y=0;run.tick(36);
   assert(Math.abs(x.utility.model.position.x-31.8)<1.55);
   run.byId('drop').onclick();assert.equal(x.depotPress.queue.length,6);
  }
@@ -2787,7 +2787,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  w.spawn(3,44.8,6.43,.51);w.spawn(4,43.6,7.25,.51);w.spawn(2,43.8,5.85,.51);w.spawn(0,45.02,5.85,.51);
  w.utility.driving=true;wide.tick(3);wide.byId('drop').onclick();assert.equal(w.utility.volume,30);
  assert.equal(w.utility.cargo.length,8);
- w.keys.add('KeyW');wide.tick(303);w.keys.clear();wide.tick(34);
+ w.joy.y=-5.4/w.utility.maxSpeed;wide.tick(303);w.joy.y=0;wide.tick(34);
  assert(w.utility.model.position.x<23);assert(w.utility.model.position.x>15);
  wide.tick(140);
  const wideReload=await boot(wideStore);
@@ -2851,7 +2851,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const xv=xr.runtime;
  xv.utility.model.position.set(19.4,0,6.85);xv.utility.model.rotation.y=-Math.PI/2;xv.utility.driving=true;xr.tick(2);
  xr.byId('drop').onclick();assert.equal(xv.utility.volume,30);
- xv.keys.add('KeyW');xr.tick(141);xv.keys.clear();xr.tick(36);
+ xv.joy.y=-5.4/xv.utility.maxSpeed;xr.tick(141);xv.joy.y=0;xr.tick(36);
  assert(Math.abs(xv.utility.model.position.x-31.8)<1.55);
  xr.byId('drop').onclick();assert.equal(xv.depotPress.volume,30);assert.equal(xv.utility.volume,0);
  assert.equal(xv.save.cash,5);xr.tick(150);
@@ -3162,7 +3162,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  haul.byId('drop').onclick();assert.equal(fh.bulkLoader.load,null);assert(fh.utility.cargo.includes(sofa));assert.equal(sofa.mode,'utility');
  assert.equal(fh.save.cash,50);haul.byId('action').onclick();
  fh.pos.set(61.1,0,9.2);haul.face(61.1,.96,7.85);haul.byId('action').onclick();assert(fh.utility.driving);
- applyDrive(haul,'KeyW',307);haul.tick(38);
+ haul.runtime.joy.y=-5.4/haul.runtime.utility.maxSpeed;haul.tick(307);haul.runtime.joy.y=0;haul.tick(38);
  assert(fh.utility.model.position.x<37&&fh.utility.model.position.x>34.15);
  assert(fh.utility.cargo.includes(sofa));assert(haul.byId('routeText').textContent.includes('Sperrgut-Entladekran'));
  haul.byId('drop').onclick();assert(fh.utility.cargo.includes(sofa));haul.byId('action').onclick();assert(!fh.utility.driving);
@@ -3451,7 +3451,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(tradeCargo.length,8);const tradeSteel=tradeCargo.reduce((sum,s)=>sum+s.value,0);
  tr.utility.model.position.set(19.4,0,6.85);tr.utility.model.rotation.y=-Math.PI/2;tr.utility.driving=true;
  trade.tick(2);trade.byId('drop').onclick();assert.equal(tr.utility.cargo.length,8);
- applyDrive(trade,'KeyW',141);trade.tick(36);trade.byId('drop').onclick();
+ trade.runtime.joy.y=-5.4/trade.runtime.utility.maxSpeed;trade.tick(141);trade.runtime.joy.y=0;trade.tick(36);trade.byId('drop').onclick();
  assert.equal(tr.depotPress.queue.length,8);assert.equal(tr.save.jobMetal,0);assert.equal(tr.save.cash,49);
  trade.tick(192);
  assert.equal(tr.save.jobMetal,8);assert.equal(tr.save.cash,49+tradeSteel);assert.equal(tr.save.job,10);
@@ -3469,7 +3469,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  boomTo(tradeResume,td.bulkLoader,62.14,7.89);
  tradeResume.byId('drop').onclick();assert(td.utility.cargo.includes(tradeSofa));tradeResume.byId('action').onclick();
  td.pos.set(61.1,0,9.2);tradeResume.face(61.1,.96,7.85);tradeResume.byId('action').onclick();assert(td.utility.driving);
- applyDrive(tradeResume,'KeyW',307);tradeResume.tick(38);tradeResume.byId('action').onclick();assert(!td.utility.driving);
+ tradeResume.runtime.joy.y=-5.4/tradeResume.runtime.utility.maxSpeed;tradeResume.tick(307);tradeResume.runtime.joy.y=0;tradeResume.tick(38);tradeResume.byId('action').onclick();assert(!td.utility.driving);
  enterRig(tradeResume,td.bulkReceiver);
  const bedtd=td.utility.cargo.find(s=>s.kind===11).mesh.position;
  boomTo(tradeResume,td.bulkReceiver,bedtd.x,bedtd.z);
@@ -3537,9 +3537,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  sa.utility.speed=0;shortAgain.tick(5);
  assert.equal(shortAgain.byId('freightState').textContent,'Bereit zum Laden');assert(!shortAgain.byId('drop').disabled);
  shortAgain.byId('drop').onclick();assert.equal(sa.utility.cargo.length,6);assert(sa.utility.volume<=12);
- sa.keys.add('KeyW');
+ sa.joy.y=-7.4/sa.utility.maxSpeed;
  for(let steps=0;steps<155&&sa.utility.model.position.x<29.2;steps++)shortAgain.tick(1);
- sa.keys.clear();shortAgain.tick(58);
+ sa.joy.y=0;shortAgain.tick(58);
  assert(Math.hypot(sa.utility.model.position.x-31.8,sa.utility.model.position.z-7.2)<1.9);
  shortAgain.byId('drop').onclick();assert.equal(sa.utility.cargo.length,0);
  assert.equal(sa.save.cash,steelMoney+24);assert.equal(sa.save.job,0);assert.equal(sa.save.jobsDone,1);

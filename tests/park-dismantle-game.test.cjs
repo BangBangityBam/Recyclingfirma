@@ -33,7 +33,7 @@ const branch=String.raw`
   function driveTo(px,pz){let count=0;
    while(Math.hypot(px-f.pose.x,pz-f.pose.z)>1.6&&count++<15000){
     const p=f.pose,dist=Math.hypot(px-p.x,pz-p.z),target=Math.atan2(p.x-px,p.z-pz),error=Math.atan2(Math.sin(target-p.yaw),Math.cos(target-p.yaw));
-    f.update(.1,Math.min(dist/5,Math.abs(error)>.55?.28:.78),Math.max(-1,Math.min(1,error*2.4)),g.roadSpace);
+    f.update(.1,Math.min(dist/5,Math.abs(error)>.55?.28:.78)*({van:9.7,tow:8.2,flatbed:7.7,truck:7}[f.type]/f.spec.maxSpeed),Math.max(-1,Math.min(1,-error*2.4)),g.roadSpace);
    }assert(count<15000,'wreck waypoint '+[px,pz]+' stuck '+JSON.stringify(f.pose));
    for(let k=0;k<50&&Math.abs(f.speed)>.08;k++)f.update(.1,0,0,g.roadSpace);
   }

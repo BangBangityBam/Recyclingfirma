@@ -51,7 +51,7 @@ for(const [type,kind] of [['van','boxes'],['flatbed','car'],['truck','bulk']]){
  assert.equal(f.takeCompleted().action,'unloaded');
 }
 assert(f.select('flatbed',all,{x:0,z:0,yaw:0}));assert(f.enter({x:-1.5,z:-2.4}));
-const yaw0=f.pose.yaw;for(let i=0;i<10;i++)f.update(.1,1,1,all);assert(f.pose.yaw>yaw0&&f.pose.x<0&&f.pose.z<0);
+const yaw0=f.pose.yaw;for(let i=0;i<10;i++)f.update(.1,1,1,all);assert(f.pose.yaw<yaw0&&f.pose.x>0&&f.pose.z<0);
 for(let i=0;i<30;i++)f.update(.1,-1,0,all);assert(f.speed<0);
 console.log('PASS: all four road vehicles, swept collision, stopped exit, size/cab, staged ramp and winch cargo, job matching, one cargo, stable snapshots, drive/steer/reverse');
 const rock=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});

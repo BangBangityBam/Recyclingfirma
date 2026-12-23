@@ -44,8 +44,8 @@ const branch=String.raw`
     const f=g.roadFleet;let count=0;
     while(Math.hypot(px-f.pose.x,pz-f.pose.z)>1.6&&count++<15000){
      const p=f.pose,dist=Math.hypot(px-p.x,pz-p.z),target=Math.atan2(p.x-px,p.z-pz),error=Math.atan2(Math.sin(target-p.yaw),Math.cos(target-p.yaw));
-     const steer=Math.max(-1,Math.min(1,error*2.4));
-     const throttle=Math.min(dist/5,Math.abs(error)>.55?.28:.78);
+     const steer=Math.max(-1,Math.min(1,-error*2.4));
+     const throttle=Math.min(dist/5,Math.abs(error)>.55?.28:.78)*({van:9.7,tow:8.2,flatbed:7.7,truck:7}[f.type]/f.spec.maxSpeed);
      f.update(.1,throttle,steer,g.roadSpace);
     }
     console.log('route',px,pz,JSON.stringify(f.pose),count);assert(count<15000,'drive waypoint '+[px,pz]+' stuck '+JSON.stringify(f.pose));

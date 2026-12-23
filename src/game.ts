@@ -1528,7 +1528,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.25-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.26-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -5556,6 +5556,9 @@ function frame(t:number){
   // Walking is kinematic, not Cannon physics. Permit full 2 FPS
   // progress while checking intermediate crossings of thin obstacles.
   const walkDt=Math.min(1/15,clockDt);
+  // Both vehicle paths sweep their footprints independently of Cannon; the
+  // same real-time motion budget as walking keeps driving correct at 2 FPS.
+  const driveDt=walkDt;
   let hudDirty=false;
   for(let substep=0;substep<steps;substep++){
   if(sprintBlocked())sprint.reset();
@@ -5565,7 +5568,7 @@ function frame(t:number){
   const movement=V(x,0,z);if(movement.lengthSq()>1)movement.normalize();
   movement.applyAxisAngle(V(0,1,0),yaw);const old=pos.clone();
   looseContacts.refresh(items);
-  tickRoadFleet(dt,clockDt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1));
+  tickRoadFleet(driveDt,clockDt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1));
   if(save.industry){if(warehouse.tickDismantle(clockDt,works)){msg('Altfahrzeug demontiert · Metall und Kunststoff zurückgewonnen.');persist();}
    parkWreckMotion?.(warehouse.dismantling,warehouse.dismantleLeft>0?1-warehouse.dismantleLeft/dismantleSeconds:0,warehouse.dismantleLeft>0);
    const researchBefore=warehouse.research.owned,plantsChanged=warehouse.tickPlants(clockDt),energyIncome=warehouse.claimEnergy('bio');if(plantsChanged||energyIncome){if(energyIncome)save.cash+=energyIncome;msg(energyIncome?'Biogas eingespeist · +'+money(energyIncome):researchBefore!==warehouse.research.owned?'Forschung abgeschlossen · Automatik verfügbar.':'Recyclingcharge fertig.');persist();}
@@ -5580,7 +5583,7 @@ function frame(t:number){
   if(roadDriving()){}
   else if(clawActive){updateClaw(dt,x,z);}
   else if(crane.working){updateIndustrial(dt,x,z);}
-  else if(utility.driving){utility.update(dt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace,vehicleClearOfHelper);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
+  else if(utility.driving){utility.update(driveDt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace,vehicleClearOfHelper);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
   const moveDt=cart.pushing?dt:walkDt;
   const step=(cart.pushing?2.75:sprint.active?(held.length?5.45:6.50):held.length||tabletHeld?3.25:4.0)*moveDt;
   const stepUp=airborne||cart.pushing?0:.21;
@@ -5623,7 +5626,7 @@ function frame(t:number){
   let dist=Math.hypot(old.x-pos.x,old.z-pos.z);
   const oldCartX=cart.root.position.x,oldCartZ=cart.root.position.z;
   if(!cart.update(pos,yaw,dist,cartSpace)){pos.copy(old);dist=0;}
-  kinetic=dist/Math.max(cart.pushing||utility.driving||activeRig()?dt:walkDt,.001);
+  kinetic=dist/Math.max(utility.driving||roadDriving()?driveDt:cart.pushing||activeRig()?dt:walkDt,.001);
   // Only sound wheels after both player motion and the cart's accepted change
   // of position. A held key at a wall, or rotating the view in place, is silent.
   const cartKinetic=cart.pushing?Math.min(kinetic,Math.hypot(cart.root.position.x-oldCartX,cart.root.position.z-oldCartZ)/Math.max(dt,.001)):0;
