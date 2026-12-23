@@ -1,3 +1,5 @@
+import {enamel} from './enamel';
+import {pressCasing} from './press-art';
 import {FleetService,renderFleetService,SERVICE_SPECS} from './park-fleet-service';
 import {ParkPlastic,PLASTIC_PROCESS,renderPlastic} from './park-plastic';
 import {RESEARCH} from './park-research';
@@ -412,12 +414,12 @@ if(productionLayout.depot){
 
 box(depotPressModel,0,.27,0,2.39,.54,1.60,0x455653).name="Lagerpresse · Sockel";
 box(depotPressModel,0,1.46,.71,2.01,1.84,.18,0x43534e).name="Lagerpresse · Rückwand";
-for(const dx of [-1.10,1.10])box(depotPressModel,dx,1.46,0,.19,1.84,1.60,0x426d60).name="Lagerpresse · Seitenstütze";
-box(depotPressModel,0,2.50,0,2.37,.24,1.63,0x597e69);
+for(const dx of [-1.10,1.10])box(depotPressModel,dx,1.46,0,.19,1.84,1.60,0x137b87).name="Lagerpresse · Seitenstütze";
+box(depotPressModel,0,2.50,0,2.37,.24,1.63,0x12b1a2);
 factoryModel(depotPressModel,'top-large-checkerboard',0,.544,0,2.30,.06,1.53,0,0x5b696f);
 factoryModel(depotPressModel,'screen-panel-wide',0,2.37,-.84,1.45,.28,.15,Math.PI,0x426987);
 for(const dx of [-1.10,1.10])factoryModel(depotPressModel,'piston-square',dx,.55,-.73,.25,1.45,.23,0,0x527186);
-const depotJaw=box(depotPressModel,0,2.26,0,1.97,.29,1.44,0x97844c);
+const depotJaw=box(depotPressModel,0,2.26,0,1.97,.29,1.44,0xffab27);
 const depotDrive=hydraulics(depotPressModel,box,depotJaw,2.38,-1);
 const depotPressReinforcement=new T.Group();depotPressModel.add(depotPressReinforcement);
 box(depotPressReinforcement,0,2.68,0,2.42,.26,1.67,0xc99547);
@@ -775,12 +777,13 @@ const fiberLever=makeLever(industryScene,FIBER_DOCK.x+.83,.88,FIBER_DOCK.z+.8);
 const plasticLever=makeLever(industryScene,PLASTIC_DOCK.x-.83,.88,PLASTIC_DOCK.z-.8,Math.PI);
 const dockLevers=lines.map(l=>makeLever([yardScene,depotScene,industryScene][l.tier],l.dock.x-2.5,1.045,l.dock.z+.29,0,.66));
 // Immutable coloured parts share a draw call. Keep interactive parts separate.
+const lacquer=new T.MeshPhongMaterial({shininess:22,specular:0x303e48});
 const batchPaint=new T.MeshLambertMaterial({color:0xffffff});
-function batchBoxes(group:T.Object3D,exclude:T.Object3D[]=[]){
+function batchBoxes(group:T.Object3D,exclude:T.Object3D[]=[],formed=false){
  if(!fullHall)return;
  const parts=group.children.filter(m=>m instanceof T.Mesh&&m.geometry===cube&&m.visible&&!exclude.includes(m)) as T.Mesh<T.BoxGeometry,T.MeshLambertMaterial>[];
  if(parts.length<3)return;
- const batch=new T.InstancedMesh(cube,batchPaint,parts.length);
+ const batch=new T.InstancedMesh(formed?enamel:cube,formed?lacquer:batchPaint,parts.length);
  parts.forEach((part,i)=>{
   part.updateMatrix();batch.setMatrixAt(i,part.matrix);batch.setColorAt(i,part.material.color);
   group.remove(part);
@@ -808,7 +811,7 @@ function showHopper(){
  box(hopper,panelX,.82,depth/2+.12,.25,.21,.12,0x253847);
  box(hopper,panelX,.49,depth/2+.12,.22,.16,.05,0x152536);
  pressLight.position.set(panelX,.49,depth/2+.15);
- const capColor=save.auto?0x009b92:0xff5c23;
+ const capColor=save.auto?0x00b2ab:0xff6421;
  box(hopper,0,.145,0,width+.14,.29,depth+.06,0x294759);
  box(hopper,0,.45,0,width,.34,depth,0x416778);
  // The vertical portal frames the same load opening without changing its hitbox.
@@ -859,15 +862,16 @@ function showHopper(){
  if(save.auto){
   box(hopper,width*.52,1.30,.25,.31,.55,.33,0x355466);
  }
- batchBoxes(hopper);
+ if(fullHall)pressCasing(hopper,width,frontZ,capColor);
+ batchBoxes(hopper,[],true);
 }
 showHopper();
-batchBoxes(cartonStationArt);
+batchBoxes(cartonStationArt,[],true);
 for(const group of [yardScene,depotScene,industryScene,arrivalArt,depotArt,industryArt,carConsole,bulkPad,bulkDecor,depotPressReinforcement])
  batchBoxes(group,[xlLamp,depotGate.mesh,industryGate.mesh,outFloor.mesh,depotFloor.mesh,industryFloor.mesh]);
-batchBoxes(depotPressModel,[depotJaw]);
-batchBoxes(carPressModel,[carRam]);
-for(const line of [fiberLine,plasticLine])batchBoxes(line.root,[line.ram]);
+batchBoxes(depotPressModel,[depotJaw],true);
+batchBoxes(carPressModel,[carRam],true);
+for(const line of [fiberLine,plasticLine])batchBoxes(line.root,[line.ram],true);
 const viewmodel=new T.Group();camera.add(viewmodel);viewmodel.userData.hand=true;viewmodel.position.set(0,-.26,-.62);
 // View-only PPE and magnet housing: never participates in aiming or physics.
 const gloves:T.Group[]=[],gloveFingers:T.Group[]=[],armSleeves:T.Mesh[]=[];

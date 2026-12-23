@@ -1,3 +1,4 @@
+import {mould} from './enamel';
 import * as T from 'three';
 import {fixedNameplate} from './station-nameplate';
 import {hydraulicCylinder} from './round-motion';
@@ -10,11 +11,12 @@ export class IndustrialControl{
  private readonly offLight:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>;
  private angle=0;private selected?:boolean;
  constructor(parent:T.Object3D,x:number,z:number,box:Box,label:string,readonly toggle:boolean){
+  box=mould(box);
   const root=this.root;root.name=label+' · Bedienhebel';root.position.set(x,0,z);parent.add(root);
   box(root,0,.045,0,.50,.09,.37,0x263e49);
-  box(root,0,.46,0,.18,.80,.18,0x506d78);
-  box(root,0,.84,0,.49,.23,.35,0x375763);
-  box(root,0,.97,0,.41,.06,.31,0x95aeb5);
+  box(root,0,.46,0,.18,.80,.18,0x147b99);
+  box(root,0,.84,0,.49,.23,.35,0x164967);
+  box(root,0,.97,0,.41,.06,.31,0xffba2e);
   for(const s of [-1,1]){
    fixedNameplate(root,label,0,.84,s*.182,.45,.13,s===1?0:Math.PI);
 

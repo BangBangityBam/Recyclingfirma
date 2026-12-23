@@ -1,3 +1,4 @@
+import {mould} from './enamel';
 import * as T from 'three';
 import {CHUTE,CHUTE_MOUTH,HALL} from './hall';
 import {INTAKE} from './intake';
@@ -12,7 +13,7 @@ type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:numbe
 // in the air beneath or being spawned within the closed metal side walls.
 const roof=HALL.height-CHUTE.y,lip=CHUTE_MOUTH.y-CHUTE.y,gap=CHUTE_MOUTH.halfX,halfDepth=CHUTE_MOUTH.halfZ;
 const topX=1.94,topZ=1.68,wallThickness=.054,throat=.075;
-const paint=0x617b87,steel=0x425963,trim=0x263c45;
+const paint=0x059394,steel=0x245574,trim=0xffac24;
 const slatCount=16,slatPitch=2*halfDepth/slatCount,slatY=lip+.125,drumZ=halfDepth+.23,drumY=lip+.34;
 // Four mitered double-wall plates. The inner and outer rings share exact
 // corner coordinates, so the whole funnel reads as one welded steel shell.
@@ -42,6 +43,7 @@ export class RoofFeedArt{
  private previous=0;private tail=0;private flowAge=1;private bonus=0;private motion=0;
  readonly lever:IndustrialControl;private pressed=0;
  constructor(scene:T.Scene,box:Box){
+  box=mould(box);
   const root=this.root;root.name='Dachtrichter · Verteilanlage';root.position.set(CHUTE.x,CHUTE.y,CHUTE.z);scene.add(root);
   // Broad square inlet at the ceiling, tapering almost to the lower
   // mouth. No protruding side pockets or visible external hinged petals.

@@ -1,3 +1,5 @@
+import {craneCowl} from './press-art';
+import {mould} from './enamel';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {hydraulicCylinder} from './round-motion';
@@ -39,6 +41,7 @@ export class MobileCrane<S>{
  height=2.45;
  load:S|null=null;
  constructor(area:T.Object3D,box:Shape,x:number,z:number,reach:number,readonly claw:boolean){
+  box=mould(box);
   area.add(this.root);this.root.add(this.carrier,this.head,this.marker);
   this.carrier.add(this.turret);this.reach=reach;
   this.panel.set(x,1.44,z);
@@ -60,8 +63,9 @@ export class MobileCrane<S>{
   box(this.turret,-.46,1.64,-.35,.97,.51,1.22,steel);
   box(this.turret,-.46,2.95,-.35,1.17,.17,1.43,paint);
   for(const a of [-1,1])for(const b of [-1,1])box(this.turret,-.46+a*.5,2.36,-.35+b*.61,.07,1.14,.07,steel);
+  craneCowl(this.turret,paint);
   this.turret.add(this.cabGlass);this.cabGlass.name='Krankabine · Außenverglasung';
-  const glass=0x537b8c,windowTrim=0x374d5d;
+  const glass=0x2989ae,windowTrim=0x374d5d;
   for(const side of [-1,1]){
    box(this.cabGlass,-.46+side*.50,2.42,-.35,.035,.81,1.13,glass);
    box(this.cabGlass,-.46+side*.52,2.46,-.35,.026,.056,1.15,windowTrim);

@@ -40,3 +40,15 @@ export class Kit {
  }
 }
 export const navy=0x193853,blue=0x127eaa,mint=0x13bcaf,gold=0xffad20,ivory=0xfff4d3;
+
+// Retain the original Mesh, its scale, material, userData and joint parent.
+// Thin rails get a shallower bevel so a long flat belt stays straight.
+type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
+export function mould(make:Box):Box{
+ return (parent,x,y,z,w,h,d,c)=>{
+  const part=make(parent,x,y,z,w,h,d,c);
+  if(part.geometry instanceof T.BoxGeometry&&part.geometry.parameters.width===1)
+   part.geometry=Math.min(w,h,d)*4<Math.max(w,h,d)?shapes.strip:enamel;
+  return part;
+ };
+}

@@ -1,3 +1,5 @@
+import {Kit,gold} from './enamel';
+import {mould} from './enamel';
 import {indicator} from './machine-motion';
 import {roller,spin} from './round-motion';
 import * as T from 'three';
@@ -35,8 +37,9 @@ export class Sorter<S extends Cargo>{
  private pressTier=-1;
  private readonly shape:Shape;
  constructor(scene:T.Scene,box:Shape){
+  box=mould(box);
   scene.add(this.root);this.root.name='Sortierband · Rollenstrecke';this.root.visible=false;this.shape=box;
-  const color=0x667b98;
+  const color=0x0f85a2;
   const path=(raw:number[][],branch:'metal'|'paper')=>{
    const out=new T.CurvePath<T.Vector3>();
    for(let i=0;i+1<raw.length;i++){
@@ -45,6 +48,12 @@ export class Sorter<S extends Cargo>{
     const frame=new T.Group();frame.position.copy(center);frame.quaternion.copy(trackOrientation(d));this.root.add(frame);
     box(frame,0,-.15,0,d.length()+.12,.12,.63,0x2d3439);
     for(const z of [-.35,.35])box(frame,0,-.07,z,d.length()+.12,.12,.054,color);
+    const rail=new Kit();
+    for(const side of [-1,1]){
+     const n=Math.max(1,Math.floor(d.length()/.44));
+     for(let k=0;k<n;k++)rail.add('pin',((k+.5)/n-.5)*d.length(),-.07,side*.381,.075,.021,.075,gold,Math.PI/2);
+    }
+    rail.finish(frame,'Band · Rollenlager');
     // Legs follow the actual floor-to-track height, not a single
     // pedestal at the far end of a floating multi-metre conveyor.
     if(d.length()>.85){
