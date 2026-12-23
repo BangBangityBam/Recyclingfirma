@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {CargoLayout} from './cargo-layout';
+import {factoryModel} from './factory-art';
 type Freight={volume:number,mesh:T.Object3D};
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export class Cart<S extends Freight> {
@@ -15,13 +16,30 @@ export class Cart<S extends Freight> {
   const green=0x709d65, dark=0x2e4440, rubber=0x292f32;
   this.root.position.set(8.15,0,4.35);this.root.rotation.y=-.25;this.root.visible=false;scene.add(this.root);
   shape(this.root,0,.31,0,1.05,.14,1.36,green);
+  // Recessed galvanized underframe and corner protection stay below the
+  // cargo floor. No obstruction is added to the existing packing volume.
+  for(const x of [-.39,.39]){
+   shape(this.root,x,.226,0,.115,.085,1.24,dark);
+   for(const z of [-.49,.48])shape(this.root,x,.231,z,.25,.095,.27,0x536b6b);
+  }
+  for(const z of [-.53,.53])shape(this.root,0,.215,z,.77,.09,.12,0x344d4c);
+  for(const z of [-.66,.66])shape(this.root,0,.30,z,1.04,.095,.065,0x243d40);
+  for(const side of [-1,1]){
+   shape(this.root,side*.50,.36,.0,.07,.04,1.35,0xc3d1b9);
+   for(const z of [-.50,.50])shape(this.root,side*.53,.36,z,.045,.14,.16,0x39674f);
+  }
   this.tray=shape(this.root,0,.43,.24,.81,.07,.63,0xacba6d);this.tray.visible=false;
   for(const x of [-.52,.52])shape(this.root,x,.50,0,.075,.28,1.39,dark);
   shape(this.root,0,.53,-.66,1.05,.29,.07,green);
   for(const x of [-.43,.43])shape(this.root,x,.65,.69,.076,.68,.076,dark);
   shape(this.root,0,.985,.74,.97,.085,.087,green);
+  shape(this.root,0,.985,.74,.63,.091,.093,0x34494a);
+  for(const x of [-.32,.32])shape(this.root,x,.985,.74,.065,.099,.099,0x9eae9d);
+  // Two small recesses give the wagon its characteristic factory-kit
+  // visual language, but stay outside the cargo and handle zones.
+  for(const x of [-.40,.40])factoryModel(this.root,'structure-yellow-high',x,.27,-.685,.12,.25,.05,0,0xf5bc45);
   for(const x of [-.43,.43])for(const z of [-.49,.48]){
-   const w=new T.Group();w.position.set(x,.14,z);this.root.add(w);this.wheels.push(w);
+   const w=new T.Group();w.rotation.order='YXZ';w.position.set(x,.14,z);this.root.add(w);this.wheels.push(w);
    // The cylindrical tyre maintains ground contact as it turns. In the
    // Canvas renderer the vertex colour path also renders the actual circles.
    const cylinder=(radius:number,width:number,x:number,color:number)=>{
@@ -51,8 +69,24 @@ export class Cart<S extends Freight> {
   if(this.pushing){
    const desired=new T.Vector3(Math.sin(-yaw)*1.42,0,-Math.cos(yaw)*1.42).add(pos);
    if(space(desired.x,desired.z)){
+    const oldYaw=this.root.rotation.y;
+    const dx=desired.x-this.root.position.x,dz=desired.z-this.root.position.z;
+    // Each caster rolls along its own actual path, even when the player
+    // sidesteps or turns in place. Keep the nearest equivalent wheel axis
+    // when reversing, rather than flicking the caster around by 180°.
+    if(Math.hypot(dx,dz)<.65)for(const w of this.wheels){
+     const u=w.position.x,v=w.position.z;
+     const wx=dx+Math.cos(yaw)*u+Math.sin(yaw)*v-Math.cos(oldYaw)*u-Math.sin(oldYaw)*v;
+     const wz=dz-Math.sin(yaw)*u+Math.cos(yaw)*v+Math.sin(oldYaw)*u-Math.cos(oldYaw)*v;
+     const length=Math.hypot(wx,wz);
+     if(length<1e-5)continue;
+     const target=Math.atan2(-wx,-wz)-yaw;
+     const difference=Math.atan2(Math.sin(target-w.rotation.y),Math.cos(target-w.rotation.y));
+     const reverse=Math.abs(difference)>Math.PI/2;
+     w.rotation.y+=reverse?difference-Math.sign(difference)*Math.PI:difference;
+     w.rotation.x=(w.rotation.x+(reverse?length:-length)/.14)%(Math.PI*2);
+    }
     this.root.position.copy(desired);this.root.rotation.y=yaw;
-    for(const w of this.wheels)w.rotation.x-=dist/.14;
    }else{
     this.sync();return false;
    }

@@ -1,7 +1,8 @@
 import * as T from 'three';
 import factoryMeshes from './factory-meshes.json';
 import vehicleMeshes from './vehicle-meshes.json';
-const meshes={...factoryMeshes,...vehicleMeshes};
+import scrapMeshes from './scrap-meshes.json';
+const meshes={...factoryMeshes,...vehicleMeshes,...scrapMeshes};
 export type FactoryModel=keyof typeof meshes;
 // Reuse the source model's baked shadows for each scrap finish.
 const finishes:Partial<Record<FactoryModel,number>>={
@@ -39,6 +40,6 @@ export function factoryModel(parent:T.Object3D,name:FactoryModel,x:number,y:numb
  const obj=new T.Mesh(geometry,white);
  if(!materials.has(fallback))materials.set(fallback,new T.MeshLambertMaterial({color:fallback}));
  obj.userData.fallbackMaterial=materials.get(fallback);
- obj.name=(name.startsWith('car-')?'Kenney Car Kit / ':'Kenney Factory Kit / ')+name;obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.y=yaw;parent.add(obj);
+ obj.name=(name.startsWith('car-')?'Kenney Car Kit / ':name.startsWith('furniture-')?'Kenney Furniture Kit / ':'Kenney Factory Kit / ')+name;obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.y=yaw;parent.add(obj);
  return obj;
 }

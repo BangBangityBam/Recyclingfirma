@@ -552,6 +552,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   for(const [i,item] of [a,b].entries()){
    assert(g.gloves[i].position.distanceTo(rests[i])<.001);
    assert(!g.armSleeves[i].visible);
+   assert(g.gloveFingers[i].rotation.x<-.25,'closed grip throughout carry');
    assert(item.mesh.position.distanceTo(item.body.position)<.001);
   }
   // Drop is immediate, and only the arm whose slot released animates.
@@ -560,7 +561,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.tick(5);assert.equal(g.handActions[0]?.kind,'put');
   assert(g.gloves[0].position.distanceTo(rests[0])>.06);
   assert(g.gloves[1].position.distanceTo(rests[1])<.001);
-  run.tick(22);assert(g.gloves[0].position.distanceTo(rests[0])<.001);
+  run.tick(22);assert(g.gloves[0].position.distanceTo(rests[0])<.001);assert.equal(g.gloveFingers[0].rotation.x,0);assert(g.gloveFingers[1].rotation.x<-.25);
   // A station accepts the piece immediately but the free hand still finishes
   // the put gesture. The right-hand lever reach is not replaced by the new one.
   g.pos.set(0,0,-3.75);run.face(0,.9,-6.2);click(1);

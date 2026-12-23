@@ -1,3 +1,4 @@
+import {bigScrapArt} from './big-scrap-art';
 import {clearOutlet,separateFlight} from './flight';
 import {contactLift} from './contact-rest';
 import {ToolInventory} from './tool-inventory';
@@ -760,7 +761,7 @@ const workingGlove=gloves[1];
 // Presentation-only arm actions. The selected item belongs to the hand on the
 // input event, not at an animation callback. Rapid clicks can safely interrupt
 // the visual reach, and left/right action timelines have no shared state.
-type HandAction={kind:'grab'|'put',age:number,start:T.Vector3,startX:number,startZ:number,reach:T.Vector3,origin?:T.Vector3,rotation?:T.Quaternion,item?:Scrap};
+type HandAction={kind:'grab'|'put',age:number,start:T.Vector3,startX:number,startZ:number,startF:number,reach:T.Vector3,origin?:T.Vector3,rotation?:T.Quaternion,item?:Scrap};
 const handActions:(HandAction|undefined)[]=[undefined,undefined],lastCarried:(Scrap|undefined)[]=[undefined,undefined];
 const handRest=(side:Hand)=>V(side===0?-.285:.285,-.10,.05);
 function beginHandAction(side:Hand,kind:'grab'|'put',item?:Scrap){
@@ -775,7 +776,7 @@ function beginHandAction(side:Hand,kind:'grab'|'put',item?:Scrap){
   reach=V(T.MathUtils.clamp(local.x*factor,-.24,.24)+sign*.075,
    T.MathUtils.clamp((local.y+viewmodel.position.y)*factor-viewmodel.position.y,-.20,.28),-.28);
  }
- handActions[side]={kind,age:0,start:arm.position.clone(),startX:arm.rotation.x,startZ:arm.rotation.z,reach,
+ handActions[side]={kind,age:0,start:arm.position.clone(),startX:arm.rotation.x,startZ:arm.rotation.z,startF:gloveFingers[side].rotation.x,reach,
   origin:item?.mesh.position.clone(),rotation:item?.mesh.quaternion.clone(),item};
 }
 function animateHandActions(dt:number){
@@ -786,8 +787,9 @@ function animateHandActions(dt:number){
   lastCarried[side]=heldItem;
   if(!handMode()||(side===1&&reachArm))handActions[side]=undefined;
   const action=handActions[side];
+  const grip=heldItem&&handMode()?-.31:0;
   if(!action){
-   arm.position.copy(rest);arm.rotation.x=-.14;arm.rotation.z=sign*-.19;fingers.rotation.x=0;
+   arm.position.copy(rest);arm.rotation.x=-.14;arm.rotation.z=sign*-.19;fingers.rotation.x=grip;
    continue;
   }
   action.age+=dt;
@@ -796,8 +798,8 @@ function animateHandActions(dt:number){
   arm.position.copy(action.start).lerp(action.reach,outward).lerp(rest,returning);
   arm.rotation.x=T.MathUtils.lerp(T.MathUtils.lerp(action.startX,.17,outward),-.14,returning);
   arm.rotation.z=T.MathUtils.lerp(T.MathUtils.lerp(action.startZ,sign*-.44,outward),sign*-.19,returning);
-  const pinch=T.MathUtils.smoothstep(t,.07,peak)-T.MathUtils.smoothstep(t,peak+.055,end);
-  fingers.rotation.x=(grab?-.55:.24)*pinch;
+  const close=T.MathUtils.smoothstep(t,.04,peak),release=T.MathUtils.smoothstep(t,peak+.055,end);
+  fingers.rotation.x=T.MathUtils.lerp(T.MathUtils.lerp(action.startF,grab?-.55:.12,close),grip,release);
   // The physics body is already securely carried. Only its render mesh
   // follows the glove during the brief contact/lift, never target selection.
   if(grab&&action.item===heldItem&&heldItem&&!heldItem.gone){
@@ -807,7 +809,7 @@ function animateHandActions(dt:number){
    heldItem.mesh.position.copy(action.origin!).lerp(handSpot,contact);
    heldItem.mesh.quaternion.copy(action.rotation!).slerp(new T.Quaternion().copy(heldItem.body.quaternion as any),contact);
   }
-  if(t>=end){handActions[side]=undefined;arm.position.copy(rest);arm.rotation.x=-.14;arm.rotation.z=sign*-.19;fingers.rotation.x=0;}
+  if(t>=end){handActions[side]=undefined;arm.position.copy(rest);arm.rotation.x=-.14;arm.rotation.z=sign*-.19;fingers.rotation.x=grip;}
  }
 }
 function connectArmSleeves(){
@@ -1184,33 +1186,10 @@ function spawn(kind:number,x:number,z:number,y=.42):Scrap{
  if(kind<6){
   const model=scrapModel(kind);model.scale.set(w,h,d);mesh.add(model);
  }
- else box(mesh,0,0,0,w,h,d,t.color);
- if(kind===SOFA_KIND){
-  box(mesh,0,.08,0,1.67,.17,.73,0x996f64);
-  box(mesh,0,.235,.345,1.63,.27,.19,0xa57a6c);
-  for(const side of [-1,1]){
-   box(mesh,side*.775,.14,0,.17,.26,.74,0x795550);
-   box(mesh,side*.414,.165,-.045,.67,.14,.52,0xa77f73);
-   for(const z of [-.31,.31])box(mesh,side*.67,-.34,z,.10,.091,.10,0x554d45);
-  }
- }else if(kind===12){
-  box(mesh,0,.08,0,.72,.14,.75,0x887da1);
-  box(mesh,0,.28,.32,.87,.40,.18,0x847394);
-  for(const side of [-1,1])box(mesh,side*.393,.14,-.04,.152,.28,.66,0x655575);
- }else if(kind===13){
-  const front=.349;
-  for(const side of [-1,1]){
-   box(mesh,side*.217,0,front,.419,.99,.083,0xb2976e);
-   box(mesh,side*.102,.02,front+.064,.044,.20,.041,0x595549);
-  }
-  box(mesh,0,.567,0,1.02,.08,.75,0x87714e);
- }else if(isWreck(kind)){
-  const van=kind===9, compact=kind===10, offset=compact?.46:van?.67:.55;
-  box(mesh,-.11,van?.53:.39,0,van?1.34:.89,van?.31:.28,.74,0x526060);
-  box(mesh,w*.315,.09,0,w*.26,.25,d*.91,0x86816b);
-  for(const side of [-1,1])for(const edge of [-offset,offset])box(mesh,edge,-h*.34,side*d*.47,.27,.28,.16,0x242827);
-  box(mesh,w*.50,-.02,0,.12,.17,d*.84,0x575951);
- }else if(kind>5){box(mesh,0,h*.515,0,w*.66,.022,d*.71,0x46585a);}
+ else if(!bigScrapArt(mesh,kind)){
+  box(mesh,0,0,0,w,h,d,t.color);
+  if(kind>5)box(mesh,0,h*.515,0,w*.66,.022,d*.71,0x46585a);
+ }
  const body=new P.Body({mass:t.mass,position:new P.Vec3(x,y,z),linearDamping:.21,angularDamping:.43,sleepSpeedLimit:.22,sleepTimeLimit:.46,collisionFilterGroup:2});
  // Include protruding wheels, trim and handles in the physical box.
  let bounds=scrapBounds.get(kind);
@@ -1281,7 +1260,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.13';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.14';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
