@@ -6,17 +6,46 @@ import type {Object3D} from 'three';
 export const BELT_CARGO=4;
 type Point={x:number,z:number};
 type Footprint=Point&{yaw:number};
-type Block={x:number,z:number,w:number,d:number,c:number,s:number,body:P.Body,walkHeight:number,owner?:Object3D,localZ:number,visualBody?:P.Body};
+type Block={x:number,z:number,w:number,d:number,c:number,s:number,body:P.Body,walkHeight:number,owner?:Object3D,localZ:number,visualBody?:P.Body;query:number};
+const CELL=3;
 function clearance(b:Block,x:number,z:number){
  const dx=x-b.x,dz=z-b.z;
  return Math.max(Math.abs(dx*b.c-dz*b.s)-b.w,Math.abs(dx*b.s+dz*b.c)-b.d);
 }
 export class Obstacles{
  private blocks:Block[]=[];
+ private dynamic:Block[]=[];
+ // A static footprint is present in every cell it overlaps, so edge
+ // contacts across cell boundaries retain the exact old overlap test.
+ private staticGrid=new Map<number,Map<number,Block[]>>();
+ private nearbyBlocks:Block[]=[];
+ private querySerial=0;
+ private index(b:Block){
+  for(let u=Math.floor((b.x-b.w)/CELL);u<=Math.floor((b.x+b.w)/CELL);u++){
+   let row=this.staticGrid.get(u);if(!row){row=new Map();this.staticGrid.set(u,row);}
+   for(let v=Math.floor((b.z-b.d)/CELL);v<=Math.floor((b.z+b.d)/CELL);v++){
+    let cell=row.get(v);if(!cell){cell=[];row.set(v,cell);}cell.push(b);
+   }
+  }
+ }
+ private nearby(x:number,z:number,radius:number){
+  const found=this.nearbyBlocks,stamp=++this.querySerial;found.length=0;
+  for(let u=Math.floor((x-radius)/CELL);u<=Math.floor((x+radius)/CELL);u++){
+   const row=this.staticGrid.get(u);if(!row)continue;
+   for(let v=Math.floor((z-radius)/CELL);v<=Math.floor((z+radius)/CELL);v++){
+    const cell=row.get(v);if(!cell)continue;
+    for(const b of cell)if(b.query!==stamp){b.query=stamp;found.push(b);}
+   }
+  }
+  // Movable/rotated hulls are few and must keep their current exact
+  // clearance semantics even if a crane/cart moves during a frame.
+  for(const b of this.dynamic)found.push(b);
+  return found;
+ }
  constructor(private world:P.World){}
  clear(){
   for(const b of this.blocks)if(b.body.world)this.world.removeBody(b.body);
-  this.blocks.length=0;
+  this.blocks.length=0;this.dynamic.length=0;this.staticGrid.clear();this.nearbyBlocks.length=0;
  }
  add(x:number,z:number,width:number,depth:number,height:number,owner?:Object3D,physical=true,feed=false,walkHeight=height,localZ=0){
   const w=width/2,d=depth/2;
@@ -28,10 +57,11 @@ export class Obstacles{
    visualBody=new P.Body({type:body.type,position:new P.Vec3(x,walkHeight/2,z)});
    visualBody.addShape(new P.Box(new P.Vec3(w,walkHeight/2,d)));
   }
-  this.blocks.push({x,z,w,d,c:1,s:0,body,walkHeight,owner,localZ,visualBody});if(physical)this.world.addBody(body);
+  const block:Block={x,z,w,d,c:1,s:0,body,walkHeight,owner,localZ,visualBody,query:0};
+  this.blocks.push(block);if(owner)this.dynamic.push(block);else this.index(block);if(physical)this.world.addBody(body);
  }
  sync(){
-  for(const b of this.blocks){
+  for(const b of this.dynamic){
    if(!b.owner)continue;
    const {position:p,rotation:r}=b.owner,c=Math.cos(r.y),s=Math.sin(r.y),x=p.x+s*b.localZ,z=p.z+c*b.localZ;
    if(b.x===x&&b.z===z&&b.c===c&&b.s===s&&b.body.position.y===p.y+(b.body.shapes[0] as P.Box).halfExtents.y)continue;
@@ -56,7 +86,7 @@ export class Obstacles{
     Math.abs(dx*b.s+dz*b.c)-b.d-w*sine-d*cosine);
   };
   const next={x,z,yaw};
-  for(const b of this.blocks){
+  for(const b of this.nearby(x,z,w+d)){
    if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>w+d+b.w+b.d||Math.abs(z-b.z)>w+d+b.w+b.d)continue;
    const g=gap(b,next);
    // Existing overlaps from old saves must be escapable, not made worse.
@@ -69,7 +99,7 @@ export class Obstacles{
  // taller visible machine envelope can differ from the scrap feed box.
  private bottom(b:Block){return b.body.position.y-(b.body.shapes[0] as P.Box).halfExtents.y;}
  allowsAtHeight(x:number,z:number,pad:number,feet:number,head:number,step:number,old?:Point,ignore?:Object3D){
-  for(const b of this.blocks){
+  for(const b of this.nearby(x,z,pad)){
    if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>b.w+b.d+pad*2||Math.abs(z-b.z)>b.w+b.d+pad*2)continue;
    const bottom=this.bottom(b),top=bottom+b.walkHeight;
    if(top<=feet+step+.012||bottom>=head-.015)continue;
@@ -80,7 +110,7 @@ export class Obstacles{
  }
  supportHeight(x:number,z:number,maxHeight:number,pad=.04,ignore?:Object3D){
   let h=0;
-  for(const b of this.blocks){
+  for(const b of this.nearby(x,z,pad)){
    if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>b.w+b.d+pad*2||Math.abs(z-b.z)>b.w+b.d+pad*2)continue;
    const top=this.bottom(b)+b.walkHeight;
    if(top<=maxHeight+.012&&top>h&&clearance(b,x,z)<=pad)h=top;
@@ -88,7 +118,7 @@ export class Obstacles{
   return h;
  }
  allows(x:number,z:number,pad:number,old?:Point,ignore?:Object3D){
-  for(const b of this.blocks){
+  for(const b of this.nearby(x,z,pad)){
    if((ignore&&b.owner===ignore)||Math.abs(x-b.x)>b.w+b.d+pad*2||Math.abs(z-b.z)>b.w+b.d+pad*2)continue;
    const gap=clearance(b,x,z);
    if(gap<pad&&(!old||gap<clearance(b,old.x,old.z)-1e-8))return false;

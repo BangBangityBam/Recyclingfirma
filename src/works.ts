@@ -107,6 +107,7 @@ export class Works{
    if(!this.unlocked(c,i))continue;
    if(this.left[i]>0){
     this.left[i]=Math.max(0,this.left[i]-dt*this.speed);
+    if(this.left[i]<1e-8)this.left[i]=0;
     if(!this.left[i]){this.made[i]++;this.stock[i+3]++;changed=true;}
    }
    if((this.automatic&(1<<i))&&recipes[i].needs.every(([k,n])=>k<3||this.stock[k]-this.reserve(k-3)>=n)&&this.start(c,i))changed=true;

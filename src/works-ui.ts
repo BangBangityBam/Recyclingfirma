@@ -8,7 +8,7 @@ const motifs=[
  '<path fill="#ffbe37" d="M8 19H62V53H8Z"/><path fill="#ff7351" d="M6 16H64V33H6Z"/><path d="M23 16V8H47V16M7 38H63"/><path fill="#fff8bd" d="M17 28H25V40H17ZM45 28H53V40H45Z"/>',
  '<rect x="5" y="9" width="60" height="46" rx="8" fill="#48dab2"/><path d="M12 19H24M12 25H24M12 31H24M12 37H24M12 43H24"/><circle cx="45" cy="32" r="17" fill="#183a53"/><path fill="#ffe164" stroke="none" d="M49 17 34 34H44L41 47 56 29H46Z"/>'
 ];
-export function worksScreen(w:Works,c:Company,commit:()=>void){
+export function worksScreen(w:Works,c:Company,commit:()=>void,beforeAction:()=>void=()=>{}){
  const get=(id:string)=>document.getElementById(id)!;
  const root=get('worksGrid');
  const cards=recipes.map((r,i)=>{
@@ -18,20 +18,20 @@ export function worksScreen(w:Works,c:Company,commit:()=>void){
   root.append(el);
   const button=(k:string)=>el.querySelector<HTMLButtonElement>('.'+k)!;
   const make=button('make'),sell=button('sell'),repeat=button('repeat');
-  make.onclick=()=>{if(w.start(c,i))commit();};
-  sell.onclick=()=>{if(w.sell(c,i))commit();};
-  repeat.onclick=()=>{if(w.toggle(c,i))commit();};
+  make.onclick=()=>{beforeAction();if(w.start(c,i))commit();};
+  sell.onclick=()=>{beforeAction();if(w.sell(c,i))commit();};
+  repeat.onclick=()=>{beforeAction();if(w.toggle(c,i))commit();};
   return {el,make,sell,repeat,needs:el.querySelector('.recipe')!,bar:el.querySelector('i')!};
  });
  const ship=get('ship') as HTMLButtonElement,build=get('buildWind') as HTMLButtonElement;
- ship.onclick=()=>{if(w.shipOrder(c))commit();};
- build.onclick=()=>{if(w.build(c))commit();};
+ ship.onclick=()=>{beforeAction();if(w.shipOrder(c))commit();};
+ build.onclick=()=>{beforeAction();if(w.build(c))commit();};
  const options=Array.from(get('reserve').querySelectorAll('button'));
- options.forEach((b,i)=>b.onclick=()=>{w.priority=i;commit();});
+ options.forEach((b,i)=>b.onclick=()=>{beforeAction();w.priority=i;commit();});
  const mills=get('mills');
  mills.innerHTML=[0,1,2].map(i=>`<g transform="translate(${28+47*i} ${i===1?25:38})"><path d="M-3 44L0 -3 3 44" fill="white"/><path stroke="white" stroke-width="5" d="M0 0V-21M0 0L18 10M0 0L-18 10"/><circle r="5" fill="#fa632f"/></g>`).join('');
  const dispatch=get('dispatch') as HTMLButtonElement;
- dispatch.onclick=()=>{if(w.toggle(c,4))commit();};
+ dispatch.onclick=()=>{beforeAction();if(w.toggle(c,4))commit();};
  function auto(button:HTMLButtonElement,i:number){
   const {cost,reason}=w.upgrade(c,i),on=!!(w.automatic&(1<<i));
   const name=i===4?'Auto-Export':'Automatik';

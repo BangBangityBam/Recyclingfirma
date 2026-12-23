@@ -1,3 +1,5 @@
+import {PlaytestQA,type QATarget} from './playtest-qa';
+import {PerformancePanel} from './performance-panel';
 import {playerGlove,curlGloveDigits} from './player-hand-art';
 import {RollupGate} from './rollup-gate';
 import {bigScrapArt} from './big-scrap-art';
@@ -100,7 +102,9 @@ try{
  }
 }catch{}
 const toolInventory=new ToolInventory(toolOwnership(save),previousInventory);
+let qaSession=false;
 function persist(){
+ if(qaSession)return;
  try{
   localStorage.setItem(SAVE,JSON.stringify({...save,dayClock,works,shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
@@ -1296,7 +1300,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.25';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.26';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1308,18 +1312,26 @@ const reveal=new AreaReveal(q('areaReveal'),q('areaName'),q('areaNotice'));
 const firstShift=q<HTMLDialogElement>('firstShift'), shiftReport=q<HTMLDialogElement>('shiftReport');
 const bulkMenu=q<HTMLDialogElement>('bulkMenu'), helperMenu=q<HTMLDialogElement>('helperMenu');
 const workDialog=q<HTMLDialogElement>('works');
-const paused=()=>craftDialog.open||quickMenu.open||inventoryDialog.open||tabletOverview.open||workDialog.open||yardPlan.open||helperMenu.open||bulkMenu.open||mini.open||reveal.active||shop.open||pause.open||settings.open||help.open||firstShift.open||shiftReport.open||jobMenu.open||achievementsMenu.open||rewardReceipt.open||!q('overlay').hidden;
+let qa:PlaytestQA|undefined;
+const paused=()=>!!qa?.open||craftDialog.open||quickMenu.open||inventoryDialog.open||tabletOverview.open||workDialog.open||yardPlan.open||helperMenu.open||bulkMenu.open||mini.open||reveal.active||shop.open||pause.open||settings.open||help.open||firstShift.open||shiftReport.open||jobMenu.open||achievementsMenu.open||rewardReceipt.open||!q('overlay').hidden;
+const INTERRUPTED_FRAME_SECONDS=60;
+let workClockAt=performance.now();
+function syncWorkClock(at=performance.now()){
+ if(!Number.isFinite(at)||at<=workClockAt)return;
+ const dt=(at-workClockAt)/1000;workClockAt=at;
+ if(running&&!document.hidden&&(workDialog.open||!paused())&&dt<INTERRUPTED_FRAME_SECONDS)runWorks(dt);
+}
 let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
-function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;}
+function clearInput(){syncWorkClock();sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;}
 // Pointer lock requires a fresh user gesture, so reacquire during the close
 // button/key/cancel handler, never in the later asynchronous 'close' event.
 function resumeGameplayLook(){
- clearInput();sound.resume();soundtrack.retry();
+ clearInput();prev=Math.max(prev,performance.now());sound.resume();soundtrack.retry();
  if(running&&!touch&&!paused()&&!document.hidden)lock();
 }
 function closeGameplayDialog(dialog:HTMLDialogElement){
  if(!dialog.open)return;
- dialog.close();resumeGameplayLook();
+ syncWorkClock();dialog.close();resumeGameplayLook();
 }
 for(const dialog of [craftDialog,shop,pause,settings,help,jobMenu,achievementsMenu,rewardReceipt,quickMenu,tabletOverview,firstShift,shiftReport,bulkMenu,helperMenu,workDialog,q<HTMLDialogElement>('yardPlan')]){
  dialog.addEventListener('cancel',e=>{
@@ -1352,7 +1364,7 @@ function openWorks(index?:number){
  clearInput();releasePointerLock();
  if(!drawWorks)drawWorks=worksScreen(works,save,()=>{
   persist();drawWorks?.();sound.play('tick_1',.56);
- });
+ },()=>syncWorkClock());
  drawWorks();
  workDialog.setAttribute('data-view',index===undefined?'all':index===4?'wind':index===3?'export':'local');
  q('workTitle').textContent=index===undefined?'Fertigung':recipes[index]?.building??'Windpark';
@@ -1362,13 +1374,21 @@ function openWorks(index?:number){
 }
 q('workButton').onclick=()=>openWorks();
 q('workClose').onclick=closeWorks;
-q('workStationUpgrades').onclick=()=>{if(!workDialog.open||localStation?.recipe===undefined)return;workDialog.close();showUpgradeShop();};
+q('workStationUpgrades').onclick=()=>{if(!workDialog.open||localStation?.recipe===undefined)return;syncWorkClock();workDialog.close();showUpgradeShop();};
 function runWorks(dt:number){
  if(!save.yard||document.hidden)return;
  if(save.industry)updateWind?.(works.turbines,dt);
+ if(!workDialog.open&&!works.automatic&&!works.left.some(t=>t>0)){
+  for(let i=0;i<workMotion.length;i++)workMotion[i]?.(0,works.stock[3+i],false);
+  return;
+ }
+ const cash=save.cash;let changed=false;
+ // Pure production clocks use every active elapsed second, even at two
+ // FPS. Small slices retain automatic restart and reservation semantics;
+ // persist, audio, and UI are still updated only once per display frame.
+ const slices=Math.max(1,Math.ceil(dt/.05)),step=dt/slices;
+ for(let i=0;i<slices;i++)if(works.tick(save,step))changed=true;
  for(let i=0;i<workMotion.length;i++)workMotion[i]?.(works.left[i]?1-works.left[i]/recipes[i].seconds:0,works.stock[3+i],works.left[i]>0);
- if(!workDialog.open&&!works.automatic&&!works.left.some(t=>t>0))return;
- const cash=save.cash,changed=works.tick(save,dt);
  if(changed){
   persist();sound.play('tick_1',.36);
   if(!workDialog.open&&save.cash>cash)msg('Generator exportiert · +'+money(save.cash-cash));
@@ -1437,7 +1457,7 @@ function showPause(){
 q('pauseButton').onclick=showPause;
 q('vehicleCamera').onclick=()=>{cycleVehicleCamera();if(!touch&&!paused())lock();};
 q('resume').onclick=()=>closeGameplayDialog(pause);
-q('toMenu').onclick=()=>{q('vehicleCamera').hidden=true;pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();sound.interrupt();persist();};
+q('toMenu').onclick=()=>{q('vehicleCamera').hidden=true;syncWorkClock();pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();sound.interrupt();persist();};
 function dialogButton(selector:string,dialog:HTMLDialogElement){
  document.querySelectorAll<HTMLButtonElement>(selector).forEach(b=>b.onclick=()=>{clearInput();dialog.showModal();});
 }
@@ -1783,7 +1803,7 @@ function updateToolUI(){
  inventoryUI?.update(toolInventory,{trapDeployed:!!rats.trapPlacement,hidden:!running||paused()||!!activeRig()||utility.driving||cart.pushing||buildingBelt});
 }
 function openInventory(){if(!running||reveal.active||paused())return;clearInput();inventoryUI?.update(toolInventory,{trapDeployed:!!rats.trapPlacement});inventoryUI?.open();releasePointerLock();}
-function closeInventory(){inventoryUI?.close();resumeGameplayLook();}
+function closeInventory(){syncWorkClock();inventoryUI?.close();resumeGameplayLook();}
 function openQuickMenu(){if(!running||reveal.active||paused())return;clearInput();quickMenu.showModal();releasePointerLock();}
 function closeQuickMenu(){closeGameplayDialog(quickMenu);}
 function openTabletOverview(){
@@ -2066,8 +2086,8 @@ const depotAimed=()=>!!save.depot&&aimed(depotPanel,2.85);
 const jobAimed=()=>!!save.yard&&aimed(jobBoard,2.75);
 q('achievementBack').onclick=()=>closeGameplayDialog(achievementsMenu);
 q('quickClose').onclick=closeQuickMenu;
-q('quickAchievements').onclick=()=>{quickMenu.close();openAchievements();};
-q('quickInventory').onclick=()=>{quickMenu.close();openInventory();};
+q('quickAchievements').onclick=()=>{syncWorkClock();quickMenu.close();openAchievements();};
+q('quickInventory').onclick=()=>{syncWorkClock();quickMenu.close();openInventory();};
 function renderCraft(){
  const root=q('craftRecipes');root.replaceChildren();
  for(const recipe of craftViews(save)){
@@ -2089,7 +2109,7 @@ function renderCraft(){
  }
 }
 function openCraft(){if(!running||paused()||reveal.active)return;clearInput();renderCraft();craftDialog.showModal();releasePointerLock();}
-q('quickCraft').onclick=()=>{quickMenu.close();openCraft();};
+q('quickCraft').onclick=()=>{syncWorkClock();quickMenu.close();openCraft();};
 q('craftButton').onclick=openCraft;
 q('craftBack').onclick=()=>closeGameplayDialog(craftDialog);
 q('quickMenuButton').onclick=openQuickMenu;
@@ -2111,7 +2131,7 @@ function showRewardReceipt(earned:ReadonlyArray<(typeof BADGES)[number]>){
   const source=document.createElement('span');source.textContent=badge.name;
   b.append(name,source);b.onclick=()=>show(i);cards.append(b);selectors.push(b);
  });
- show(0);rewardReceipt.showModal();
+ show(0);syncWorkClock();rewardReceipt.showModal();
 }
 document.querySelectorAll<HTMLButtonElement>('.achievementOpen').forEach(b=>b.onclick=openAchievements);
 let achievementMap:AchievementMap|undefined;
@@ -3359,12 +3379,12 @@ function enterMini(fast=false){
  if(!mini.open&&(!running||paused()||!save.industry))return;
  if(pets.carrying||held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du das Sortierspiel startest.');return;}
  if(fast&&!save.miniUpgrade)return;
- mini.begin(fast);mini.resize(camera.aspect);clearInput();sound.wheels(0);sound.drive(0,false);sound.belt(0);releasePointerLock();
+ clearInput();mini.begin(fast);mini.resize(camera.aspect);sound.wheels(0);sound.drive(0,false);sound.belt(0);releasePointerLock();
  updateMiniUI();
 }
 function closeMini(){
  if(!mini.open)return;
- mini.close();updateMiniUI();resumeGameplayLook();
+ syncWorkClock();mini.close();updateMiniUI();resumeGameplayLook();
 }
 function pickMini(n:number){
  if(mini.choose(n)){sound.play(mini.feedback>0?'tick_1':'tick_0',.54,0,mini.feedback>0?1.16:.70);updateMiniUI();}
@@ -4369,7 +4389,7 @@ q('start').onclick=async()=>{
    await Promise.race([firstSounds,new Promise<void>(resolve=>{timeout=setTimeout(resolve,700);})]);
   }catch{}finally{clearTimeout(timeout);}
  }
- clearInput();prev=performance.now();running=true;playStarted=true;starting=false;
+ clearInput();prev=performance.now();workClockAt=prev;running=true;playStarted=true;starting=false;
  b.disabled=false;b.textContent='Weiterspielen';q('overlay').hidden=true;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=false;
  q('game').inert=false;q('startup').hidden=true;
 };
@@ -4426,7 +4446,15 @@ view.addEventListener('wheel',e=>{if(running&&!paused()&&(activeRig()||utility.d
 view.onpointerleave=()=>{freeLookX=null;};
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;freeLookX=null;};
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
+let performanceCamera:T.Camera=camera;
+const performancePanel=PLAYTEST?new PerformancePanel(()=>({
+ renderer,scene:mini.open?mini.scene:scene,camera:mini.open?mini.camera:performanceCamera,bodies:phys.bodies,
+ position:pos,area:mini.open?'Sortier-Minispiel':sectorAt(pos.x,pos.z)?.name??(pos.x<=HALL.maxX?'Starthalle':'Verbindungsstraße')
+}),touch):null;
 addEventListener('keydown',e=>{
+ if(performancePanel&&e.code==='F3'){e.preventDefault();if(!e.repeat){if(e.shiftKey){if(performancePanel.enabled)performancePanel.download();}else performancePanel.toggle();}return;}
+ if(qa&&e.code==='F4'){e.preventDefault();if(!e.repeat)qa.toggle();return;}
+ if(qa?.key(e))return;
  if(playStarted&&!e.repeat){sound.resume();soundtrack.retry();}
  if(mini.open){
   if(e.repeat)return;
@@ -4465,10 +4493,10 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyU'){if(tabletHeld)openTabletOverview();else openShop();}
  if(e.code==='KeyH')openAchievements();
 });
-addEventListener('keyup',e=>{keys.delete(e.code);sprint.release(e.code);});
+addEventListener('keyup',e=>{qa?.release(e.code);keys.delete(e.code);sprint.release(e.code);});
 document.addEventListener('click',()=>{if(playStarted){sound.resume();soundtrack.retry();}},true);
-addEventListener('blur',()=>{clearInput();sound.interrupt();});
-document.addEventListener('visibilitychange',()=>{prev=performance.now();sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();persist();}});
+addEventListener('blur',()=>{if(qa?.open)qa.setFree(false);clearInput();sound.interrupt();});
+document.addEventListener('visibilitychange',()=>{prev=performance.now();workClockAt=prev;sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();persist();}});
 addEventListener('pagehide',()=>{sound.setVisible(false);soundtrack.setVisible(false);persist();});
 addEventListener('pageshow',()=>{sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);});
 let airborne=false,verticalSpeed=0;
@@ -4809,30 +4837,56 @@ function hud(){
 }
 let prev=performance.now(),nextShiftSave=2.2, frameId=0, jaw=1.93, pausedFrameDrawn=false;
 function renderWorld(view:T.PerspectiveCamera){
- atmosphere.update(dayClock,view,scene.background as T.Color,save,[!!save.yard,!!save.depot,!!save.industry],()=>{if(running&&!paused())sound.play('thunder',.54);});
+ const clock=qa?.hour==null?dayClock:Math.floor(dayClock/DAY_SECONDS)*DAY_SECONDS+((qa.hour-10+24)%24)/24*DAY_SECONDS;
+ atmosphere.update(clock,view,scene.background as T.Color,save,[!!save.yard,!!save.depot,!!save.industry],()=>{if(running&&!paused())sound.play('thunder',.54);},qa?.weather);
  (scene.fog as T.Fog).color.copy(scene.background as T.Color);
  if(running&&!paused())sound.weather(atmosphere.weather.rain,view.position.x>=HALL.maxX);
  const far=sectorAt(view.position.x,view.position.z)?80:69;
  if(view.far!==far){view.far=far;view.updateProjectionMatrix();}
  bulkPile.cull(view);
+ qa?.updateBoxes();
  renderer.render(scene,view);
+ if(performancePanel?.enabled)performanceCamera=view;
 }
+// Simulation time and display time are different. At normal/low display
+// rates, cover the complete elapsed interval with collision-safe substeps.
+// Severe visible stalls may exhaust the bounded movement budget; production
+// and countdowns still use elapsed active time, not the short physics step.
+const MAX_MOTION_STEP=1/30,MAX_MOTION_STEPS=8;
 function frame(t:number){
- requestAnimationFrame(frame);const frameSeconds=Math.max(0,(t-prev)/1000),dt=Math.min(.035,frameSeconds);prev=t;
+ requestAnimationFrame(frame);
+ const delta=(t-prev)/1000;prev=Math.max(prev,t);syncWorkClock(t);
+ const frameSeconds=Number.isFinite(delta)?Math.max(0,delta):0;
+ // A backgrounded/suspended tab never grants production or movement debt.
+ if(document.hidden)return;
+ // A minute-long gap (system suspend/debugger) is an interruption,
+ // not offline work. Every shorter visible interval is counted in full.
+ const elapsedSeconds=frameSeconds<INTERRUPTED_FRAME_SECONDS?frameSeconds:0;
+ if(performancePanel?.enabled)performancePanel.frame(t,running&&(mini.open||!paused()||reveal.active));
+ if(qa){
+  qa.launchButton.hidden=!running||qa.open||paused();
+  if(running&&qa.open){qa.frame(t,Math.min(.1,elapsedSeconds));return;}
+ }
  if(!running){
   if(menuFrameDirty){menuFrameDirty=false;bulkPile.sync(camera.position);renderWorld(camera);}
   return;
  }
- if(mini.open){pausedFrameDrawn=false;mini.update(dt);updateMiniUI();renderer.render(mini.scene,mini.camera);return;}
- if(workDialog.open||!paused())runWorks(Math.min(.25,frameSeconds));
+ if(mini.open){pausedFrameDrawn=false;const slices=Math.max(1,Math.ceil(elapsedSeconds/.1));for(let i=0;i<slices;i++)mini.update(elapsedSeconds/slices);updateMiniUI();renderer.render(mini.scene,mini.camera);return;}
  const inReveal=reveal.active,still=paused()&&!inReveal;
  // Static dialogs only need a new 3D frame on entry or when the canvas size changes.
  if(still&&pausedFrameDrawn&&!menuFrameDirty)return;
  pausedFrameDrawn=still;menuFrameDirty=false;
- reveal.tick(dt);
+ reveal.tick(elapsedSeconds);
  if(running&&!inReveal&&!paused()){
+  const steps=Math.min(MAX_MOTION_STEPS,Math.max(1,Math.ceil(elapsedSeconds/MAX_MOTION_STEP-1e-7)));
+  const clockDt=elapsedSeconds/steps,dt=Math.min(MAX_MOTION_STEP,clockDt);
+  // Walking is kinematic, not Cannon physics. Permit full 2 FPS
+  // progress while checking intermediate crossings of thin obstacles.
+  const walkDt=Math.min(1/15,clockDt);
+  let hudDirty=false;
+  for(let substep=0;substep<steps;substep++){
   if(sprintBlocked())sprint.reset();
-  now+=dt;dayClock=(dayClock+dt)%(DAY_SECONDS*8);if(save.yard){tickLines();updateDockVisuals();}utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();roofFeedArt.update(dt,chutePending,now<intake.cooldownUntil);roofAutoArt.set(!!save.chuteAutoOn,dt);cartonAutoArt.set(!!save.cartonAutoOn,dt);collectorArt.set(!!save.collectorOn,dt);tickCarPress(dt);if(save.industry)tickResidues(dt);
+  now+=clockDt;dayClock=(dayClock+clockDt)%(DAY_SECONDS*8);if(save.yard){tickLines();updateDockVisuals();}utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();roofFeedArt.update(clockDt,chutePending,now<intake.cooldownUntil);roofAutoArt.set(!!save.chuteAutoOn,clockDt);cartonAutoArt.set(!!save.cartonAutoOn,clockDt);collectorArt.set(!!save.collectorOn,clockDt);tickCarPress(clockDt);if(save.industry)tickResidues(clockDt);
   let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
   let z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;
   const movement=V(x,0,z);if(movement.lengthSq()>1)movement.normalize();
@@ -4841,7 +4895,8 @@ function frame(t:number){
   if(clawActive){updateClaw(dt,x,z);}
   else if(crane.working){updateIndustrial(dt,x,z);}
   else if(utility.driving){utility.update(dt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace,vehicleClearOfHelper);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
-  const step=(cart.pushing?2.75:sprint.active?(held.length?5.45:6.50):held.length||tabletHeld?3.25:4.0)*dt;
+  const moveDt=cart.pushing?dt:walkDt;
+  const step=(cart.pushing?2.75:sprint.active?(held.length?5.45:6.50):held.length||tabletHeld?3.25:4.0)*moveDt;
   const stepUp=airborne||cart.pushing?0:.21;
   const walkable=(x:number,z:number)=>yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)&&
    obstacles.allowsAtHeight(x,z,.245,pos.y,pos.y+1.78,stepUp,pos,cart.pushing?cart.root:undefined)&&
@@ -4849,8 +4904,8 @@ function frame(t:number){
   // Sliding along a face also works at corners and with diagonal stick input.
   obstacles.sync();
   const nx=pos.x+movement.x*step,nz=pos.z+movement.z*step;
-  if(nx!==pos.x&&walkable(nx,pos.z))pos.x=nx;
-  if(nz!==pos.z&&walkable(pos.x,nz))pos.z=nz;
+  if(nx!==pos.x&&walkable(nx,pos.z)&&(moveDt<=MAX_MOTION_STEP||walkable((nx+pos.x)/2,pos.z)))pos.x=nx;
+  if(nz!==pos.z&&walkable(pos.x,nz)&&(moveDt<=MAX_MOTION_STEP||walkable(pos.x,(nz+pos.z)/2)))pos.z=nz;
   }
   if(!utility.driving&&!cart.pushing&&!activeRig()){
    const pile=bulkPile.height(pos.x,pos.z);
@@ -4861,8 +4916,8 @@ function frame(t:number){
    let floor=support(pos.y+(airborne?.025:.23));
    if(!airborne&&floor<pos.y-.30&&pile<pos.y-.30){airborne=true;verticalSpeed=0;}
    if(airborne){
-    const from=pos.y;pos.y+=verticalSpeed*dt-7.5*dt*dt;
-    verticalSpeed-=15*dt;
+    const from=pos.y;pos.y+=verticalSpeed*walkDt-7.5*walkDt*walkDt;
+    verticalSpeed-=15*walkDt;
     const ceiling=pos.x<GATE_X?HALL.height-1.86:Infinity;
     if(pos.y>ceiling){pos.y=ceiling;verticalSpeed=Math.min(0,verticalSpeed);}
     floor=support(Math.max(from,pos.y)+.025);
@@ -4873,16 +4928,16 @@ function frame(t:number){
    }else{
     // Keep walking up the large pile as smooth as before; low isolated
     // objects use their actual top and a small deliberate step.
-    if(floor===pile)pos.y+=Math.min(1,dt*15)*(floor-pos.y);
+    if(floor===pile)pos.y+=Math.min(1,walkDt*15)*(floor-pos.y);
     else if(pos.y<floor)pos.y=floor;
-    else pos.y+=Math.min(1,dt*15)*(floor-pos.y);
+    else pos.y+=Math.min(1,walkDt*15)*(floor-pos.y);
     if(Math.abs(pos.y-floor)<.005)pos.y=floor;
    }
   }else{pos.y=0;airborne=false;verticalSpeed=0;}
   let dist=Math.hypot(old.x-pos.x,old.z-pos.z);
   const oldCartX=cart.root.position.x,oldCartZ=cart.root.position.z;
   if(!cart.update(pos,yaw,dist,cartSpace)){pos.copy(old);dist=0;}
-  kinetic=dist/Math.max(dt,.001);
+  kinetic=dist/Math.max(cart.pushing||utility.driving||activeRig()?dt:walkDt,.001);
   // Only sound wheels after both player motion and the cart's accepted change
   // of position. A held key at a wall, or rotating the view in place, is silent.
   const cartKinetic=cart.pushing?Math.min(kinetic,Math.hypot(cart.root.position.x-oldCartX,cart.root.position.z-oldCartZ)/Math.max(dt,.001)):0;
@@ -4952,9 +5007,9 @@ function frame(t:number){
     deliveries.splice(i,1);
    }
   }
-  if(!document.hidden)pets.update(frameSeconds,notifyPet,!!save.depot);if(popupUntil&&now>=popupUntil){q('petNotice').hidden=true;popupUntil=0;}
-  tickCartonAuto(dt);
-  const paperDone=paperLine.update(dt,key=>emit(key,paperTarget,.61,1.18));
+  pets.update(clockDt,notifyPet,!!save.depot);if(popupUntil&&now>=popupUntil){q('petNotice').hidden=true;popupUntil=0;}
+  tickCartonAuto(clockDt);
+  const paperDone=paperLine.update(clockDt,key=>emit(key,paperTarget,.61,1.18));
   if(paperDone.length){
    const valid=paperDone.filter(s=>s.material==='paper');
    const earnings=valid.reduce((n,s)=>n+s.value,0);
@@ -4964,7 +5019,7 @@ function frame(t:number){
    chargeMisSort(paperDone.length-valid.length);persist();checkAchievements();
    if(valid.length)msg(bonus?'Auftrag erfüllt: +'+money(bonus)+' Bonus':'Kartonladung verkauft: +'+money(earnings));
   }
-  if(save.depotPress)updateDepotPress(dt);
+  if(save.depotPress)updateDepotPress(clockDt);
   if(save.collector)runFleetWithAudio(dt);else sound.robotFleet([]);
   if(save.helper){
    tryHelperSupply();
@@ -4982,12 +5037,12 @@ function frame(t:number){
    }
    if(before!==helper.load.length)persist();
   }
-  if(save.belt)sorter.update(dt,s=>s.material==='paper'?depositPaper(s):deposit(s),()=>emit('tick_2',V(1.15,1,-8.68),.74,1.27));
+  if(save.belt)sorter.update(Math.min(.125,clockDt),s=>s.material==='paper'?depositPaper(s):deposit(s),()=>emit('tick_2',V(1.15,1,-8.68),.74,1.27));
   sound.belt(Math.max(sorter.moving?.15/(1+pos.distanceTo(BELT_IN)*.28):0,paperLine.running?.18/(1+pos.distanceTo(paperTarget)*.28):0));
-  if(save.auto&&load.length&&!cycle&&!deliveries.some(d=>d.material==='metal')){autoWait-=dt;if(autoWait<=0)beginPress();}
+  if(save.auto&&load.length&&!cycle&&!deliveries.some(d=>d.material==='metal')){autoWait-=clockDt;if(autoWait<=0)beginPress();}
   if(cycle){
    const old=elapsed/cycle;
-   elapsed+=dt;const f=elapsed/cycle;
+   elapsed+=clockDt;const f=elapsed/cycle;
    posePress(f);
    if(old<.51&&f>=.51){
     emit('bin_heavy',pressPos,1.35,.68);
@@ -4995,9 +5050,9 @@ function frame(t:number){
    }
    if(elapsed>=cycle)finishPress();
   }else{jaw=1.99;}
-  animateHandles(dt);animateHandActions(dt);animateReach(dt);for(const fingers of gloveFingers)curlGloveDigits(fingers);connectArmSleeves();moveJaw(jaw);
+  animateHandles(clockDt);animateHandActions(clockDt);animateReach(clockDt);for(const fingers of gloveFingers)curlGloveDigits(fingers);connectArmSleeves();moveJaw(jaw);
   if(impactAge<.45){
-   impactAge+=dt;
+   impactAge+=clockDt;
    sparks.forEach((m,i)=>{
     const t=impactAge;
     m.visible=t<.18+.014*i;
@@ -5036,8 +5091,10 @@ function frame(t:number){
    if(save.industry&&!save.craneDone&&steelCount()>=3){
     save.craneDone=1;persist();msg('Kranprobe geschafft: Drei Stahlteile liegen im Stahlfeld.');
    }
-   hud();
+   hudDirty=true;
   }
+  } // bounded simulation substeps
+  if(hudDirty)hud();
   updateOutdoorVoices();
   if(now>=nextShiftSave){nextShiftSave=now+2.2;persist();}
  }
@@ -5061,7 +5118,7 @@ function frame(t:number){
  if(!cursor){builtBelts.markEnd(null);q('beltRoute').hidden=true;if(beltPlan)updateBeltPlan(false);}
  builtBelts.preview(cursor,!!cursor&&validBuild(cursor)&&save.beltKits>=beltCost(cursor)&&!builtBelts.has(cursor));
  shadeLoose?.(items,types);
- bulkPile.sync(reveal.active?exitCam.position:vehicleView().position,paused()?0:dt);
+ bulkPile.sync(reveal.active?exitCam.position:vehicleView().position,paused()?0:Math.min(elapsedSeconds,.5));
  updateSelection();
  if(crane.working||clawActive){
   const machine=clawActive??crane;
@@ -5216,6 +5273,56 @@ if(previousShift)resumeShift(previousShift);else{starterStock();bulkPile.addMixe
 if(save.trapCrafted&&previousTrap&&typeof previousTrap==='object'){const t=previousTrap as {x:number,z:number,yaw:number};if([t.x,t.z,t.yaw].every(Number.isFinite)&&trapFloor(t.x,t.z))rats.placeTrap(t.x,t.z,t.yaw);}
 if(held.length||mag.length||pets.carrying)toolInventory.clearSelection();else {tool=toolInventory.selectedTool==='magnet';tabletHeld=toolInventory.selectedTool==='tablet';device.visible=tool;showTablet();}
 camera.position.copy(pos).add(V(0,1.66,0));camera.rotation.set(pitch,yaw,0,'YXZ');
+if(PLAYTEST){
+ const target=(label:string,point:T.Vector3):QATarget=>({label,point:()=>point.clone()});
+ const destinations:QATarget[]=[
+  target('Starthalle',V(-7,1.3,5)),target('Anlieferhof',V(18,1,6.85)),target('Umschlaglager',V(40,1,6.85)),target('Industriehof',V(114,1,7.5)),
+  target('Metallpresse',pressPos),target('Kartonpresse',paperTarget),target('Dachtrichter',intakeTarget),target('Trichterautomatik',roofAutoTarget),
+  target('Kartonautomatik',cartonControl),target('Sortierband',BELT_IN),target('Werkbank',benchTarget),target('Helfer',helperPanel),target('Sammler',collectorPanel),
+  target('Lagerpresse',depotMachine),target('Kfz-Presse',carPanel),target('Magnetkran',cranePanel),target('Krallenkran Beladung',bulkLoader.panel),
+  target('Krallenkran Entladung',bulkReceiver.panel),target('Kunststoffanlage',plasticLine.point),target('Faseranlage',fiberLine.point),
+  target('Sortierspiel',miniPanel),target('Fahrzeugwechsel',fleetPanel),target('Industrieaufträge',industrialJobs),
+  {label:'Rollwagen',point:()=>cart.root.position.clone().add(V(0,.8,0))},{label:'Transporter / Pickup',point:()=>utility.model.position.clone().add(V(0,1,0))},
+  ...lines.map(l=>target(l.dock.label+' · '+l.name,V(l.dock.x,1,l.dock.z))),
+  ...terminals.map((t,i)=>target('Terminal '+(i+1),t.center))
+ ];
+ qa=new PlaytestQA({
+  eligible:()=>running&&!paused(),targets:destinations,camera,scene,
+  open:()=>{qaSession=true;clearInput();releasePointerLock();sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.robotFleet([]);sound.belt(0);sound.weather(0,false);},
+  close:()=>{menuFrameDirty=true;resumeGameplayLook();},
+  teleport:(at)=>{
+   if(activeRig()||utility.driving||cart.pushing||buildingBelt||!running)return false;
+   obstacles.sync();looseContacts.refresh(items);
+   // Test true collision and yard bounds at the destination, never force a
+   // player inside a machine, locked wall or tall pile.
+   for(let radius=1.65;radius<=8;radius+=.55)for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12,x=at.x+Math.sin(angle)*radius,z=at.z+Math.cos(angle)*radius;
+    if(!yardInside(x,z,!!save.yard,.30,!!save.depot,!!save.industry)||bulkPile.height(x,z)>.12||
+       !obstacles.allowsAtHeight(x,z,.30,0,1.8,0)||!looseContacts.allows(x,z,.30,0,1.8,0))continue;
+    pos.set(x,0,z);airborne=false;verticalSpeed=0;clearInput();yaw=Math.atan2(x-at.x,z-at.z);pitch=Math.atan2(at.y-1.66,radius);
+    camera.position.copy(pos).add(V(0,1.66,0));camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();bulkPile.sync(camera.position);return true;
+   }
+   return false;
+  },
+  scrap:n=>{
+   const liveLoose=items.filter(s=>!s.gone&&s.mode==='loose').length;
+   const desired=Math.max(0,Math.min(n-liveLoose,FLOOR_LIMIT-liveStock()-chutePending));
+   if(desired<bulkPile.total)bulkPile.restore(bulkPile.encoded.split('|').map(()=> '').join('|'));
+   bulkPile.addMixed(Math.max(0,desired-bulkPile.total));bulkPile.sync(camera.position);
+   return bulkPile.total+liveLoose;
+  },
+  count:()=>bulkPile.total+items.filter(s=>!s.gone&&s.mode==='loose').length,
+  boxes:()=>Array.from(new Set([...phys.bodies,...obstacles.elevatedBodies().map(b=>b.body)])).flatMap(b=>cannonBoxes(b)),
+  settings:()=>({renderer:renderer instanceof SimpleRenderer?'Canvas2D':'WebGL',width:renderer.domElement.width,height:renderer.domElement.height}),
+  render:view=>{
+   // Reset the base sky for previews, matching the regular frame path.
+   (scene.background as T.Color).copy(sectorAt(view.position.x,view.position.z)?yardSky:regularSky);
+   bulkPile.sync(view.position,0);renderWorld(view);
+   const info=renderer instanceof SimpleRenderer?null:renderer.info.render;
+   return {drawCalls:info?.calls??null,triangles:info?.triangles??null};
+  }
+ });
+}
 // Paint one real scene frame behind the loading screen. This uploads the
 // initial visible meshes and warms their renderer programs before the player moves.
 requestAnimationFrame(()=>{

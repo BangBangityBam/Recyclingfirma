@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild'),vm=require('node:vm');
+const {Blob}=require('node:buffer');
+const code=esbuild.buildSync({entryPoints:['src/performance-panel.ts'],bundle:true,write:false,platform:'node',format:'cjs',external:['three']}).outputFiles[0].text;
+const m={exports:{}},T=require('three'),downloads=[];
+function element(tag){return {tag,style:{},children:[],setAttribute(){},append(...c){this.children.push(...c)},click(){downloads.push({href:this.href,name:this.download})}}}
+const body=element('body'),doc={body,createElement:element},urls=[];
+const ctx={module:m,exports:m.exports,require,performance:{},document:doc,Blob,URL:{createObjectURL(blob){urls.push(blob);return 'blob:test'},revokeObjectURL(){}},setTimeout:fn=>fn()};
+vm.runInNewContext(code,ctx);
+const {frameStatistics,rendererIdentity,visibleMeshes,PerformancePanel}=m.exports;
+const stats=frameStatistics(Array(99).fill(16).concat([100]));
+assert.equal(stats.samples,100);assert.equal(stats.low1FPS,10);assert.equal(stats.currentFPS,10);
+assert(Math.abs(stats.averageFPS-1000/16.84)<.001);assert.equal(frameStatistics([]),null);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(70,1,.1,50);
+const geometry=new T.BoxGeometry(),material=new T.MeshBasicMaterial();
+const near=new T.Mesh(geometry,material),far=new T.Mesh(geometry,material),hidden=new T.Mesh(geometry,material);
+near.position.z=-3;far.position.set(100,0,-3);hidden.position.z=-3;hidden.visible=false;scene.add(near,far,hidden);scene.updateMatrixWorld();camera.updateMatrixWorld();
+assert.equal(visibleMeshes(scene,camera).meshes,1);
+const gl={VERSION:1,RENDERER:2,getExtension(){return null},getParameter(n){return n===1?'WebGL 2':'Masked GPU'}};
+assert.equal(rendererIdentity({getContext:()=>gl}).gpu,'Masked GPU');
+const src={renderer:{getContext:()=>gl,domElement:{width:800,height:600},info:{render:{calls:14,triangles:256},memory:{geometries:9,textures:3}}},scene,camera,bodies:[{mass:0,sleepState:0},{mass:1,sleepState:0},{mass:1,sleepState:2}],position:{x:1,y:2,z:3},area:'Test'};
+const panel=new PerformancePanel(()=>src,true);
+assert.equal(body.children.length,1);assert(!panel.enabled);
+panel.frame(0,true);assert.equal(panel.reportData(),null);
+panel.toggle();panel.frame(0,true);panel.frame(16,true);panel.frame(1000,true);
+assert.equal(panel.reportData().metrics.drawCalls,14);assert.equal(panel.reportData().metrics.physics.awake,1);
+panel.download();assert.equal(downloads.length,1);assert(downloads[0].name.endsWith('.json'));
+(async()=>{const report=JSON.parse(await urls[0].text());assert.equal(report.schema,'recyclingfirma.performance.v1');assert.equal(report.metrics.gpu,'Masked GPU');assert.equal(report.metrics.jsHeap,null);assert.equal(report.metrics.resolution.width,800);console.log('PASS: 1% low, visible frustum, renderer fallback, real JSON export serialization, physics and unavailable memory');})().catch(e=>{console.error(e);process.exitCode=1});

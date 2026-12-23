@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -36,8 +36,16 @@ function el(tag){
  fire(type,extra={}){for(const fn of handlers.get(type)||[])fn({preventDefault(){},stopPropagation(){},...extra});this['on'+type]?.({preventDefault(){},...extra});},
  setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false;this.fire('close')},
  focus(){this.fire('focus')},
- querySelectorAll(sel){const out=[];function visit(node){for(const child of node.children||[]){if(sel.startsWith('.')&&child.className?.split(' ').includes(sel.slice(1)))out.push(child);visit(child);}}visit(this);return out;},
+ querySelectorAll(sel){const out=[];function visit(node){for(const child of node.children||[]){if(sel.startsWith('.')?child.className?.split(' ').includes(sel.slice(1)):child.tag===sel)out.push(child);visit(child);}}visit(this);return out;},
  querySelector(sel){return this.querySelectorAll(sel)[0]??null;}};
+ // Minimal DOM parsing solely for the actual manufacturing buttons in
+ // the frame timing harness; the game itself still builds its regular UI.
+ if(process.argv[2]==='--frame-time'&&tag==='article'){
+  Object.defineProperty(e,'innerHTML',{set(value){
+   if(!value.includes('class="make"'))return;
+   this.children=[];for(const k of ['recipe','make','sell','repeat']){const c=el(k==='recipe'?'div':'button');c.className=k;this.append(c);}this.append(el('i'));
+  }});
+ }
  e.classList={add(v){if(!e.className.split(' ').includes(v))e.className+=' '+v;},toggle(v,enabled){e.className=e.className.split(' ').filter(c=>c&&c!==v).concat(enabled?[v]:[]).join(' ');}};
  return e;
 }
@@ -86,7 +94,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const campaign=process.argv[2]==='--campaign';
  const boot=async (storage, random=Math.random, search=context.location.search,desktop=false)=>{
   const dom=new Map(), queue=[], inputEvents=new Map();
-  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
+  const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(process.argv[2]==='--frame-time'&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};
   const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
   const mediaElements=[];
@@ -108,13 +116,100 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    byId('view').requestPointerLock=()=>{lockCalls.push(Array.from(dom.entries()).filter(([id,e])=>e.open).map(([id])=>id));sandbox.document.pointerLockElement=byId('view');pendingEvents.push('pointerlockchange');return Promise.resolve();};
   }
   const flushLock=()=>{while(pendingEvents.length){docEvents.get(pendingEvents.shift())?.();}};
+  let time=performance.now()+2,eventTime=time;
+  // rAF and input-event performance.now share the deterministic fixture clock.
+  sandbox.performance={now:()=>eventTime};
   vm.runInNewContext(bundle,sandbox);
-  let time=performance.now()+2;
-  const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
+  const tick=(n,ms=1000/(campaign?30:60))=>{for(let i=0;i<n;i++){time+=ms;eventTime=time;assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,mediaElements,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
+  return {runtime:sandbox.inspect,mediaElements,byId,tick,advanceEvent:ms=>{eventTime+=ms;},face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--performance-panel'){
+  releaseAudio();releaseLateSound();
+  const play=await boot(new Map(),()=>.43,'?playtest=1',true),g=play.runtime;
+  assert(g.performancePanel&&!g.performancePanel.enabled);
+  play.tick(3);assert.equal(g.performancePanel.reportData(),null);
+  play.key('F3');assert(g.performancePanel.enabled);play.tick(63);
+  let report=g.performancePanel.reportData();
+  assert(report.timing.samples>=55);assert(Math.abs(report.timing.averageFPS-60)<.001);
+  assert.equal(report.metrics.backend,'Canvas 2D');assert.equal(report.metrics.drawCalls,null);
+  assert.equal(report.metrics.triangles,null);assert.equal(report.metrics.jsHeap,null);
+  assert(report.metrics.visible.meshes>0);assert(report.metrics.physics.total>0);
+  assert(report.metrics.physics.awake<=report.metrics.physics.dynamic);
+  assert.equal(report.metrics.area,'Starthalle');
+  assert(report.metrics.resolution.width>0);assert(report.metrics.resolution.height>0);
+  play.key('KeyP');play.tick(1);report=g.performancePanel.reportData();
+  assert.equal(report.state,'paused');assert.equal(report.timing,null);
+  play.key('F3');assert(!g.performancePanel.enabled);assert.equal(g.performancePanel.reportData(),null);
+  const normal=await boot(new Map(),()=>.43,'',true);
+  assert.equal(normal.runtime.performancePanel,null);normal.key('F3');normal.tick(2);
+  assert.equal(normal.runtime.performancePanel,null);
+  console.log('PASS: actual playtest entry F3 toggles, 60Hz frame sampling, valid fallback metrics, pause and normal-mode exclusion');return;
+ }
+ if(process.argv[2]==='--frame-time'){
+  releaseAudio();releaseLateSound();const baseline=process.env.FRAME_BASELINE==='1';
+  for(const fps of [60,12,2,1,.5]){
+   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+   g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;g.save.cartonAutoOn=0;g.save.yardLines=0;
+   g.works.turbines=0;g.works.automatic=0;g.works.stock[0]=3;g.works.stock[1]=3;
+   run.tick(3);run.byId('workButton').onclick();assert(run.byId('works').open);
+   const cards=run.byId('worksGrid').children.filter(o=>o.tag==='article');assert.equal(cards.length,4);
+   const initial=g.works.made.slice(0,2);for(const c of cards.slice(0,2))c.querySelector('.make').onclick();
+   assert.equal(g.works.left[0],4);assert.equal(g.works.left[1],4);
+   let frames=0;while(g.works.left.slice(0,2).some(t=>t>0)&&frames++<fps*12)run.tick(1,1000/fps);
+   assert.equal(g.works.made[0],initial[0]+1);assert.equal(g.works.made[1],initial[1]+1);
+   const seconds=frames/fps;
+   console.log('WORKS dialog Barren/Karton',fps,'FPS:',seconds,'seconds');
+   if(baseline){if(fps===2)assert(seconds>=8&&seconds<=8.5);}else assert(seconds>=4-1/fps&&seconds<=4+1/fps+1e-5);
+   run.byId('workClose').onclick();g.pos.set(-3,0,16);g.aim(0,0);
+   const start=g.state().now,day=g.dayClock(),z=g.pos.z;
+   const step=g.phys.step.bind(g.phys),render=g.renderer.render.bind(g.renderer);let physicalCalls=0,renderCalls=0,maxPhysicsDt=0;
+   g.phys.step=(fixed,dt,substeps)=>{physicalCalls++;maxPhysicsDt=Math.max(maxPhysicsDt,dt);return step(fixed,dt,substeps);};
+   g.renderer.render=(...args)=>{renderCalls++;return render(...args);};
+   g.keys.add('KeyW');run.tick(fps*2,1000/fps);g.keys.clear();
+   assert.equal(renderCalls,fps*2,'scene rendered more than once per display frame');
+   if(!baseline){assert(physicalCalls<=8*fps*2);assert(maxPhysicsDt<=1/30+1e-8);}
+   g.phys.step=step;g.renderer.render=render;
+   const elapsed=g.state().now-start;
+   console.log('ACTIVE game',fps,'FPS simulation:',+elapsed.toFixed(3),'day:',+(g.dayClock()-day).toFixed(3),'distance:',+(z-g.pos.z).toFixed(3));
+   if(!baseline)assert(Math.abs(elapsed-2)<1e-6);
+   if(!baseline&&fps>=2)assert(Math.abs(z-g.pos.z)>7.9,'swept kinematic movement stays real time down to two FPS');
+   if(baseline&&fps===12)assert(Math.abs(elapsed-.84)<1e-6);
+   if(!baseline){
+    g.save.auto=0;g.save.speed=0;const metal=g.spawn(0,0,-4,1.1);
+    assert(g.deposit(metal));run.tick(24);g.beginPress(true);assert(g.state().cycle);
+    let pressFrames=0;const startCash=g.save.cash;
+    while(g.state().cycle&&pressFrames++<fps*5)run.tick(1,1000/fps);
+    assert(!g.state().cycle&&metal.gone&&g.save.cash===startCash+metal.value);
+    assert(pressFrames/fps>=1.72-1/fps&&pressFrames/fps<=1.72+1/fps+1e-6,'press should follow real active seconds');
+    console.log('PRESS',fps,'FPS:',pressFrames/fps,'seconds (1.72 s nominal)');
+   }
+   if(fps===2&&!baseline){
+    g.works.stock[0]=3;run.byId('workButton').onclick();cards[0].querySelector('.make').onclick();run.byId('workClose').onclick();
+    const active=g.state().now;run.tick(2,500);assert(Math.abs(g.works.left[0]-3)<1e-6);
+    run.byId('pauseButton').onclick();const paused=g.state().now;run.tick(4,500);assert.equal(g.state().now,paused);assert(Math.abs(g.works.left[0]-3)<1e-6);
+    run.byId('resume').onclick();run.document.hidden=true;run.tick(4,500);assert.equal(g.state().now,paused);assert(Math.abs(g.works.left[0]-3)<1e-6);
+    run.document.hidden=false;run.tick(6,500);assert.equal(g.works.left[0],0);assert(Math.abs(g.state().now-active-4)<1e-6);
+   }
+  }
+  if(!baseline){
+   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+   g.works.automatic=0;g.works.turbines=0;g.works.stock[0]=3;g.works.stock[1]=3;
+   run.tick(2);run.byId('workButton').onclick();
+   const cards=run.byId('worksGrid').children.filter(o=>o.tag==='article');
+   cards[0].querySelector('.make').onclick();run.advanceEvent(1000);cards[1].querySelector('.make').onclick();
+   const check=(a,b)=>{assert(Math.abs(g.works.left[0]-a)<1e-6);assert(Math.abs(g.works.left[1]-b)<1e-6);};
+   check(3,4);run.tick(1,2000);check(2,3);
+   run.byId('workClose').onclick();run.advanceEvent(500);run.byId('pauseButton').onclick();check(1.5,2.5);
+   run.tick(1,2000);check(1.5,2.5);
+   run.advanceEvent(1000);run.byId('resume').onclick();const now=g.state().now;
+   run.tick(1,2000);check(.5,1.5);assert(Math.abs(g.state().now-now-1)<1e-6);
+   run.tick(1,2000);check(0,0);
+   console.log('PASS: 0.5 FPS staggered recipe clicks, partial-frame pause/resume, no pre-click or paused credit');
+  }
+  console.log('PASS: actual manufacturing UI, Barren and Karton at 60/12/2/1/0.5 FPS; real press payout, active elapsed, bounded physics, pause and hidden intervals');return;
+ }
  if(process.argv[2]==='--atmosphere'){
   releaseAudio();releaseLateSound();
   const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;
@@ -1267,6 +1362,41 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const touch=await boot(new Map(),()=>.43,'?playtest=1&touch=1',true);assert.equal(touch.lockCalls.length,0);touch.byId('works').showModal();touch.byId('workClose').onclick();assert.equal(touch.lockCalls.length,0);
   console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, denied pointer lock fallback moves view without click, touch never captures');
   return;
+ }
+ if(process.argv[2]==='--playtest-qa'){
+  releaseAudio();releaseLateSound();
+  const normalStore=new Map(),normal=await boot(normalStore,()=>.43,'',true);normal.flushLock();
+  assert(!normal.runtime.qa);normal.key('F4');assert(!normal.runtime.qaSession());
+  normal.runtime.persist();const normalBefore=Array.from(normalStore.entries());
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();run.tick(4);g.persist();
+  const before=Array.from(store.entries());assert(before.some(([k])=>k.includes('playtest')));
+  run.key('F4');assert(g.qa.open);assert(g.qaSession());assert(g.paused());run.flushLock();
+  const btn=label=>g.qa.panel.children.flatMap(e=>e.children??[]).find(e=>e.textContent===label);
+  const control=id=>g.qa.panel.children.flatMap(e=>e.children??[]).find(e=>e.id===id);
+  const teleport=control('qaTeleportTarget');assert(teleport.children.length>=28);
+  // Every area and dynamic equipment destination has a safe standing point.
+  for(let i=0;i<teleport.children.length;i++){
+   teleport.value=String(i);btn('Ansehen').onclick();assert(g.qa.status.textContent.startsWith('Teleport'),teleport.children[i].textContent);
+   assert(g.yardInside(g.pos.x,g.pos.z,true,.245,true,true));
+  }
+  const pos=g.pos.clone(),time=g.state().now;
+  btn('Freie Kamera starten').onclick();run.tick(2);
+  const cam=g.qa.view.position.clone();run.dispatchWindow('blur');btn('Freie Kamera starten').onclick();
+  g.qa.key({code:'KeyW',preventDefault(){}});run.tick(10);g.qa.release('KeyW');
+  assert(g.qa.view.position.distanceTo(cam)>.1);assert(g.pos.distanceTo(pos)<.001);assert.equal(g.state().now,time);
+  control('qaHour').value='0';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[0].onclick();
+  control('qaWeather').value='rain';control('qaWeather').onchange();run.tick(2);assert.equal(g.atmosphere.weather.rain,1);assert.equal(g.atmosphere.weather.hour,0);
+  btn('Kollisionsboxen ein/aus').onclick();run.tick(1);assert(g.qa.showBoxes);assert(g.qa.overlay.children.length>0);
+  control('qaScrapCount').value='500';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();assert(g.bulkPile.total<=500);
+  control('qaScrapCount').value='12000';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();assert(g.bulkPile.total+g.liveStock()<=10000);
+  control('qaScrapCount').value='500';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();
+  btn('Benchmark starten').onclick();run.tick(201);assert.equal(g.qa.report.measurements.length,168);assert(g.qa.report.summary.averageFrameMs>0);
+  assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.areas.Industrie.samples,42);assert.equal(g.qa.report.settings.weather,'clear');assert.equal(g.qa.weather,'rain');assert(g.qa.showBoxes);
+  btn('JSON exportieren').onclick();assert(g.qa.reportText.value.includes('p95FrameMs'));
+  run.key('F4');assert(!g.qa.open);run.flushLock();run.tick(5);g.persist();
+  assert.deepEqual(Array.from(store.entries()),before,'existing playtest slot never overwritten by QA');
+  assert.deepEqual(Array.from(normalStore.entries()),normalBefore,'normal slot untouched');
+  console.log('PASS: playtest-only F4, safe all-target teleport, frozen free camera, weather/time, debug collision boxes, capped scrap, reproducible measurement/export, both saved slots untouched');return;
  }
  if(process.argv[2]==='--two-hand-carry'){
   releaseAudio();releaseLateSound();

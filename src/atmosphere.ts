@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type {QAWeather} from './playtest-qa';
 import {HALL,roofLightZ} from './hall';
 import {sectors,districts,campusSpace} from './campus';
 import {storageFootprints,compactStorageFootprints} from './campus-storage';
@@ -114,8 +115,10 @@ export class Atmosphere{
   const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(150*6),3));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
   scene.userData.atmosphere=this;
  }
- update(elapsed:number,view:T.PerspectiveCamera,baseSky:T.Color,levels:Lighting,unlocks:boolean[],onThunder:()=>void){
-  this.elapsed=elapsed;const w=this.weather=climate(elapsed);this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position.z);this.access=[true,...unlocks];
+ update(elapsed:number,view:T.PerspectiveCamera,baseSky:T.Color,levels:Lighting,unlocks:boolean[],onThunder:()=>void,override:QAWeather='auto'){
+  this.elapsed=elapsed;const w=this.weather=climate(elapsed);
+  if(override!=='auto'){w.rain=override==='clear'?0:1;w.wet=w.rain;w.storm=override==='storm';w.lightning=0;w.thunder=0;}
+this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position.z);this.access=[true,...unlocks];
   this.lightStrengths=keys.map(k=>1+.46*T.MathUtils.clamp(Number(levels[k])||0,0,2));
   this.skyColor.copy(colorNight).lerp(baseSky,w.daylight).lerp(colorRain,w.rain*.72);if(w.daylight>.04&&w.daylight<.9)this.skyColor.lerp(colorDawn,(1-w.daylight)*.26);this.skyColor.lerp(colorWhite,w.lightning*.35);
   (this.scene.background as T.Color).copy(this.skyColor);if(this.dome){(this.dome.material as T.MeshBasicMaterial).color.setRGB(.23+.77*w.daylight,.27+.73*w.daylight,.43+.57*w.daylight).lerp(colorRain,w.rain*.40);this.dome.visible=true;this.dome.position.copy(view.position);}
