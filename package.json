@@ -11,7 +11,7 @@
     "test:v100": "node tests/contact-rest.test.cjs && node tests/rats.test.cjs && node tests/tool-inventory.test.cjs && node tests/tool-inventory-ui.test.cjs && node tests/achievement-map.test.cjs && node tests/game.test.cjs --rat-retrieval && node tests/game.test.cjs --v100-tools",
     "test:audio": "node tests/soundtrack.test.cjs && node tests/game.test.cjs --cart-audio",
     "test:visual-controls": "node tests/fixed-labels.test.cjs && node tests/game.test.cjs --pointer-lock-resume && node tests/game.test.cjs --hand-motion && node tests/game.test.cjs --machine-geometry",
-    "test:bugfixes": "node tests/game.test.cjs --cart-gate && node tests/game.test.cjs --cargo-visuals && node tests/game.test.cjs --audio-lifecycle"
+    "test:bugfixes": "node tests/game.test.cjs --station-approach && node tests/game.test.cjs --cart-gate && node tests/game.test.cjs --cargo-visuals && node tests/game.test.cjs --audio-lifecycle"
   },
   "keywords": [],
   "author": "",

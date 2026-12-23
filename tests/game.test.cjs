@@ -269,6 +269,18 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: three press widths, separated roller frame and adjustable receiver, unobstructed rear opening, removal of decorative ghost machines, live metal and carton sorting');
   return;
  }
+ if(process.argv[2]==='--station-approach'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  g.save.collectorOn=0;g.save.helperTask=0;
+  // Approach the real conveyor intake, not the removed decorative scanner.
+ for(const [x,z,front] of [[4.56,-7.1,-8.04],[-4.3,-3.8,-5.1],[0,-3.75,-4.85],[8.15,6.35,5.30],[19.43,8.7,6.86],[70.75,5.6,4.57]]){
+   g.pos.set(x,0,z);g.aim(0,0);g.keys.add('KeyW');run.tick(42);g.keys.clear();
+   assert(g.pos.z>front-.05&&g.pos.z<front+.25,'actual machine approach at '+[x,z,g.pos.z]);
+  }
+  console.log('PASS: six actual machine approaches stop at solid footprints');
+  return;
+ }
  if(process.argv[2]==='--cart-gate'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -2518,7 +2530,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const grabRun=await boot(new Map(),()=>.43,'?playtest=1'),machine=grabRun.runtime.crane;
  const walk=grabRun.runtime;
  walk.save.collectorOn=0;walk.save.helperTask=0;
- for(const [x,z,front] of [[5.42,-7.1,-8.82],[-4.3,-3.8,-5.1],[0,-3.75,-4.85],[8.15,6.35,5.30],[19.43,8.7,6.86],[70.75,5.6,4.57]]){
+ // Approach the real conveyor intake, not the removed decorative scanner.
+ for(const [x,z,front] of [[4.56,-7.1,-8.04],[-4.3,-3.8,-5.1],[0,-3.75,-4.85],[8.15,6.35,5.30],[19.43,8.7,6.86],[70.75,5.6,4.57]]){
   walk.pos.set(x,0,z);walk.aim(0,0);applyDrive(grabRun,'KeyW',42);
   assert(walk.pos.z>front-.05&&walk.pos.z<front+.25,'blocked at '+[x,z,walk.pos.z]);
  }
