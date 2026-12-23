@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {buildSync}=require('esbuild');
-const bundled=buildSync({entryPoints:[require('node:path').join(__dirname,'../src/endgame.ts')],bundle:true,platform:'node',format:'cjs',write:false}).outputFiles[0].text;
-const context={module:{exports:{}},exports:{}};context.exports=context.module.exports;vm.runInNewContext(bundled,context);
+const bundled=buildSync({entryPoints:[require('node:path').join(__dirname,'../src/endgame.ts')],bundle:true,platform:'node',format:'cjs',external:['three'],write:false}).outputFiles[0].text;
+const context={module:{exports:{}},exports:{},require};context.exports=context.module.exports;vm.runInNewContext(bundled,context);
 const {Endgame,driverNetReward,AUTO_ROUTE_REWARD,AUTO_ROUTE_SECONDS}=context.module.exports;
 const json=v=>JSON.parse(JSON.stringify(v));
 let game=new Endgame();game.purchase('roadLicense',150,true);

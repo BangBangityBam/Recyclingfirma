@@ -332,6 +332,22 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   for(let j=0;j<4;j++)put();for(let j=0;j<48&&!g.state().cycle;j++)run.tick(1);assert(g.state().cycle,'full load starts without 3-second wait');
   console.log('PASS: hidden three-second delay after last settled input, reset on next input, immediate full batch');return;
  }
+ if(process.argv[2]==='--park-plan-game'){
+  releaseAudio();releaseLateSound();
+  const normal=await boot(new Map(),()=>.43,'',true);normal.flushLock();
+  normal.key('KeyM');assert(normal.byId('yardPlan').open);assert(!normal.byId('yardOverview').hidden);
+  assert(normal.byId('customerRegionMap').hidden&&normal.byId('empireParkMap').hidden);
+  assert(normal.byId('yardGoals').children.some(el=>el.textContent.includes('Ziele')));
+  normal.byId('closePlan').onclick();normal.flushLock();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true);run.flushLock();
+  run.key('KeyM');assert(run.byId('yardPlan').open);
+  run.byId('planParkTab').onclick();assert(!run.byId('empireParkMap').hidden);assert(run.byId('yardOverview').hidden&&run.byId('customerRegionMap').hidden);
+  assert(run.byId('empireParkMap').children[2].textContent.includes('21 von 21'));
+  run.byId('planRegionTab').onclick();assert(!run.byId('customerRegionMap').hidden&&run.byId('empireParkMap').hidden);
+  run.byId('planYardTab').onclick();assert(!run.byId('yardOverview').hidden&&run.byId('customerRegionMap').hidden);
+  run.byId('closePlan').onclick();run.flushLock();
+  console.log('PASS locked normal map plus all three independent map tabs and active park status');return;
+ }
  if(process.argv[2]==='--walking-contact'){
   releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
   // Clear automation while preserving the actual world and material physics.
@@ -354,13 +370,15 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.tick(55);washer.body.updateAABB();assert(Math.abs(g.pos.y-washer.body.aabb.upperBound.y)<.055,'player did not land on the actual washer');
   const top=g.pos.y;g.keys.add('KeyS');run.tick(30);g.keys.clear();run.tick(45);
   assert(g.pos.y<top-.35&&g.pos.y<.15,'stepping off the washer must fall to floor');
-  // Static hall crate: real previously unjumpable obstacle; the
-  // original physical body remains, player is allowed above its top.
-  g.pos.set(5.22,0,-12.8);g.aim(0,0);g.keys.add('KeyA');run.tick(22);g.keys.clear();
-  assert(g.pos.x>4.38,'player passed through static crate without jumping');
+  // V102 intentionally removed the isolated old crate and its hitbox.
+  assert(g.obstacles.allowsAtHeight(4.05,-12.8,.245,0,1.78,.21),'ghost collision at removed crate');
+  // Use the remaining real low hall obstacle instead: the safety cone
+  // at the press. Walking contact must block; jumping must clear it.
+  g.pos.set(4.12,0,-6.89);g.aim(0,0);g.keys.add('KeyA');run.tick(22);g.keys.clear();
+  assert(g.pos.x>3.18&&g.pos.x<3.6,'player did not stop at static cone: '+g.pos.x);
   run.key('Space');g.keys.add('KeyA');let arrived=false;
-  for(let i=0;i<55;i++){run.tick(1);if(g.pos.x<4.12){arrived=true;break;}}
-  g.keys.clear();assert(arrived,'crate was not jumpable');run.tick(40);assert(Math.abs(g.pos.y-.43)<.055);
+  for(let i=0;i<55;i++){run.tick(1);if(g.pos.x<3.04){arrived=true;break;}}
+  g.keys.clear();assert(arrived,'cone was not jumpable');run.tick(40);assert(Math.abs(g.pos.y-.52)<.055,'cone landing height '+g.pos.y);
   // Real built belt deck and rim (not invisible ghost) have a Cannon
   // hitbox, and the center top supports the player at belt surface height.
   const cell=[4,8,0];if(!g.builtBelts.has(cell))assert(g.builtBelts.add(cell));g.fitObstacles();
@@ -378,7 +396,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   g.keys.add('KeyW');run.tick(100);g.keys.clear();
   const stopped=vehicle.model.position.z;assert(stopped>-35.5&&stopped<-32.6,'vehicle failed to stop at loose washer: '+stopped);
   g.keys.add('KeyS');run.tick(45);g.keys.clear();assert(vehicle.model.position.z>stopped+.25,'vehicle cannot reverse from loose collision');
-  console.log('PASS: actual WASD washer obstruction, jump onto washer and crate, fall off, constructed belt collision/support and removal, chassis blocks washer and reverses');return;
+  console.log('PASS: actual WASD washer obstruction, jump onto washer and cone, fall off, constructed belt collision/support and removal, chassis blocks washer and reverses');return;
  }
  if(process.argv[2]==='--depth-geometry'){
   releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,T=g.T;
@@ -1483,8 +1501,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   control('qaScrapCount').value='500';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();assert(g.bulkPile.total<=500);
   control('qaScrapCount').value='12000';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();assert(g.bulkPile.total+g.liveStock()<=10000);
   control('qaScrapCount').value='500';g.qa.panel.children.flatMap(e=>e.children??[]).filter(e=>e.textContent==='Setzen')[1].onclick();
-  btn('Benchmark starten').onclick();run.tick(201);assert.equal(g.qa.report.measurements.length,168);assert(g.qa.report.summary.averageFrameMs>0);
-  assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.areas.Industrie.samples,42);assert.equal(g.qa.report.settings.weather,'clear');assert.equal(g.qa.weather,'rain');assert(g.qa.showBoxes);
+  btn('Benchmark starten').onclick();run.tick(301);assert.equal(g.qa.report.measurements.length,252);assert(g.qa.report.summary.averageFrameMs>0);
+  assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.areas.Industrie.samples,42);assert.equal(g.qa.report.areas["Industriepark Nord"].samples,42);assert.equal(g.qa.report.areas["Industriepark Süd"].samples,42);assert.equal(g.qa.report.settings.weather,'clear');assert.equal(g.qa.weather,'rain');assert(g.qa.showBoxes);
   btn('JSON exportieren').onclick();assert(g.qa.reportText.value.includes('p95FrameMs'));
   run.key('F4');assert(!g.qa.open);run.flushLock();run.tick(5);g.persist();
   assert.deepEqual(Array.from(store.entries()),before,'existing playtest slot never overwritten by QA');

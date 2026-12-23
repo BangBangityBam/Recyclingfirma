@@ -1499,7 +1499,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.17-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.18-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1602,10 +1602,10 @@ function openPlan(){
  const access=[!!save.yard,!!save.depot,!!save.industry];
  drawPlan(q<HTMLCanvasElement>('yardDiagram'),activeRig()?.carrier.position??pos,access,destination?.id??-1,lineEnabled,productionLayout);
  const rows=q('yardGoals');rows.replaceChildren();
- for(const [i,stage] of stages.entries()){
+ for(const [i,stageLabel] of stages.entries()){
   const l=lines[i*3];
   const title=document.createElement('strong');
-  title.textContent=l.dock.sector.code+' · '+stage+' '+lineRate(l);
+  title.textContent=l.dock.sector.code+' · '+stageLabel+' '+lineRate(l);
   rows.append(title);
   if(!access[i]){
    const note=document.createElement('span');
@@ -1621,8 +1621,25 @@ function openPlan(){
    rows.append(b);
   }
  }
- q('clearGoal').hidden=!destination;const region=q('customerRegionMap');region.hidden=!save.industry;if(save.industry)renderCustomerMap(region,CUSTOMER_SITES,empire.active?.site??empire.driverJob?.site);const parkMap=q('empireParkMap');parkMap.hidden=!save.industry;if(save.industry)renderEmpirePlan(parkMap,activeRig()?.carrier.position??pos,warehouse.shipment?.route??(plannedSortMaterial?plannedTransferRoute:undefined),stockroom.shipment??plannedStock??undefined);yardPlan.showModal();
+ q('clearGoal').hidden=!destination;
+ const region=q('customerRegionMap'),parkMap=q('empireParkMap'),point=activeRig()?.carrier.position??pos;
+ if(save.industry){
+  renderCustomerMap(region,CUSTOMER_SITES,empire.active?.site??empire.driverJob?.site);
+  renderEmpirePlan(parkMap,point,warehouse.shipment?.route??(plannedSortMaterial?plannedTransferRoute:undefined),stockroom.shipment??plannedStock??undefined);
+ }
+ q('planTabs').hidden=!save.industry;
+ selectPlan(save.industry&&(parkRegionAt(point.x,point.z)||warehouse.shipment||stockroom.shipment)?'park':save.industry&&(empire.active||empire.driverJob)?'region':'yard');
+ yardPlan.showModal();
 }
+function selectPlan(tab:'yard'|'region'|'park'){
+ if(!save.industry)tab='yard';
+ for(const [key,panel,button] of [['yard','yardOverview','planYardTab'],['region','customerRegionMap','planRegionTab'],['park','empireParkMap','planParkTab']] as const){
+  q(panel).hidden=key!==tab;q(button).setAttribute('aria-pressed',String(key===tab));
+ }
+}
+q('planYardTab').onclick=()=>selectPlan('yard');
+q('planRegionTab').onclick=()=>selectPlan('region');
+q('planParkTab').onclick=()=>selectPlan('park');
 q('planButton').onclick=openPlan;
 q('closePlan').onclick=closePlan;
 q('clearGoal').onclick=()=>{destination=undefined;closePlan();};

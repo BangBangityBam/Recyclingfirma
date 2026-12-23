@@ -47,7 +47,7 @@ for(const [i,group] of groups.entries()){
  let removed=0;group.traverse(o=>{removed+=o.userData.removedCoincidentArea??0;});assert(removed>20);area+=removed;
  const ground=group.getObjectByName('Bodenplan · '+s.code);assert(ground&&!ground.material.polygonOffset);assert(Math.abs(ground.position.y-.006)<1e-8);
  assert(!group.getObjectByName('Markierte Lagerfläche'),'duplicate raised storage pad remains');
- const storage=storageZones.filter(z=>z.sector===s);assert.equal(storage.length,12);
+ const storage=storageZones.filter(z=>z.sector===s);assert.equal(storage.length,11);assert(!storage.some(z=>z.id===['A-S3','B-S13','C-S13'][i]));
  console.log(s.code,f.length,'actual surface fragments; overlap',found.total,'removed',removed.toFixed(3),'m²');
 }
 assert(area>100,'audit removal suspiciously small');

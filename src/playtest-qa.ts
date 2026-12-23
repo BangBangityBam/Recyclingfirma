@@ -12,7 +12,9 @@ const routes=[
  {name:'Halle',eye:[-24,3.5,7],end:[-20,3.5,5],at:[-10,1.5,-3],look:[0,1.5,-5]},
  {name:'Anlieferhof',eye:[23,4,-12],end:[29,4,-17],at:[27,1.8,-27],look:[36,1.8,-35]},
  {name:'Umschlaglager',eye:[40,4,27],end:[44,4,31],at:[47,1.6,45],look:[52,1.6,48]},
- {name:'Industrie',eye:[92,5,7],end:[106,5,7],at:[120,1.7,7],look:[140,1.7,10]}
+ {name:'Industrie',eye:[92,5,7],end:[106,5,7],at:[120,1.7,7],look:[140,1.7,10]},
+ {name:'Industriepark Nord',eye:[500,6,-384],end:[550,6,-384],at:[530,2,-355],look:[580,2,-355]},
+ {name:'Industriepark Süd',eye:[632,6,-232],end:[590,6,-232],at:[620,2,-258],look:[570,2,-258]}
 ] as const;
 const input=(t:string)=>document.createElement(t) as HTMLElement;
 export class PlaytestQA{
@@ -94,7 +96,7 @@ export class PlaytestQA{
  startBenchmark(){
   if(this.benchmarkBefore)return;
   this.pressed.clear();this.benchmarkBefore={hour:this.hour,weather:this.weather,showBoxes:this.showBoxes};this.hour=12;this.weather='clear';this.showBoxes=false;
-  this.benchmarkTicks=0;this.lastStamp=null;this.report={version:1,measurements:[],settings:{...this.h.settings(),mode:'render-only / simulation frozen',floor:this.h.count(),hour:12,weather:'clear',warmupFramesPerView:8,samplesPerView:42,route:'four fixed 42-frame interpolated segments v1'}};this.reportText.hidden=true;
+  this.benchmarkTicks=0;this.lastStamp=null;this.report={version:1,measurements:[],settings:{...this.h.settings(),mode:'render-only / simulation frozen',floor:this.h.count(),hour:12,weather:'clear',warmupFramesPerView:8,samplesPerView:42,route:'six fixed 42-frame interpolated segments v2 (original four unchanged)'}};this.reportText.hidden=true;
  }
  stopBenchmark(){
   if(!this.benchmarkBefore)return;
@@ -125,7 +127,7 @@ export class PlaytestQA{
    camera.lookAt(new T.Vector3(...route.at).lerp(new T.Vector3(...route.look),fraction));
    const start=performance.now(),stats=this.h.render(camera),cpu=performance.now()-start;
    if(j>=8&&this.lastStamp!==null)this.report.measurements.push({view:route.name,frameMs:stamp-this.lastStamp,renderCpuMs:cpu,...stats});
-   this.lastStamp=stamp;this.benchmarkTicks++;this.status.textContent='Benchmark '+route.name+' · '+this.benchmarkTicks+'/200';return;
+   this.lastStamp=stamp;this.benchmarkTicks++;this.status.textContent='Benchmark '+route.name+' · '+this.benchmarkTicks+'/'+(routes.length*50);return;
   }
   if(this.free){
    const p=this.pressed,n=(a:string,b:string)=>Number(p.has(a))-Number(p.has(b));

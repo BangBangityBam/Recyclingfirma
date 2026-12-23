@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const {buildSync}=require('esbuild');
-const bundled=buildSync({entryPoints:[require('node:path').join(__dirname,'../src/endgame.ts')],bundle:true,platform:'node',format:'cjs',write:false}).outputFiles[0].text;
-const context={module:{exports:{}},exports:{}};context.exports=context.module.exports;vm.runInNewContext(bundled,context);
+const bundled=buildSync({entryPoints:[require('node:path').join(__dirname,'../src/endgame.ts')],bundle:true,platform:'node',format:'cjs',external:['three'],write:false}).outputFiles[0].text;
+const context={module:{exports:{}},exports:{},require};context.exports=context.module.exports;vm.runInNewContext(bundled,context);
 const {Endgame,CUSTOMER_SITES,outsideDistanceKm,ENDGAME_UPGRADES,ROAD_VEHICLES,AUTO_ROUTE_SECONDS,AUTO_ROUTE_REWARD}=context.module.exports;
 const json=v=>JSON.parse(JSON.stringify(v));
 const seconds=(game,n)=>{let revenue=0;while(n-->0)revenue+=game.tick(1);return revenue;};

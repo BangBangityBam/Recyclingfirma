@@ -136,6 +136,10 @@ body:has(#keys[hidden]) #cross[data-grab=yes] {border-color:#74ffb0;background:#
 #yardPlan{width:min(94vw,980px);padding:.85rem}
 #yardPlan header{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem}
 #yardPlan h2{flex:1;color:#ffcf61}
+#yardPlan [hidden]{display:none!important}
+#planTabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.65rem}
+#planTabs [aria-pressed=true]{background:var(--accent);color:#152124}
+#yardPlan #empireParkMap,#yardPlan #customerRegionMap{width:100%;padding:0}
 #yardOverview{display:grid;grid-template-columns:1.6fr 1fr;gap:1rem}
 #yardDiagram{height:auto;border-radius:9px}
 #yardOverview p,#yardGoals span{color:#c7dcda;font-size:.87rem;line-height:1.4}

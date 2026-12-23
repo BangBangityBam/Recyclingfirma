@@ -12,7 +12,7 @@ const kinds:Record<string,StorageKind[]>={
  C:['pipes','utility','tank','coils','pipes','tank','utility','coils','utility','pipes','coils','tank','maintenance','drums','ibc','bales','ibc','maintenance','bales','drums','bins','pipes','maintenance','drums','bales','ibc','rack','container']
 };
 const titles:Record<StorageKind,string>={container:'CONTAINER',pallets:'PALETTEN',bins:'WERTSTOFFE',rack:'MATERIALLAGER',pipes:'ROHRLAGER',utility:'WARTUNG',tank:'VERSORGUNG',coils:'STAHLCOILS',ibc:'FLÜSSIGKEIT',drums:'FASSLAGER',bales:'PRESSBALLEN',maintenance:'WERKZEUG'};
-// Twelve deliberate storage strips per district. Align stock beside the
+// Eleven deliberate storage strips per district after removing three conflicts. Align stock beside the
 // perimeter and four workshop aprons; remove the scattered interior pads.
 // The retained footprints are a subset of v101, so no saved position gains
 // a new obstruction from this consolidation.
