@@ -1281,7 +1281,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.11';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.12';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1348,7 +1348,7 @@ q('workClose').onclick=closeWorks;
 function runWorks(dt:number){
  if(!save.yard||document.hidden)return;
  if(save.industry)updateWind?.(works.turbines,dt);
- for(let i=0;i<workMotion.length;i++)workMotion[i]?.(works.left[i]?1-works.left[i]/recipes[i].seconds:0,works.stock[3+i]);
+ for(let i=0;i<workMotion.length;i++)workMotion[i]?.(works.left[i]?1-works.left[i]/recipes[i].seconds:0,works.stock[3+i],works.left[i]>0);
  if(!workDialog.open&&!works.automatic&&!works.left.some(t=>t>0))return;
  const cash=save.cash,changed=works.tick(save,dt);
  if(changed){

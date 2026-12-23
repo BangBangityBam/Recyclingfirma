@@ -1439,9 +1439,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  openBoard();assert(!fleet.byId('jobs').children[3].disabled);
  fleet.byId('jobs').children[3].onclick();assert.equal(f.save.job,4);
  function loadDelivery(){
-  const before=f.items.length;
-  f.pos.set(21.95,0,7.18);fleet.face(20.65,.44,7.18);fleet.byId('action').onclick();
-  assert.equal(f.items.slice(before).filter(s=>s.mode==='loose'&&!s.gone).length,12);
+  f.pos.set(21.95,0,7.18);fleet.face(20.65,.44,7.18);
+  // A hall replenishment can still be falling while the transport order
+  // is booked; count only the actual yard delivery, not global appends.
+  const yardParts=()=>f.items.filter(s=>s.mode==='loose'&&!s.gone&&s.body.position.x>17.75&&s.body.position.x<21.25&&s.body.position.z>5.14&&s.body.position.z<7.71);
+  const before=yardParts().length;fleet.byId('action').onclick();
+  assert.equal(yardParts().length-before,12);
   f.utility.driving=true;f.utility.model.position.set(19.4,0,7.2);fleet.tick(3);fleet.byId('drop').onclick();
   assert.equal(f.utility.cargo.length,12);assert.equal(f.utility.volume,18);
  }
@@ -2465,6 +2468,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    ['paper',5,-4.3,.75,-5.95],['paper',5,-4.3,.75,-5.95],['paper',5,-4.3,.75,-5.95]
   ]}})]]);
  const weaveRun=await boot(weaveStore),wv=weaveRun.runtime;
+ // One unrelated distant stock piece prevents the emergency roof refill
+ // from introducing random material into this exact accounting scenario.
+ wv.bulkPile.addMixed(1);
  weaveRun.byId('reportHome').onclick();assert(weaveRun.byId('shiftReport').open);
  assert.match(weaveRun.byId('reportManual').textContent,/^0 Teile/);
  assert.match(weaveRun.byId('reportAuto').textContent,/^0 Teile/);

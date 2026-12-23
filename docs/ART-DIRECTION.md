@@ -43,3 +43,7 @@ Die drei Fahrzeugkräne nutzen die wiederverwendeten CC0-Räder aus Kenneys Car 
 ## Tiere (V100.11)
 
 Ratte, Katze und Hund verwenden echte Quaternius-Modelle und deren originale Lauf- und Ruheanimationen; die Ratte zusätzlich einen Run-Zyklus. Die Rig-Posen sind für den Browser vorgebacken und werden als interpolierte, gemeinsame Geometrie geladen. Die Ratten-Lebendfalle besitzt jetzt ein sichtbar schließendes und wieder öffnendes Gitter. Interaktionspositionen, Beute, Rettungsbelohnung und Spielstände bleiben unverändert. Herkunft und Lizenz: [ANIMAL-ASSETS.md](ANIMAL-ASSETS.md).
+
+## Fertigungswerke und Windpark (V100.12)
+
+Die vier weiterverarbeitenden Werke zeigen unterscheidbare Produkte: gestapelte Barren, gepresste Kartonlagen mit Bändern, Ersatzteilkiste (Kenney Factory Kit) und Generator mit Gehäuse, Kühlrippen und Anschlusskasten (Kenney Factory Kit). Die beweglichen Werkzeugköpfe folgen der Produktionsphase, laufen auf sichtbaren Führungen und bleiben oberhalb der Ware. Die Förderrollen schließen den letzten Weg eines fertigen Produkts jetzt auch beim sofortigen automatischen Neustart ab; bei Produktionsfortschritt exakt null wird das neue Werkstück bereits am Eingang angezeigt. Im Leerlauf stehen Rollen und Werkzeug still. Der Windpark hat neu profilierte, verjüngte Rotorblätter, Naben, Sockel, Servicezugang und Lüftungsschlitze; drei Anlagen werden weiterhin aus sechs gemeinsam genutzten Meshes dargestellt. Keine Änderung an Wirtschaftslogik, Wegeführung oder Kollisionsmaßen.

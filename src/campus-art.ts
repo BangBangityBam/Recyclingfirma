@@ -3,12 +3,13 @@ import type {Dock} from './campus';
 import {paving} from './paving';
 import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
+import {workshopProduct,workshopHead} from './work-product';
 import {factoryModel,type FactoryModel} from './factory-art';
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
 
-export const workMotion:((progress:number,stock:number)=>void)[]=[];
+export const workMotion:((progress:number,stock:number,active?:boolean)=>void)[]=[];
 export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
  const controls=new Map<Dock,(active:boolean,progress:number)=>void>();
  const steel=0x304758,cream=0xffdf94,white=0xe0f0ee;
@@ -168,24 +169,22 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     {
      const group=new T.Group();group.name='Werkstück · '+label;
      root.add(group);
-     const add=(x:number,y:number,w:number,h:number,c:number)=>{
-      const mesh=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));
-      mesh.scale.set(w,h,.88);mesh.position.set(x,y,0);group.add(mesh);
-     };
-     add(0,.46,1.12,.88,[0x77beff,0xffad46,0xf94d35,0x00dcab][recipe]);
-     add(0,.79,1.18,.15,recipe===1?cream:ink);
-     add(0,.28,.55,.19,white);
-     // The product's lowest local point is .02, and the rollers end
-     // at 1.335. Keep the product in contact with the moving line.
+     workshopProduct(recipe,group);
+     // Product geometry has a .02 m datum. The roller crown is 1.335.
      group.position.set(X,1.315,Z+4.2*f);group.visible=false;
-     let lastProgress=0,phase=0;
-     workMotion[recipe]=(progress,stock)=>{
-      group.visible=progress>0||stock>0;
-      group.position.x=X+f*(progress>0?progress*6-3:2.9);
-      signal(progress>0,stock>0);
-      const delta=progress>0?Math.max(0,progress-lastProgress)*6/.19*-f:0;
+     const head=workshopHead(root,X,Z+4.2*f,recipe,f);
+     let lastProgress=0,wasActive=false,phase=0;
+     workMotion[recipe]=(progress,stock,active=progress>0)=>{
+      progress=T.MathUtils.clamp(progress,0,1);
+      group.visible=active||stock>0;
+      group.position.x=X+f*(active?progress*6-3:3);
+      signal(active,stock>0);head(progress,active);
+      // Advance the remaining travel on completion (also when automatic
+      // processing starts a new cycle immediately at progress zero).
+      const advance=wasActive?(active?(progress>=lastProgress?progress-lastProgress:1-lastProgress+progress):1-lastProgress):active?progress:0;
+      const delta=advance*6/.19*-f;
       if(delta){phase=(phase+delta)%(Math.PI*2);poseRollers(phase);for(const part of fallbackRollers)spin(part,delta);}
-      lastProgress=progress;
+      lastProgress=active?progress:0;wasActive=active;
      };
     }
     continue;
