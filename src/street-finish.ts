@@ -58,7 +58,9 @@ export function streetShoulders(root:T.Object3D,r:Rect,gaps:StreetGaps,terrainY:
  const geo=new T.BufferGeometry(),vertices:number[]=[],indices:number[]=[];
  for(const [side,g] of [[-1,gaps.negative],[1,gaps.positive]] as const){
   const edge=across+(side<0?0:width),outer=edge+side*1.0;
-  for(const [a,b] of splitMarking(from+.32,to-.32,g)){
+  // Leave one shoulder-width at segment ends to avoid crossing the
+  // perpendicular slope of adjacent T-junctions.
+  for(const [a,b] of splitMarking(from+1.02,to-1.02,g)){
    const i=vertices.length/3;
    for(const [u,y,v] of [[a,-.035,edge],[b,-.035,edge],[b,terrainY+.015,outer],[a,terrainY+.015,outer]])vertices.push(...(h?[u,y,v]:[v,y,u]));
    indices.push(...((h?side<0:side>0)?[i,i+1,i+2,i,i+2,i+3]:[i,i+2,i+1,i,i+3,i+2]));

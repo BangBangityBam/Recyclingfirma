@@ -27,7 +27,7 @@ for(const webgl of [true,false]){
  for(const [x,z] of [[-150,-200],[240,-460],[730,-230],[310,-120],[400,-65],[1370,200],[1320,265],[1440,300]])assert(ground.containsPoint(new T.Vector3(x,A.TERRAIN.top-.05,z)),'terrain at '+[x,z]);
  // Actual mark mesh triangles; compare all rectangular marks visually,
  // not just the generated plan. Every one lies above its own road.
- let rects=[],roadMeshes=0,shoulders=0,trees=[];
+ let rects=[],shoulderRects=[],roadMeshes=0,shoulders=0,trees=[];
  scene.traverse(o=>{
   if(o.userData.roadPaint){
    roadMeshes++;assert(o.material.polygonOffset&&o.material.polygonOffsetFactor<0);
@@ -35,7 +35,7 @@ for(const webgl of [true,false]){
    for(let i=0;i<p.count;i+=4){const b=new T.Box3();for(let j=0;j<4;j++)b.expandByPoint(new T.Vector3().fromBufferAttribute(p,i+j).applyMatrix4(o.matrixWorld));assert(b.max.y<.01&&b.min.y>0);rects.push(tuple(b));}
    if(!webgl)assert.equal(o.userData.groundPaint.length,p.count/4);
   }
-  if(o.userData.streetShoulder){shoulders++;const b=new T.Box3().setFromObject(o);assert(b.max.y<0&&b.min.y>=A.TERRAIN.top-.001);const n=o.geometry.attributes.normal;for(let j=0;j<n.count;j++)assert(n.getY(j)>0,'slope must face the sky');}
+  if(o.userData.streetShoulder){shoulders++;const b=new T.Box3().setFromObject(o);assert(b.max.y<0&&b.min.y>=A.TERRAIN.top-.001);const v=o.geometry.attributes.position;for(let i=0;i<v.count;i+=4){const q=new T.Box3();for(let j=0;j<4;j++)q.expandByPoint(new T.Vector3().fromBufferAttribute(v,i+j));shoulderRects.push(tuple(q));}const n=o.geometry.attributes.normal;for(let j=0;j<n.count;j++)assert(n.getY(j)>0,'slope must face the sky');}
   if(o.userData.treePositions){
    const b=new T.Box3().setFromObject(o);assert(Math.abs(b.min.y-A.TERRAIN.top)<1e-5,'trunk must rest on terrain');
    for(const t of o.userData.treePositions){assert(A.safeVergeTree(t.x,t.z,t.radius));if(t.x>=221)for(const dx of [-t.radius,0,t.radius])for(const dz of [-t.radius,0,t.radius])assert.equal(A.outsideSpace(t.x+dx,t.z+dz,0),false);trees.push(t);}
@@ -44,6 +44,7 @@ for(const webgl of [true,false]){
  assert(roadMeshes>35&&shoulders>10&&trees.length>30);
  for(let i=0;i<rects.length;i++)for(let j=0;j<i;j++)assert(!overlap(rects[i],rects[j]),'two road paint surfaces overlap');
  for(let i=0;i<trees.length;i++)for(let j=0;j<i;j++)assert(Math.hypot(trees[i].x-trees[j].x,trees[i].z-trees[j].z)>=trees[i].radius+trees[j].radius-.01,'overlapping trees');
+ for(let i=0;i<shoulderRects.length;i++)for(let j=0;j<i;j++)assert(!overlap(shoulderRects[i],shoulderRects[j]),"crossed shoulder slopes");
  if(webgl)treesCompared=trees;else assert.deepEqual(trees,treesCompared);
  console.log(webgl?'WebGL':'Canvas',roadMeshes,'paint batches',rects.length,'nonoverlapping markings',shoulders,'graded shoulder meshes',trees.length,'grounded trees');
 }
