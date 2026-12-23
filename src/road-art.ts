@@ -2,6 +2,7 @@ import * as T from 'three';
 import {addVergeTrees,safeVergeTree,type VergeTree} from './tree-art';
 import {sectors} from './campus';
 import {splitMarking} from './park-detail';
+import {streetPaintMesh,type StreetMark} from './street-finish';
 import {GATE_Z,GATE_X,DEPOT_GATE_X,INDUSTRY_GATE_X} from './yard';
 type Surface={x:number,z:number,w:number,d:number,index:number};
 export const roadSurface=(floor:T.Mesh,index:number):Surface=>{
@@ -42,11 +43,19 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   // Real lane geometry is flush with the floor in the software renderer.
   // Existing loading-zone paints and dashed center markings remain above it.
   if(!webgl){
-   road(x,band.lo,w,coreWidth,asphalt,'Fahrbahn');
-   if(join&&join.w>0)road(join.x,join.z,join.w,join.d,asphalt,'Abzweig');
-   for(const edge of [band.lo,band.hi])for(const [a,b] of edgeSegments(edge===band.lo?-1:1)){
-    road(a,edge+(edge===band.lo?.035:-.115),b-a,.08,white,'Randlinie');
-   }
+   // The painter renderer cannot rely on millimetre box depth ordering.
+   // Draw the lane, branching pavement and edge paint in one ordered pass.
+   const marks:StreetMark[]=[];
+   const paint=(u:number,v:number,a:number,b:number,c:number,name:string)=>{
+    const mesh=road(u,v,a,b,c,name);mesh.visible=false;
+    marks.push({x:u,z:v,w:a,d:b,color:c});
+   };
+   paint(x,band.lo,w,coreWidth,asphalt,'Fahrbahn');
+   if(join&&join.w>0)paint(join.x,join.z,join.w,join.d,asphalt,'Abzweig');
+   for(const edge of [band.lo,band.hi])for(const [a,b] of edgeSegments(edge===band.lo?-1:1))
+    paint(a,edge+(edge===band.lo?.035:-.115),b-a,.08,white,'Randlinie');
+   const surface=streetPaintMesh(groups[i],s,marks,false,'Verbindungsstraße · Bodenfarbe');
+   surface.userData.roadPaint=false;surface.userData.spinePaint=true;
    continue;
   }
   const c=document.createElement('canvas');c.width=2048;c.height=768;

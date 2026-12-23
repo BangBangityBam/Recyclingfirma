@@ -34,8 +34,10 @@ for(const webgl of [true,false]){
  for(const [x,z] of [[-150,-200],[240,-460],[730,-230],[310,-120],[400,-65],[1370,200],[1320,265],[1440,300]])assert(ground.containsPoint(new T.Vector3(x,A.TERRAIN.top-.05,z)),'terrain at '+[x,z]);
  // Actual mark mesh triangles; compare all rectangular marks visually,
  // not just the generated plan. Every one lies above its own road.
- let rects=[],shoulderRects=[],roadMeshes=0,shoulders=0,trees=[];
+ let rects=[],shoulderRects=[],terrainRects=[],spines=0,roadMeshes=0,shoulders=0,trees=[];
  scene.traverse(o=>{
+  if(o.isMesh&&o.userData.terrain){const b=new T.Box3().setFromObject(o);terrainRects.push(tuple(b));}
+  if(o.userData.spinePaint){spines++;assert(o.userData.groundPaint.length>=3);}
   if(o.userData.roadPaint){
    roadMeshes++;assert(o.material.polygonOffset&&o.material.polygonOffsetFactor<0);
    const p=o.geometry.attributes.position;assert.equal(p.count%4,0);
@@ -49,6 +51,9 @@ for(const webgl of [true,false]){
   }
  });
  assert(roadMeshes>35&&shoulders>10&&trees.length>30);
+ assert.equal(spines,webgl?0:3);
+ for(let i=0;i<terrainRects.length;i++)for(let j=0;j<i;j++)assert(!overlap(terrainRects[i],terrainRects[j]),'overlapping terrain tiles');
+ assert(webgl?terrainRects.length===1:terrainRects.length>100);
  for(let i=0;i<rects.length;i++)for(let j=0;j<i;j++)assert(!overlap(rects[i],rects[j]),'two road paint surfaces overlap');
  for(let i=0;i<trees.length;i++)for(let j=0;j<i;j++)assert(Math.hypot(trees[i].x-trees[j].x,trees[i].z-trees[j].z)>=trees[i].radius+trees[j].radius-.01,'overlapping trees');
  for(let i=0;i<shoulderRects.length;i++)for(let j=0;j<i;j++)assert(!overlap(shoulderRects[i],shoulderRects[j]),"crossed shoulder slopes");

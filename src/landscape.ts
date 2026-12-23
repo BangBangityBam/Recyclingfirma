@@ -25,6 +25,24 @@ export function landscape(scene:T.Scene,webgl:boolean){
   map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(w/22,d/22);
   material.map=map;material.color.set(0xffffff);
  }
+ // Canvas shades whole faces by representative distance. One gigantic
+ // quad therefore looked like blue fog even immediately beside the road.
+ // Tile the same exact continuous footprint without any overlapping tops.
+ if(!webgl){
+  const root=new T.Group();root.name='Durchgehendes Außengelände';root.userData.terrain=true;
+  const geo=new T.BoxGeometry(1,1,1),tile=48,block=tile*4;
+  for(let X=TERRAIN.minX;X<TERRAIN.maxX;X+=block)for(let Z=TERRAIN.minZ;Z<TERRAIN.maxZ;Z+=block){
+   const group=new T.Group();root.add(group);
+   const maxX=Math.min(X+block,TERRAIN.maxX),maxZ=Math.min(Z+block,TERRAIN.maxZ);
+   for(let x=X;x<maxX;x+=tile)for(let z=Z;z<maxZ;z+=tile){
+    const w=Math.min(tile,maxX-x),d=Math.min(tile,maxZ-z),land=new T.Mesh(geo,material);
+    land.scale.set(w,.18,d);land.position.set(x+w/2,TERRAIN.top-.09,z+d/2);land.userData.terrain=true;land.userData.shell=true;group.add(land);
+   }
+   group.updateMatrixWorld(true);group.userData.staticDetailSphere=new T.Box3().setFromObject(group).getBoundingSphere(new T.Sphere());
+   group.userData.staticDetailDistance=100;
+  }
+  scene.add(root);return root;
+ }
  const land=new T.Mesh(new T.BoxGeometry(1,1,1),material);
  land.name='Durchgehendes Außengelände';land.scale.set(w,.18,d);
  land.position.set((TERRAIN.minX+TERRAIN.maxX)/2,TERRAIN.top-.09,(TERRAIN.minZ+TERRAIN.maxZ)/2);
