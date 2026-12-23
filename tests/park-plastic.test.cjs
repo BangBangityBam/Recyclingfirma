@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild'),api={exports:{}};
+new Function('module','require',esbuild.buildSync({stdin:{contents:"export * from './park-plastic';export {Works} from './works';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text)(api,require);
+const {ParkPlastic,Works,PLASTIC_PROCESS}=api.exports;
+let p=new ParkPlastic(),works=new Works();assert(!p.start('granulate',works));works.recover('plastic',6);
+assert(p.start('granulate',works));assert.equal(works.stock[2],3);assert(!p.start('granulate',works));assert.equal(p.tick(5.9),false);
+p=new ParkPlastic(p.snapshot());assert.equal(p.granulate,0);assert(p.tick(.1));assert.equal(p.granulate,1);
+assert(!p.start('mold',works));assert(p.start('granulate',works));assert.equal(works.stock[2],0);p.tick(6);assert.equal(p.granulate,2);
+assert(p.start('mold',works));assert.equal(p.granulate,0);assert.equal(p.sell('granulate'),0);assert(!p.start('mold',works));
+p.tick(4);p=new ParkPlastic(p.snapshot());assert.equal(p.remaining('mold'),4);p.tick(4);
+assert.equal(p.crates,1);assert.equal(p.sell('mold'),PLASTIC_PROCESS.mold.price);assert.equal(p.sell('mold'),0);
+assert.deepEqual(new ParkPlastic(p.snapshot()).snapshot(),p.snapshot());
+assert.equal(new ParkPlastic({...p.snapshot(),crate:99}).crates,0);
+console.log('PASS: plastic raw input, granulate and mold cycles, reload, single-sale ledger, corrupt output validation');

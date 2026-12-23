@@ -3,7 +3,10 @@ import {outsideSpace} from './customer-world';
 import {SOFA_KIND,bulkBit} from './bulk-haul';
 import {HALL} from './hall';
 export const GATE_X=10.35, GATE_Z=6.85, GATE_MIN=4.25, GATE_MAX=9.45;
+// The delivery pallet remains at the original cargo location. The order
+// console is now on the protected north edge, outside the gate corridor.
 export const YARD_CONTROL={x:20.65,z:7.18};
+export const YARD_RECEIVING_PANEL={x:22.75,z:3.2,w:.62,d:.40,h:1.18};
 export const JOB_BOARD={x:13.35,z:3.45};
 export const YARD_MIN_Z=2.2,YARD_MAX_Z=11,YARD_MAX_X=24;
 export const DEPOT_GATE_X=24, DEPOT_CONTROL={x:44.7,z:6.85}, DEPOT_LIMIT=48;

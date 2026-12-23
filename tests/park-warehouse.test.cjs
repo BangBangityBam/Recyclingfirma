@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'), esbuild=require('esbuild');
 const api={exports:{}};
 new Function('module','require',esbuild.buildSync({stdin:{contents:"export * from './park-warehouse'; export {Works} from './works';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text)(api,require);
-const {ParkWarehouse,Works,MATERIALS,warehouseCapacity}=api.exports;
+const {ParkWarehouse,Works,MATERIALS,warehouseCapacity,PARK_TRANSFER_ID,sortingSeconds}=api.exports;
 const ledger=new ParkWarehouse(),works=new Works();
 const r=(id,material,amount)=>({id:'customer-'+id,material,amount});
 for(let i=1;i<=6;i++)assert(ledger.receive(r(i,'mixed',24),'manual'));
@@ -28,3 +28,39 @@ for(const m of MATERIALS){const b=reload.balance(m);assert.equal(b.total,b.inbou
 const invalid=JSON.parse(JSON.stringify(snapshot));invalid.total[0]++;
 assert.equal(new ParkWarehouse(invalid).balance('metal').total,0);
 console.log('PASS: finite warehouse capacity, integer conservation, duplicate receipt prevention, split-invariant mixed sorting, locked bulky/wreck processing, save validation and no inventory duplication');
+
+// v1 migration and in-flight custody; exact totals across each stage.
+const old={...snapshot,v:1};delete old.sorting;delete old.shipment;delete old.cycle;
+assert.deepEqual(new ParkWarehouse(old).snapshot(),snapshot);
+const flow=new ParkWarehouse(),work=new Works();
+assert(flow.receive(r(91,'mixed',24),'driver'));assert.equal(flow.store('mixed',24),24);
+const c=flow.reserveTransfer('mixed','van');assert.equal(c.jobId,PARK_TRANSFER_ID);
+assert.equal(flow.balance('mixed').stored,18);assert.equal(flow.balance('mixed').transit,6);
+assert.equal(flow.used,24);assert.equal(flow.transferAmount('mixed','van'),0);
+let copy=new ParkWarehouse(flow.snapshot());assert.equal(copy.balance('mixed').stored,24);assert.equal(copy.shipment,null);
+assert(flow.cancelLoading());assert.equal(flow.balance('mixed').stored,24);
+assert(flow.reserveTransfer('mixed','truck'));const cargo={jobId:PARK_TRANSFER_ID,kind:'boxes',vehicle:'truck'};
+assert(!flow.completeLoading(c));assert(flow.completeLoading(cargo));assert(!flow.completeLoading(cargo));
+assert.deepEqual(flow.transferCargo,cargo);copy=new ParkWarehouse(flow.snapshot());assert.deepEqual(copy.transferCargo,cargo);
+assert(copy.completeUnloading(cargo));assert(!copy.completeUnloading(cargo));
+assert.equal(copy.balance('mixed').sorting,12);assert(copy.startSorting('mixed'));assert(!copy.startSorting('mixed'));
+assert.equal(copy.tickSorting(sortingSeconds(12)-.1,work),0);
+copy=new ParkWarehouse(copy.snapshot());assert(copy.cycle.remaining>0);
+assert.equal(copy.tickSorting(.11,work),12);assert.deepEqual(work.stock.slice(0,3),[8,4,0]);
+assert.equal(copy.tickSorting(30,work),0);
+for(const m of MATERIALS){const b=copy.balance(m);assert.equal(b.total,b.inbound+b.stored+b.transit+b.sorting+b.released);}
+assert(copy.reserveTransfer('mixed','truck'));assert(copy.completeLoading(cargo));assert(copy.recoverShipment());assert.equal(copy.balance('mixed').inbound,12);assert(!copy.recoverShipment());
+console.log('PASS: legacy v1 migration; loading rollback; single transfer custody; sorting timing and retry/reload conservation; corrupt vehicle recovery');
+const received=new ParkWarehouse();
+for(let i=1;i<=6;i++)assert(received.receive(r(120+i,'metal',24),'manual'));
+assert.equal(received.store('metal',114),114);
+assert.equal(received.transferAmount('metal','truck','receipt-storage'),6);
+const inboundCargo=received.reserveTransfer('metal','truck','receipt-storage');
+assert.equal(received.used,120);assert.equal(received.store('metal',20),0);
+assert.equal(new ParkWarehouse(received.snapshot()).balance('metal').inbound,30);
+assert(received.completeLoading(inboundCargo));
+const loadedReceipt=new ParkWarehouse(received.snapshot());assert.equal(loadedReceipt.shipment.route,'receipt-storage');
+assert.equal(loadedReceipt.used,120);assert(loadedReceipt.completeUnloading(inboundCargo));
+assert.equal(loadedReceipt.balance('metal').stored,120);assert.equal(loadedReceipt.balance('metal').inbound,24);assert.equal(loadedReceipt.balance('metal').sorting,0);
+assert(!loadedReceipt.completeUnloading(inboundCargo));assert.equal(loadedReceipt.balance('metal').total,144);
+console.log('PASS receipt-storage reservation capacity, stable loading rollback and exactly-one delivery');

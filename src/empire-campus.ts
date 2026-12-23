@@ -1,13 +1,14 @@
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
 import type {Rect,Point} from './campus';
+import type {TransferRoute} from './park-warehouse';
 import * as T from 'three';
 import {workshopProduct,workshopHead} from './work-product';
-export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'metal'|'paper'|'assembly'|'motors'|'reserved';
+export type ParkStatus='office'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
- ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','reserved'],
- ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','reserved'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','reserved'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','reserved'],
+ ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
+ ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','reserved'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','reserved'],
  ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
@@ -41,6 +42,14 @@ export const parkFleetNear=(p:Point)=>Math.abs(p.x-PARK_VEHICLE_PAD.x)<PARK_VEHI
 export const PARK_FLEET_SLOTS=(['van','tow','flatbed','truck'] as const).map((key,i)=>({key,x:parkingPlot.entry.x-18+i*12,z:parkingPlot.entry.z-7,yaw:0}));
 export const PARK_RECEIPT={...PARK_PLOTS[4].entry,w:1.12,d:.64,h:1.65};
 export const PARK_STORAGE={...PARK_PLOTS[5].entry,w:1.12,d:.64,h:1.65};
+export const PARK_SORT={...PARK_PLOTS[6].entry,w:1.12,d:.64,h:1.65};
+export const PARK_STORAGE_BAY={x:PARK_STORAGE.x,z:PARK_STORAGE.z+18,w:16,d:16};
+export const PARK_SORT_BAY={x:PARK_SORT.x,z:PARK_SORT.z+18,w:16,d:16};
+export const PARK_PLASTIC={...PARK_PLOTS[8].entry,w:1.12,d:.64,h:1.65};
+export const PARK_PLASTIC_MACHINES=[-10,10].map((dx,i)=>({x:PARK_PLASTIC.x+dx,z:PARK_PLASTIC.z,w:7,d:2.6,h:3.35,index:i}));
+export let parkPlasticMotion:((gran:number,mold:number,granStock:number,crateStock:number)=>void)|undefined;
+export const PARK_SORT_MACHINE={x:PARK_SORT.x+10,z:PARK_SORT.z,w:8,d:2.6,h:3.3};
+export const parkBayNear=(p:Point,b:typeof PARK_STORAGE_BAY)=>Math.abs(p.x-b.x)<b.w/2-1&&Math.abs(p.z-b.z)<b.d/2-1;
 export const PARK_DROP={x:PARK_RECEIPT.x,z:PARK_RECEIPT.z+18,w:16,d:16};
 export const parkReturnNear=(p:Point)=>Math.abs(p.x-PARK_DROP.x)<PARK_DROP.w/2&&Math.abs(p.z-PARK_DROP.z)<PARK_DROP.d/2;
 const surfaces=[...PARK_ROADS,...PARK_PLOTS.map(p=>p.lot)];
@@ -53,15 +62,16 @@ export const PARK_TERMINALS=PARK_PLOTS.filter(p=>['metal','paper','assembly','mo
  plot:p,x:p.entry.x,z:p.entry.z,recipe:['metal','paper','assembly','motors'].indexOf(p.status)
 }));
 export const PARK_MACHINES=PARK_TERMINALS.map(t=>({x:t.x+10,z:t.z,w:8.0,d:2.1,h:4.28,recipe:t.recipe}));
+export let parkSortMotion:((queue:number,progress:number,active:boolean)=>void)|undefined;
 export const parkMotion:((progress:number,stock:number,active:boolean)=>void)[]=[];
 const inside=(r:Rect,x:number,z:number)=>x>=r.x-1e-8&&x<=r.x+r.w+1e-8&&z>=r.z-1e-8&&z<=r.z+r.d+1e-8;
 export function parkSurface(x:number,z:number){return x>=PARK.x-half&&x<=roadX(PARK.cols)+half&&z>=PARK.z-half&&z<=1.5&&surfaces.some(r=>inside(r,x,z));}
 export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.cols)&&z>=PARK.z&&z<=roadZ(PARK.rows)?PARK_PLOTS.find(p=>inside(p.lot,x,z)):undefined;}
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
-const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES];
+const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
- return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_WORKSHOP,PARK_FLEET_PANEL].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
+ return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WORKSHOP,PARK_FLEET_PANEL].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
@@ -140,12 +150,53 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   };
   parkMotion[m.recipe](0,0,false);
  }
- for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_WORKSHOP,'FUHRPARK'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
+ for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WORKSHOP,'FUHRPARK'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
  box(root,o.x,.19,o.z,o.w,.38,o.d,0x3f535a);
  box(root,o.x,.83,o.z,.66,1.15,.37,0x50666b);
  box(root,o.x,1.44,o.z,1.04,.42,.38,0x2d4751);
  sign(root,label,o.x,1.44,o.z+.201,.92,.32,0);
  }
+ // Keep both internal truck bays out of the 12 m road network, with
+ // the machine south of the facade, to the side of the loading lane.
+ for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME']] as const){
+  box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.shell=true;
+  for(const side of [-1,1]){box(root,bay.x+side*bay.w/2,.025,bay.z,.14,.013,bay.d,0xdcc370);box(root,bay.x,.025,bay.z+side*bay.d/2,bay.w,.013,.14,0xdcc370);}
+  sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
+ }
+ const m=PARK_SORT_MACHINE,sorter=new T.Group();sorter.name='Sortierzentrum · Materialband';root.add(sorter);
+ box(sorter,m.x,.48,m.z,m.w,.92,m.d,0x415865);
+ for(let i=0;i<12;i++)box(sorter,m.x-3.63+i*.66,1.12,m.z,.53,.36,m.d-.16,0x8d9ba0);
+ for(const side of [-1,1])box(sorter,m.x,1.12,m.z+side*m.d/2,m.w,.32,.11,0x53646a);
+ for(const side of [-1,1])box(sorter,m.x+side*.96,2.1,m.z,.22,1.7,2.5,0x334d52);
+ box(sorter,m.x,2.95,m.z,2.16,.42,m.d,0x448e8b);
+ const parcel=box(sorter,m.x,1.55,m.z,.85,.52,.86,0xb99b6b),lamp=box(sorter,m.x,3.21,m.z,.3,.16,.3,0xa7a9a5);
+ const lampMat=new T.MeshLambertMaterial({color:0xa7a9a5});lamp.material=lampMat;
+ let lastActive:boolean|undefined;
+ parkSortMotion=(queue,progress,active)=>{
+  if(!root.visible)return;
+  parcel.visible=queue>0;parcel.position.x=m.x+(active?Math.max(0,Math.min(1,progress))*6-3:-3);
+  if(active!==lastActive){lampMat.color.setHex(active?0x60d698:0xa7a9a5);lastActive=active;}
+ };
+ parkSortMotion(0,0,false);
+ // Two fixed plastic machines along the frontage, leaving the central
+ // loading aisle between them. Their material and cycles are real.
+ const plasticAnim:((progress:number,stock:number)=>void)[]=[];
+ for(const m of PARK_PLASTIC_MACHINES){
+  const machine=new T.Group();machine.name=m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie';root.add(machine);
+  box(machine,m.x,.52,m.z,m.w,1.0,m.d,0x42565c);
+  box(machine,m.x,2.3,m.z,2.4,1.8,m.d,0x53816f);
+  for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
+  const work=box(machine,m.x-2.1,1.35,m.z,.76,.65,.80,m.index?0x3b758d:0xc5bba1);
+  const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);
+  const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;
+  let prior=-1;
+  plasticAnim[m.index]=(progress,stock)=>{
+   if(!root.visible)return;
+   work.visible=progress>=0||stock>0;work.position.x=m.x+(progress>=0?progress*4.2-2.1:2.1);
+   const active=progress>=0?1:0;if(active!==prior){mat.color.setHex(active?0x62d79b:0xa7a9a5);prior=active;}
+  };plasticAnim[m.index](-1,0);
+ }
+ parkPlasticMotion=(gran,mold,a,b)=>{plasticAnim[0]?.(gran,a);plasticAnim[1]?.(mold,b);};
  const pad=PARK_VEHICLE_PAD;
  box(root,pad.x,.017,pad.z,pad.w,.010,pad.d,0x485c60).userData.shell=true;
  for(const side of [-1,1]){box(root,pad.x+side*pad.w/2,.025,pad.z,.14,.013,pad.d,0x77c2b5);box(root,pad.x,.025,pad.z+side*pad.d/2,pad.w,.013,.14,0x77c2b5);}
@@ -160,7 +211,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
  sign(root,'INDUSTRIEPARK',PARK_ACCESS_X-9,2.4,-8,5.4,.82,0);
  return root;
 }
-export function renderEmpirePlan(container:HTMLElement,player:Point){
+export function renderEmpirePlan(container:HTMLElement,player:Point,route?:TransferRoute){
  const title=document.createElement('strong');title.textContent='Industriepark · Ausbauplan (21 Grundstücke)';
  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=550;canvas.style.width='100%';canvas.style.height='auto';
  const g=canvas.getContext('2d')!;
@@ -176,9 +227,17 @@ export function renderEmpirePlan(container:HTMLElement,player:Point){
   }else rect(p.building,p.status==='reserved'?'#657570':'#3e7583');
   g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';g.fillText(String(p.id),X(p.entry.x),Z(p.building.z+15));
  }
+ if(route){
+  const [a,b]=route==='receipt-storage'?[PARK_DROP,PARK_STORAGE_BAY]:[PARK_STORAGE_BAY,PARK_SORT_BAY];
+  // Route follows the centre of the existing frontage street, never a
+  // straight line through a hall. Both endpoints are the real truck bays.
+  const street=roadZ(1);g.strokeStyle='#ffd36a';g.lineWidth=4;
+  g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(street));g.lineTo(X(b.x),Z(street));g.lineTo(X(b.x),Z(b.z));g.stroke();
+  for(const point of [a,b]){g.beginPath();g.arc(X(point.x),Z(point.z),6,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
+ }
  if(parkSurface(player.x,player.z)&&player.z<-220){g.beginPath();g.arc(X(player.x),Z(player.z),7,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  const legend=document.createElement('div');legend.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3rem;font-size:.79rem';
  for(const p of PARK_PLOTS){const label=document.createElement('span');label.textContent=p.id+' · '+p.name+(p.status==='reserved'?' (Ausbau)':' (aktiv)');legend.append(label);}
- const note=document.createElement('p');note.textContent='Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
+ const note=document.createElement('p');note.textContent=(route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':'Zwischenlager 06 → Sortierzentrum 07')+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Fuhrpark, Warenannahme, Lager, Sortierzentrum und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
  container.replaceChildren(title,canvas,note,legend);
 }
