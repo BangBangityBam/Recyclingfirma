@@ -16,7 +16,7 @@ const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 const dist=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z);
 const lerp=(a:XY,b:XY,t:number):XY=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
 const p=(x:number,z:number):XY=>({x,z});
-function rounded(points:readonly XY[],radius=5){
+export function rounded(points:readonly XY[],radius=5){
  const path:Sample[]=[];
  function append(a:XY){const b=path.at(-1),d=b?dist(a,b):0;if(!b||d>.00001)path.push({...a,distance:(b?.distance??0)+d});}
  append(points[0]);
@@ -70,7 +70,7 @@ export function driverPhaseAt(site:CustomerSiteId,vehicle:RoadVehicle,remaining:
  const t=timings(site,vehicle,driver),elapsed=t.total*(1-clamp(remaining/duration,0,1));
  return elapsed<t.out?'outbound':elapsed<t.out+DRIVER_STOP_SECONDS?'loading':elapsed<t.total-DRIVER_STOP_SECONDS?'returning':'unloading';
 }
-function travel(path:ReturnType<typeof rounded>,elapsed:number,duration:number){
+export function travel(path:ReturnType<typeof rounded>,elapsed:number,duration:number){
  const t=clamp(elapsed,0,duration),r=ACCEL_SECONDS,v=path.length/(duration-r);
  const d=t<r?v*t*t/(2*r):t>duration-r?path.length-v*(duration-t)**2/(2*r):v*(t-r/2);
  return {...path.pose(d),speed:t<r?v*t/r:t>duration-r?v*(duration-t)/r:v,progress:d};

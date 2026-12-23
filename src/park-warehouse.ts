@@ -24,7 +24,7 @@ export const woodCapacity=12,woodRawCapacity=24,woodBoardCapacity=12,woodDismant
 export const routePlant=(route:TransferRoute|undefined):PlantMaterial|undefined=>{const m=route?.split('-')[1];return isPlant(m)?m:undefined;};
 const validRoutes:readonly TransferRoute[]=['satellite-receipt','receipt-storage','storage-sort','receipt-dismantle','storage-dismantle','receipt-wood','storage-wood','electronics-hazardous',...plantMaterials.flatMap(m=>[`receipt-${m}`,`storage-${m}`] as TransferRoute[])];
 const transferLimit=(vehicle:RoadVehicle,route:TransferRoute)=>isDismantle(route)?(vehicle==='tow'||vehicle==='flatbed'?1:0):isWood(route)?(vehicle==='truck'?8:0):routePlant(route)==='rubble'?(vehicle==='truck'?6:0):routePlant(route)==='hazardous'?(vehicle==='truck'?8:0):transferCapacity(vehicle);
-type Shipment={material:CustomerMaterial;amount:number;vehicle:RoadVehicle;route:TransferRoute;loaded:boolean};
+type Shipment={material:CustomerMaterial;amount:number;vehicle:RoadVehicle;route:TransferRoute;loaded:boolean;owner?:'shuttle'};
 const satelliteLimit=(vehicle:RoadVehicle,material:CustomerMaterial)=>material==='hazardous'?0:material==='wreck'?(vehicle==='tow'||vehicle==='flatbed'?1:0):material==='bulk'?(vehicle==='truck'?8:0):material==='rubble'?(vehicle==='truck'?6:0):transferCapacity(vehicle);
 const shipmentLimit=(vehicle:RoadVehicle,route:TransferRoute,material:CustomerMaterial)=>isSatelliteRoute(route)?satelliteLimit(vehicle,material):transferLimit(vehicle,route);
 const shipmentKind=(s:Shipment)=>isSatelliteRoute(s.route)?(s.material==='wreck'?(s.vehicle==='tow'?'wreck':'car'):s.material==='bulk'?'bulk':s.material==='rubble'?'rubble':s.material==='tires'?'tires':s.material==='bio'?'organics':'boxes'):isDismantle(s.route)?(s.vehicle==='tow'?'wreck':'car'):isWood(s.route)?'bulk':routePlant(s.route)==='rubble'?'rubble':routePlant(s.route)==='tires'?'tires':routePlant(s.route)==='hazardous'?'sealed':routePlant(s.route)==='bio'?'organics':'boxes';
@@ -58,7 +58,7 @@ export class ParkWarehouse{
   if(satellite[MATERIALS.indexOf('hazardous')]||satellite.reduce((a,b)=>a+b,0)>satelliteCapacity)return;
   const sorting=pad(sortingRaw),plants=blankPlants();
   if(sorting.some((n,i)=>n&&!this.canRelease(MATERIALS[i]))||sorting.reduce((a,b)=>a+b,0)>sortingCapacity)return;
-  if(shipment!==null&&(!shipment||!validRoutes.includes(shipment.route)||(isSatelliteRoute(shipment.route)?(!MATERIALS.includes(shipment.material)||shipment.material==='hazardous'):isDismantle(shipment.route)?shipment.material!=='wreck':isWood(shipment.route)?shipment.material!=='bulk':routePlant(shipment.route)?shipment.material!==routePlant(shipment.route):!this.canRelease(shipment.material))||!shipment.loaded||!count(shipment.amount)||shipment.amount<1||shipment.amount>shipmentLimit(shipment.vehicle,shipment.route,shipment.material)))return;
+  if(shipment!==null&&(!shipment||(shipment.owner!==undefined&&(shipment.owner!=='shuttle'||shipment.route!=='receipt-storage'||shipment.vehicle!=='van'||!['metal','cardboard','plastic','mixed'].includes(shipment.material)))||!validRoutes.includes(shipment.route)||(isSatelliteRoute(shipment.route)?(!MATERIALS.includes(shipment.material)||shipment.material==='hazardous'):isDismantle(shipment.route)?shipment.material!=='wreck':isWood(shipment.route)?shipment.material!=='bulk':routePlant(shipment.route)?shipment.material!==routePlant(shipment.route):!this.canRelease(shipment.material))||!shipment.loaded||!count(shipment.amount)||shipment.amount<1||shipment.amount>shipmentLimit(shipment.vehicle,shipment.route,shipment.material)))return;
   if(satellite.reduce((a,b)=>a+b,0)+(shipment&&isSatelliteRoute(shipment.route)?shipment.amount:0)>satelliteCapacity)return;
   if(!count(dismantling)||dismantling+(shipment&&isDismantle(shipment.route)?shipment.amount:0)>dismantleCapacity||!Number.isFinite(dismantleLeft)||dismantleLeft<0||dismantleLeft>dismantleSeconds||dismantleLeft>0&&!dismantling)return;
   if(![woodQueue,woodRaw,woodBoards,woodSold].every(count)||woodQueue+(shipment&&isWood(shipment.route)?shipment.amount:0)>woodCapacity||woodRaw>woodRawCapacity||woodBoards+(boardLeft>0?1:0)>woodBoardCapacity||!Number.isFinite(woodLeft)||woodLeft<0||woodLeft>woodDismantleSeconds||woodLeft>0&&!woodQueue||!Number.isFinite(boardLeft)||boardLeft<0||boardLeft>woodBoardSeconds||r.released[MATERIALS.indexOf('bulk')]*2!==woodRaw+2*(woodBoards+woodSold+(boardLeft>0?1:0)))return;
@@ -96,17 +96,19 @@ export class ParkWarehouse{
   if(isResidueRoute(route))return this.s.plants.electronics.residueJob?0:Math.min(this.residueHeld('electronics'),transferLimit(vehicle,route),this.plantFree('hazardous'),999999999-this.balance('hazardous').total);
   return Math.min(isReceipt(route)?this.balance(material).inbound:this.balance(material).stored,transferLimit(vehicle,route),isDismantle(route)?this.dismantleFree:isWood(route)?this.woodFree:routePlant(route)?this.plantFree(routePlant(route)!):route==='receipt-storage'?this.free:sortingCapacity-this.sortingUsed);
  }
- reserveTransfer(material:CustomerMaterial,vehicle:RoadVehicle,route:TransferRoute='storage-sort'):RoadCargo|null{
+ reserveTransfer(material:CustomerMaterial,vehicle:RoadVehicle,route:TransferRoute='storage-sort',owner?:'shuttle'):RoadCargo|null{
+  if(owner&&(vehicle!=='van'||route!=='receipt-storage'||!['metal','cardboard','plastic','mixed'].includes(material)))return null;
   const amount=this.transferAmount(material,vehicle,route);if(!amount)return null;
-  if(!isResidueRoute(route))this.s[sourceBucket(route)][MATERIALS.indexOf(material)]-=amount;this.s.shipment={material,amount,vehicle,route,loaded:false};
+  if(!isResidueRoute(route))this.s[sourceBucket(route)][MATERIALS.indexOf(material)]-=amount;this.s.shipment={material,amount,vehicle,route,loaded:false,...(owner?{owner}:{} )};
   return shipmentCargo(this.s.shipment);
  }
- cancelLoading(){const s=this.s.shipment;if(!s||s.loaded)return false;if(!isResidueRoute(s.route))this.s[sourceBucket(s.route)][MATERIALS.indexOf(s.material)]+=s.amount;this.s.shipment=null;return true;}
- completeLoading(c:RoadCargo){const s=this.s.shipment;if(!s||s.loaded||c.jobId!==PARK_TRANSFER_ID||c.vehicle!==s.vehicle||c.kind!==shipmentKind(s))return false;if(isResidueRoute(s.route)){const src=this.s.plants.electronics,i=MATERIALS.indexOf('hazardous');if(src.residueJob||this.residueHeld('electronics')<s.amount||this.s.total[i]+s.amount>999999999)return false;src.residueSent=(src.residueSent??0)+s.amount;src.residueInternalOut=(src.residueInternalOut??0)+s.amount;this.s.total[i]+=s.amount;}s.loaded=true;return true;}
+ cancelLoading(owner?:'shuttle'){const s=this.s.shipment;if(!s||s.loaded||s.owner!==owner)return false;if(!isResidueRoute(s.route))this.s[sourceBucket(s.route)][MATERIALS.indexOf(s.material)]+=s.amount;this.s.shipment=null;return true;}
+ completeLoading(c:RoadCargo,owner?:'shuttle'){const s=this.s.shipment;if(!s||s.loaded||s.owner!==owner||c.jobId!==PARK_TRANSFER_ID||c.vehicle!==s.vehicle||c.kind!==shipmentKind(s))return false;if(isResidueRoute(s.route)){const src=this.s.plants.electronics,i=MATERIALS.indexOf('hazardous');if(src.residueJob||this.residueHeld('electronics')<s.amount||this.s.total[i]+s.amount>999999999)return false;src.residueSent=(src.residueSent??0)+s.amount;src.residueInternalOut=(src.residueInternalOut??0)+s.amount;this.s.total[i]+=s.amount;}s.loaded=true;return true;}
  recoverShipment(){const s=this.s.shipment;if(!s)return false;if(!isResidueRoute(s.route)||s.loaded)this.s[isSatelliteRoute(s.route)?'satellite':'inbound'][MATERIALS.indexOf(s.material)]+=s.amount;this.s.shipment=null;return true;}
- get transferCargo():RoadCargo|null{const s=this.s.shipment;return s?.loaded?shipmentCargo(s):null;}
- completeUnloading(c:RoadCargo){
-  const s=this.s.shipment;if(!s?.loaded||c.jobId!==PARK_TRANSFER_ID||c.vehicle!==s.vehicle||c.kind!==shipmentKind(s)||(s.route==='storage-sort'&&this.sortingUsed+s.amount>sortingCapacity)||(s.route==='receipt-storage'&&this.used>warehouseCapacity)||(isDismantle(s.route)&&this.s.dismantling+s.amount>dismantleCapacity)||(isWood(s.route)&&this.s.woodQueue+s.amount>woodCapacity)||(routePlant(s.route)&&this.s.plants[routePlant(s.route)!].queue+s.amount>PLANTS[routePlant(s.route)!].queueCapacity))return false;
+ get transferCargo():RoadCargo|null{const s=this.s.shipment;return s?.loaded&&!s.owner?shipmentCargo(s):null;}
+ get shuttleCargo():RoadCargo|null{const s=this.s.shipment;return s?.loaded&&s.owner==='shuttle'?shipmentCargo(s):null;}
+ completeUnloading(c:RoadCargo,owner?:'shuttle'){
+  const s=this.s.shipment;if(!s?.loaded||s.owner!==owner||c.jobId!==PARK_TRANSFER_ID||c.vehicle!==s.vehicle||c.kind!==shipmentKind(s)||(s.route==='storage-sort'&&this.sortingUsed+s.amount>sortingCapacity)||(s.route==='receipt-storage'&&this.used>warehouseCapacity)||(isDismantle(s.route)&&this.s.dismantling+s.amount>dismantleCapacity)||(isWood(s.route)&&this.s.woodQueue+s.amount>woodCapacity)||(routePlant(s.route)&&this.s.plants[routePlant(s.route)!].queue+s.amount>PLANTS[routePlant(s.route)!].queueCapacity))return false;
   if(isSatelliteRoute(s.route))this.s.inbound[MATERIALS.indexOf(s.material)]+=s.amount;else if(isDismantle(s.route))this.s.dismantling+=s.amount;else if(isWood(s.route))this.s.woodQueue+=s.amount;else if(routePlant(s.route))this.s.plants[routePlant(s.route)!].queue+=s.amount;else this.s[s.route==='receipt-storage'?'stored':'sorting'][MATERIALS.indexOf(s.material)]+=s.amount;
   this.s.shipment=null;return true;
  }
@@ -228,7 +230,7 @@ export class ParkWarehouse{
   return n;
  }
 }
-export function renderWarehouse(root:HTMLElement,ledger:ParkWarehouse,mode:'receipt'|'storage'|'sorting',works:Works,commit:()=>void,transport?:{vehicle:RoadVehicle|null,selected:CustomerMaterial|null,choose:(material:CustomerMaterial|null,route:TransferRoute)=>void}){
+export function renderWarehouse(root:HTMLElement,ledger:ParkWarehouse,mode:'receipt'|'storage'|'sorting',works:Works,commit:()=>void,transport?:{vehicle:RoadVehicle|null,selected:CustomerMaterial|null,choose:(material:CustomerMaterial|null,route:TransferRoute)=>void},extra?:(root:HTMLElement)=>void){
  const n=(tag:string,txt:string)=>{const el=document.createElement(tag);el.textContent=txt;return el;};
  const draw=()=>{
   const title=n('h3',mode==='receipt'?'Warenannahme / Waage':mode==='storage'?'Zwischenlager':'Sortierzentrum');
@@ -264,7 +266,7 @@ export function renderWarehouse(root:HTMLElement,ledger:ParkWarehouse,mode:'rece
    }
    return row;
   });
-  root.replaceChildren(title,info,flow,...rows);
+  root.replaceChildren(title,info,flow);if(extra)extra(root);root.append(...rows);
  };
  draw();
 }

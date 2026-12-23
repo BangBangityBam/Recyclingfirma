@@ -187,3 +187,8 @@ Jede Stufe sichert einen eigenständigen Stand. Keine Freigabe auf der stabilen 
 ## V102.24: Verkehrsstress und Dispositionsstatus
 - 12 Paarläufe mit realen Fahrzeugen, Linien-Lkw, 7 Kundenregionen, Kreuzungen, zeitversetzter Abfahrt und 0,25–2 s Simulationsschritten; 24 eindeutige Lieferungen, keine gemessenen Hull-Überlappungen. Vier Fälle warteten tatsächlich und kamen anschließend ans Ziel. Keine Fahrzeit-/Balanceänderung.
 - UI nennt beide Fahrerzustände und den konkreten FIFO-Wartegrund; bestehende direkte und manuelle Auftragsvergabe bleibt unverändert. Alte V102.22-Spielstände werden gesichert.
+
+## V102.25: Automatischer Werksfahrer 05 → 06
+- Nach Industriehof, Außenlager und Vertragsfahrer optional für $240 am Annahme- oder Lagerpult; Playtest freigeschaltet, Automatik zunächst AUS. Manuell gefahrene Transfers bleiben unverändert und haben bis zur Beladung Vorrang.
+- Eigener Transporter in seitlicher separater Stellfläche. Physisch von dort zur Annahme 05, 4 s Ladehalt, über Werksstraße zur Lagerbucht 06, 4 s Entladehalt und zurück. Maximal 6 Einheiten ausgewähltes normales Material (Metall, Karton, Kunststoff, Mischschrott), nur bei verfügbarem Eingang und reservierbarem Lagerraum. Voller Puffer verhindert Start. Stopp beendet laufende Fahrt und startet keine neue.
+- Gemeinsame Materialbilanz statt parallel erfundener Lagerbestände: dieselbe exklusive Frachtreservation mit eindeutiger Shuttle-Ownership. Nur nach tatsächlichem Ladehalt buchen, nach tatsächlichem Entladehalt in Lager, keine zusätzliche Auszahlung. Speichern/Laden erhält Eigentümer und Fahrzeugphase; ungültiges Shuttle-Teilstück gibt eine tatsächlich reservierte Fracht einmal an Annahme zurück. Altsave ohne Werksfahrer vor Änderung exakt sicherbar.
