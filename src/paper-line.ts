@@ -58,7 +58,11 @@ export class PaperLine<TItem extends Parcel>{
   const bounds=cargoBounds(item.mesh),size=bounds.getSize(new T.Vector3()),centre=bounds.getCenter(new T.Vector3());
   const yaw=size.x>size.z?Math.PI/2:0;
   item.mesh.rotation.set(0,yaw,0);centre.applyAxisAngle(new T.Vector3(0,1,0),yaw);
-  return p.set(p.x+x-centre.x,.7125-bounds.min.y-drop,p.z-centre.z);
+  // Only the rendering is compressed after passing through the drum.
+  // The lower face remains on the actual belt, including after a reload.
+  const squeeze=1-.58*T.MathUtils.smoothstep(fraction,.65,.84);
+  item.mesh.scale.y=squeeze;
+  return p.set(p.x+x-centre.x,.7125-bounds.min.y*squeeze-drop,p.z-centre.z);
  }
  slot(i:number){return this.parcelPose(i);}
 
@@ -81,13 +85,19 @@ export class PaperLine<TItem extends Parcel>{
    if(previous<arrival&&this.elapsed>=arrival)play?.('cardboard');
    return Math.max(0,1-Math.abs(t)/.19);
   }));
-  this.drum.position.y=1.08+.075*lift;
+  let roof=.72;
   for(const w of this.rollers)spin(w,dt*27);
   for(const [i,item] of this.load.entries()){
    const fraction=Math.max(0,Math.min(1,(this.elapsed-i*.22)/1.53));
    item.mesh.position.copy(this.parcelPose(i,fraction));
+   const bounds=cargoBounds(item.mesh),size=bounds.getSize(new T.Vector3());
+   const halfX=Math.min(size.x,size.z)/2;
+   if(Math.abs(item.mesh.position.x-this.drum.position.x)<halfX+.19)
+    roof=Math.max(roof,item.mesh.position.y+bounds.max.y*item.mesh.scale.y);
   }
+  this.drum.position.y=Math.max(1.08-.16*lift,roof+.17);
   if(this.elapsed<2.0)return [] as TItem[];
-  this.drum.position.y=1.08;this.running=false;this.elapsed=0;return this.load.splice(0);
+  this.drum.position.y=1.08;this.running=false;this.elapsed=0;
+  const done=this.load.splice(0);this.lamp(false,false);return done;
  }
 }

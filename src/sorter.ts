@@ -1,7 +1,7 @@
 import {indicator} from './machine-motion';
 import {roller,spin} from './round-motion';
 import * as T from 'three';
-import {cargoBounds} from './cargo-layout';
+import {cargoBounds,CargoLayout} from './cargo-layout';
 import type {Material} from './intake';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Cargo={material:Material,volume:number,mesh:T.Object3D};
@@ -19,6 +19,8 @@ export class Sorter<S extends Cargo>{
  readonly queue:{item:S,t:number}[]=[];
  readonly capacity=12;
  readonly rollers:T.Mesh[]=[];
+ private readonly rollerSections:{input:T.Mesh[];metal:T.Mesh[];paper:T.Mesh[]}={input:[],metal:[],paper:[]};
+ private readonly staging=new CargoLayout();
  private waiting={metal:0,paper:0};
  get blocked(){return this.waiting.metal>0||this.waiting.paper>0;}
  get waitingMetal(){return this.waiting.metal;}
@@ -33,7 +35,7 @@ export class Sorter<S extends Cargo>{
  constructor(scene:T.Scene,box:Shape){
   scene.add(this.root);this.root.name='Sortierband · Rollenstrecke';this.root.visible=false;this.shape=box;
   const color=0x667b98;
-  const path=(raw:number[][])=>{
+  const path=(raw:number[][],branch:'metal'|'paper')=>{
    const out=new T.CurvePath<T.Vector3>();
    for(let i=0;i+1<raw.length;i++){
     const a=new T.Vector3(...raw[i]),b=new T.Vector3(...raw[i+1]);
@@ -55,15 +57,15 @@ export class Sorter<S extends Cargo>{
     }
     const n=Math.ceil(d.length()/.29);
     for(let j=0;j<n;j++){
-     const wheel=roller(frame,((j+.5)/n-.5)*d.length(),-.081,0,.08,.56);this.rollers.push(wheel);
+     const wheel=roller(frame,((j+.5)/n-.5)*d.length(),-.081,0,.08,.56);this.rollers.push(wheel);this.rollerSections[branch==='metal'&&i===0?'input':branch].push(wheel);
     }
     out.add(new T.LineCurve3(a,b));
    }
    return out;
   };
   this.outPaths={
-   metal:path([[BELT_IN.x,BELT_IN.y,BELT_IN.z],[1.15,1,-8.68],[.48,1,-8.24],[0,1,-8.12],[0,.99,METAL_OUTLET_Z]]),
-   paper:path([[1.15,1,-8.68],[-3.65,1,-8.68],[-4.3,1,-8.03],[-4.3,.90,-6.82]])
+   metal:path([[BELT_IN.x,BELT_IN.y,BELT_IN.z],[1.15,1,-8.68],[.48,1,-8.24],[0,1,-8.12],[0,.99,METAL_OUTLET_Z]],'metal'),
+   paper:path([[1.15,1,-8.68],[-3.65,1,-8.68],[-4.3,1,-8.03],[-4.3,.90,-6.82]],'paper')
   };
   for(const side of [-1,1])box(this.root,1.84,1.34,-8.68+side*.44,.145,.94,.14,color);
   box(this.root,1.84,1.83,-8.68,.24,.18,1.08,0x243951);
@@ -100,11 +102,17 @@ export class Sorter<S extends Cargo>{
   const goal=!next?Math.PI/4:next.item.material==='paper'?0:Math.PI/2;
   this.vane.rotation.y+=T.MathUtils.clamp(goal-this.vane.rotation.y,-dt*9,dt*9);
   let moving=false,metalWaiting=0,paperWaiting=0;
+  const running={input:false,metal:false,paper:false};
   for(let i=0;i<this.queue.length;){
    const entry=this.queue[i],paper=entry.item.material==='paper';
    const max=paper?4.35:2.55,turn=1.75;
    if(entry.t<turn&&entry.t+dt>=turn)click?.();
-   if(entry.t<max){entry.t=Math.min(max,entry.t+dt);moving=true;}
+   if(entry.t<max){const before=entry.t;entry.t=Math.min(max,entry.t+dt);moving=true;
+    if(before<turn)running.input=true;
+    if(entry.t>turn)running[paper?'paper':'metal']=true;
+   }
+   if(entry.t<0){i++;continue;}
+
    const track=paper&&entry.t>turn?this.outPaths.paper:this.outPaths.metal;
    const common=this.outPaths.metal.curves[0].getLength()/this.outPaths.metal.getLength();
    const u=entry.t<=turn?Math.max(0,entry.t)/turn*common:
@@ -125,7 +133,14 @@ export class Sorter<S extends Cargo>{
    }
    i++;
   }
-  if(moving)for(const wheel of this.rollers)spin(wheel,-dt*27);
+  // Waiting entries use the actual inlet platform instead of all clamping
+  // to the same first roller and drawing on top of one another.
+  const pending=this.queue.filter(e=>e.t<0).map(e=>e.item);
+  for(const p of this.staging.arrange(pending,{minX:BELT_IN.x-.43,maxX:BELT_IN.x+.43,minZ:BELT_IN.z-.46,maxZ:BELT_IN.z+.46,floor:.835})){
+   p.mesh.scale.setScalar(1);p.mesh.rotation.set(0,p.yaw,0);p.mesh.position.set(p.x,p.y,p.z);
+  }
+  // Independent drives: only the branch carrying a moving load turns.
+  for(const section of ['input','metal','paper'] as const)if(running[section])for(const wheel of this.rollerSections[section])spin(wheel,-dt*27);
   this.waiting.metal=metalWaiting;this.waiting.paper=paperWaiting;this.moving=moving;this.lamp(moving,!this.queue.length,this.blocked);
  }
 }
