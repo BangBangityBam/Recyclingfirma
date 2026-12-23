@@ -1,5 +1,3 @@
-import {enamel} from './enamel';
-import {pressCasing} from './press-art';
 import {FleetService,renderFleetService,SERVICE_SPECS} from './park-fleet-service';
 import {ParkPlastic,PLASTIC_PROCESS,renderPlastic} from './park-plastic';
 import {RESEARCH} from './park-research';
@@ -53,6 +51,8 @@ import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
 import {districts,docks,configureDocks,dockStop,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
+import {enamel} from './enamel';
+import {pressCasing} from './press-art';
 import {wayfindingSign,laneDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
 import {SortMini, MINI_NAMES} from './sort-mini';
