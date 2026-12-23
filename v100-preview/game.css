@@ -349,3 +349,10 @@ body.touch .ti-bar .ti-open{width:32px}
 .achievement-map .am-actions button:disabled{opacity:.55;cursor:default}
 @media(max-width:650px){.am-graph{min-width:590px;height:260px}.achievement-map .am-node{width:56px;height:56px}.am-node-name{font-size:.7rem}.am-detail{grid-template-columns:1fr}.am-progress-text{text-align:left}.am-actions button{flex:1}}
 #trackedAchievement{display:block;color:#ffd36c;line-height:1.25;border-top:1px solid #7897b24f;margin-top:5px;padding-top:5px;font-size:.82em}#trackedAchievement[hidden]{display:none}#achievementGraph[hidden],#achievementList[hidden]{display:none!important}#achievements:has(#achievementGraph:not([hidden])){width:min(790px,95vw)}#achievements:has(#achievementGraph:not([hidden]))>section{width:100%;max-width:none}#quickMenu section{min-width:min(280px,86vw)}#tabletOverview{width:min(690px,92vw)}#tabletOverview p{font-size:.88rem}#tabletMachineList{display:grid;gap:6px;margin:10px 0}.tabletMachineRow{display:grid;gap:2px;background:#223d53;border:1px solid #718a9a;border-radius:8px;padding:.55rem}.tabletMachineRow span{font-size:.85rem;color:#d2e5e5}#toolHotbar[hidden],#quickMenuButton[hidden]{display:none!important}
+
+/* Model portraits */
+.ti-icon .ti-portrait{display:block;width:34px;height:34px;object-fit:contain;pointer-events:none}
+.ti-edit-slot .ti-icon .ti-portrait{width:64px;height:64px}
+.ti-dialog .ti-edit-slot{min-height:126px}
+body.touch .ti-bar .ti-icon .ti-portrait{width:26px;height:26px}
+@media(max-height:420px){.ti-dialog .ti-edit-slot{min-height:92px}.ti-edit-slot .ti-icon .ti-portrait{width:44px;height:44px}}
