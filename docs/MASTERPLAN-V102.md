@@ -198,3 +198,13 @@ V102.25 bleibt Grundlage; der zusätzliche Grafikumbau wurde auf Wunsch beendet.
 
 ## V102.27: Platzhaltermodelle im ursprünglichen Grafikstil
 Die neue Park- und Kundenwelt erhält zusammenhängend detailliertere Industriegebäude, echte Kenney-Kabinen/Räder/Werkzeuge, klar erkennbare Materialarten sowie überarbeitete Maschinen, Bedienpulte und Zentrallager. Keine Neuanordnung der Arbeitsbereiche, kein Cartoon-Redesign. Die Fahrsteuerung aus V102.26 und alle bisherigen Funktionen bleiben die Grundlage.
+
+## V102.28: Fehlerkorrekturen und Wetter
+Konkrete Morphing-/Flicker-Ursachen beseitigt: koplanare Flächen, massive Portalstützen über dem Förderband, Durchdringung von Presskopf/Fracht, falsche Wrackorientierung und doppelte Räder, zu schwache Fahrzeugpunktprüfung und veraltete dynamische Hindernisposition. Neue Kundenhäuser und Straßenmarkierungen bleiben im ursprünglichen Grafikstil. Regen dämpft Tageslicht, ein starkes Gewitter verdunkelt die Karte deutlich und schaltet die Flutlichter an. Pfützen, Mondphasen, seltene Wetterereignisse und bestehende Upgrades bleiben erhalten.
+
+## Nächste Priorität: belohnende Spielmomente (vom Nutzer genehmigt, noch nicht umgesetzt)
+1. Pressen und Verarbeitung: gut lesbare materielle Transformation, kurze abgestimmte Audio-/Visuelleffekte und sichtbarer realer Erlös, keine zusätzlichen Schein-Buchungen.
+2. Sichtbarer Haufenfortschritt mit 25/50/75/100%-Meilensteinen, getrennte Schichten bei Nachschub, keine unbeabsichtigte Doppelbelohnung.
+3. Manuelle Sortier-Combo für korrekt einsortierte Gegenstände, begrenzter Bonus; bestehendes Minispiel getrennt, keine erzwungenen Timer oder Streak-Verluste bei Pause.
+4. Werkzeuge in unterscheidbar wirksamen Stufen: zuerst Hände, dann Magnetstufen und weitere tatsächlich spürbare Verbesserungen, bestehende Preise und Daten nach Möglichkeit erhalten.
+5. Gelegentliche tatsächlich auffindbare, wertvolle Recyclingfundstücke mit moderater Belohnung, kein Glücksspiel/keine gekauften Zufallskisten. Jeden Schritt erst nach spielbarer Prüfung integrieren.

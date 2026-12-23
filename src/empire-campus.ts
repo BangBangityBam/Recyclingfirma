@@ -7,7 +7,7 @@ import * as T from 'three';
 import {goods} from './works';
 import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
-import {industrialFacade,machineTrim,rollers,materialSample,type BuildingForm} from './park-detail';
+import {industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
@@ -159,11 +159,17 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    }
    sign(root,String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase()+' · RESERVIERT',entry.x,.024,entry.z,24,1.45,0,true);
   }
-  // Delineated staging bays, parallel to their hall rather than random props.
-  for(const side of [-1,1])for(let i=0;i<3;i++){
-   const x=entry.x+side*(5+i*5);
-   box(root,x,.013,apron.z+apron.d/2,.10,.008,apron.d-3,0xe0c179).userData.shell=true;
-  }
+  // Remove the old full-apron parking stripes that led nowhere. Subtle
+  // concrete joints in four side service strips leave the real marked bays
+  // and loading routes completely unchanged.
+  if(p.status!=='parking')details(root,box,'Beton · Fugen und Randstreifen',entry.x,apron.z+apron.d/2,webgl,part=>{
+   const z0=apron.d/2;
+   for(const side of [-1,1]){
+    for(const x of [17.8,23.8])part(side*x,.009,0,.075,.012,apron.d-2,0x798886);
+    for(let z=-z0+5;z<z0-1;z+=6)part(side*20.8,.009,z,6,.012,.08,0x798886);
+   }
+  });
+
  }
  // Visible production equipment on each active hall's service apron.
  // The terminal and the machinery operate on the existing Works state:
@@ -207,9 +213,9 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(sorter,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
  rollers(sorter,m.x,1.12,m.z,7.92,m.d,12,.18,webgl);machineTrim(sorter,box,m,'sorting',0,webgl);
  for(const side of [-1,1])box(sorter,m.x,1.12,m.z+side*m.d/2,m.w,.32,.11,0x53646a);
- for(const side of [-1,1])box(sorter,m.x+side*.96,2.1,m.z,.22,1.7,2.5,0x334d52);
+ for(const side of [-1,1])for(const end of [-1,1]){const post=box(sorter,m.x+end*.96,2.1,m.z+side*(m.d/2-.15),.22,1.7,.24,0x334d52);post.name='Portalstütze · Sortierung';}
  box(sorter,m.x,2.95,m.z,2.16,.42,m.d,0x448e8b);
- const parcel=box(sorter,m.x,1.55,m.z,.85,.52,.86,0xb99b6b),lamp=box(sorter,m.x,3.21,m.z,.3,.16,.3,0xa7a9a5);
+ const parcel=box(sorter,m.x,1.55,m.z,.85,.52,.86,0xb99b6b);parcel.name='Bewegte Fracht · Sortierung';const lamp=box(sorter,m.x,3.21,m.z,.3,.16,.3,0xa7a9a5);
  const lampMat=new T.MeshLambertMaterial({color:0xa7a9a5});lamp.material=lampMat;
  let lastActive:boolean|undefined;
  parkSortMotion=(queue,progress,active)=>{
@@ -224,9 +230,10 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  for(const m of PARK_PLASTIC_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie';root.add(machine);
   box(machine,m.x,.52,m.z,m.w,1.0,m.d-.17,0x42565c);
-  box(machine,m.x,2.3,m.z,2.4,1.8,m.d,0x53816f);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
+  for(const side of [-1,1]){const guard=box(machine,m.x,2.28,m.z+side*(m.d/2-.18),2.4,1.76,.32,0x53816f);guard.name='Portalstütze · Kunststoff';}
+  box(machine,m.x,3.02,m.z,2.4,.29,m.d,0x53816f);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
   for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
-  const work=box(machine,m.x-2.1,1.35,m.z,.76,.65,.80,m.index?0x3b758d:0xc5bba1);
+  const work=box(machine,m.x-2.1,1.35,m.z,.76,.65,.80,m.index?0x3b758d:0xc5bba1);work.name='Bewegte Fracht · Kunststoff';
   const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);
   const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;
   let prior=-1;
@@ -241,10 +248,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(lift,wreck.x,.19,wreck.z,wreck.w,.38,wreck.d,0x42565c);
  for(const side of [-1,1]){box(lift,wreck.x+side*3.55,1.6,wreck.z,.28,3.2,2.8,0x687a7b);box(lift,wreck.x+side*3.55,3.3,wreck.z,.38,.32,2.8,0xc6a05f);}
  const vehicle=new T.Group();lift.add(vehicle);
- factoryModel(vehicle,'car-wreck-sedan',0,.18,0,1.8,1.08,3.6,Math.PI,0x8e7255);
- for(const side of [-1,1])for(const dz of [-1.18,1.18]){
-  const wheel=new T.Mesh(new T.CylinderGeometry(.34,.34,.24,12),new T.MeshLambertMaterial({color:0x343b3d}));wheel.rotation.z=Math.PI/2;wheel.position.set(side*.9,.35,dz);vehicle.add(wheel);
- }
+ factoryModel(vehicle,'car-wreck-sedan',0,0,0,3.6,1.10,1.8,Math.PI/2,0x8e7255);
  const platform=box(lift,wreck.x,.45,wreck.z,2.8,.15,3.9,0xa9b5b0);
  parkWreckMotion=(queue,progress,active)=>{
   if(!root.visible)return;
@@ -258,13 +262,18 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   box(machine,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
   rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl);machineTrim(machine,box,m,'wood',m.index,webgl);
   for(const side of [-1,1])box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d);
-  for(const dx of [-1.35,1.35])box(machine,m.x+dx,2.13,m.z,.25,1.8,m.d,0x8e7751);
+  for(const dx of [-1.35,1.35])for(const side of [-1,1]){const post=box(machine,m.x+dx,2.13,m.z+side*(m.d/2-.16),.25,1.8,.26,0x8e7751);post.name='Portalstütze · Holz';}
   box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);factoryModel(machine,m.index?'machine-fortified':'scanner-high',m.x-2.8,1.20,m.z-1.30,.75,1.88,.72,0,0x8e7751);
-  const head=box(machine,m.x,2.7,m.z,2.24,.44,m.d-.4,0x697e80);
-  const load=new T.Group();machine.add(load);
+  const head=box(machine,m.x,2.7,m.z,2.24,.44,m.d-.4,0x697e80);head.name='Bewegter Presskopf · Holz';
+  const load=new T.Group();load.name='Bewegte Fracht · Holz';machine.add(load);
   if(m.index){for(let k=0;k<3;k++)box(load,0,.12+k*.12,0,1.7,.10,1.1,0xb99966);}
   else factoryModel(load,'furniture-sofa',0,0,0,1.65,1.10,1.1,0,0x916d4a);
-  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;load.visible=count>0||progress>=0;load.position.set(m.x+(progress>=0?progress*4.4-2.2:2.2),1.16,m.z);head.position.y=progress>=0?2.7-.85*Math.sin(Math.PI*progress):2.7;};
+  const modelHeight=new T.Box3().setFromObject(load).max.y;
+  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;load.visible=count>0||progress>=0;load.position.set(m.x+(progress>=0?progress*4.4-2.2:2.2),1.16,m.z);head.position.y=progress>=0?2.7-.85*Math.sin(Math.PI*progress):2.7;
+   // The animated material is compressed against the actual underside of
+   // the head, never drawn through it. Return to the authored shape at rest.
+   load.scale.y=progress>=0?Math.min(1,Math.max(.12,(head.position.y-.22-load.position.y-.015)/Math.max(.01,modelHeight))):1;
+  };
   woodAnim[m.index](-1,0);
   sign(machine,m.index?'PLATTENPRESSE':'DEMONTAGE',m.x,3.15,m.z+m.d/2+.03,2.98,.32,0);
  }
@@ -296,20 +305,23 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    box(machine,m.x,.48,m.z,m.w,.96,m.d-.17,0x46686b);
    rollers(machine,m.x,1.13,m.z,7.9,m.d,10,.14,webgl);machineTrim(machine,box,m,material,m.index,webgl);
    for(const side of [-1,1])box(machine,m.x,1.32,m.z+side*1.92,m.w,.42,.14,0x536d69);
-   for(const side of [-1,1])box(machine,m.x+side*1.35,2.1,m.z,.24,1.8,3.8,0x46746a);
+   for(const end of [-1,1])for(const side of [-1,1]){const post=box(machine,m.x+end*1.35,2.1,m.z+side*(m.d/2-.16),.24,1.8,.26,0x46746a);post.name='Portalstütze · '+material;}
    box(machine,m.x,3.1,m.z,3.2,.55,3.9,m.index?0xa67a48:0x497e70);
    // Existing CC0 components give each process a recognisable tool profile.
    // Fit within the 8×4×3.5 m envelope; leave the central ram/cargo path open.
    const attachment=material==='rubble'&&!m.index?'hopper-high-square':material==='glass'&&!m.index?'hopper-square':material==='electronics'?'scanner-high':material==='hazardous'?'machine-window-bar':material==='bio'?'pipe-large-bend':material==='tires'?'machine-connection-hole':'machine-fortified';
    factoryModel(machine,attachment,m.x-2.65,1.29,m.z-1.04,.82,1.75,.84,0,m.index?0xb89151:0x598681);
-   const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);
+   const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);head.name='Bewegter Presskopf · '+material;
    if(material==='rubble'&&!m.index){
     // Visible sloped hopper walls on the mineral crusher.
-    for(const side of [-1,1]){const wall=box(machine,m.x+side*1.5,2.15,m.z,.16,1.25,3.5,0x737d79);wall.rotation.z=side*-.35;}
+    for(const side of [-1,1]){const wall=box(machine,m.x,2.15,m.z+side*1.62,3.0,1.25,.16,0x737d79);wall.rotation.x=side*-.25;wall.name='Trichterseite · Bauschutt';}
    }
-   const product=new T.Group();machine.add(product);
+   const product=new T.Group();product.name='Bewegte Fracht · '+material;machine.add(product);
    materialSample(product,box,material,!!m.index,m.index?c.productColor:c.inputColor,.90);
-   motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=material==='hazardous'?2.65:p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;};
+   const productHeight=new T.Box3().setFromObject(product).max.y;
+   motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=material==='hazardous'?2.65:p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;
+    product.scale.y=p>=0&&material!=='hazardous'?Math.min(1,Math.max(.12,(head.position.y-.25-product.position.y-.015)/Math.max(.01,productHeight))):1;
+   };
    motions[m.index](-1,0);sign(machine,m.index?c.secondSign:c.firstSign,m.x,3.1,m.z+1.975,3.12,.31,0);
   }
   for(const rack of plant.racks){
@@ -357,7 +369,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   const models:T.Group[]=[];for(let i=0;i<6;i++){const m=new T.Group();rack.add(m);m.position.set(r.x+(i%2-.5)*2.02,.38+Math.floor(i/4)*1.10,r.z+((Math.floor(i/2)%2)-.5)*1.8);
    box(m,0,.09,0,1.8,.18,1.43,0x887961);
    // Seven physically different goods on the same pallet locations.
-   if(r.good>=3){const product=new T.Group();m.add(product);product.position.y=.18;product.scale.setScalar(.84);workshopProduct(r.good-3,product);}
+   if(r.good>=3){const product=new T.Group();m.add(product);product.position.y=.18;product.scale.setScalar(.72);workshopProduct(r.good-3,product);}
    else if(r.good===0){for(let k=0;k<4;k++)factoryModel(m,k%2?'cog-a':'piston-thin-round',(k%2-.5)*.73,.18,(Math.floor(k/2)-.5)*.62,.69,.40,.60,k*Math.PI/2,0x81939b);}
    else if(r.good===1){for(let j=0;j<6;j++)box(m,(j%2-.5)*.06,.224+j*.081,0,1.42,.073,1.06,j%2?0xd1c5a6:0xb7aa89);for(const x of [-.43,.43])box(m,x,.50,0,.045,.64,1.08,0x697875);}
    else for(let k=0;k<4;k++)factoryModel(m,'box-small',(k%2-.5)*.73,.18,(Math.floor(k/2)-.5)*.62,.66,.46,.57,0,0x528b81);

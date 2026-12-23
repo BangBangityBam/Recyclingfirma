@@ -1,18 +1,21 @@
 import * as T from 'three';
+import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 // Industrial architectural detailing in the established angular, painted
 // steel / concrete style. No new collision footprints and no cartoon shells.
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Piece={x:number;y:number;z:number;w:number;h:number;d:number;c:number};
 const detailCube=/* @__PURE__ */ new T.BoxGeometry(1,1,1);
-const detailPaint=/* @__PURE__ */ new T.MeshLambertMaterial({color:0xffffff});
 const palette={concrete:0xc4c7bd,dark:0x283f4b,rail:0x4d6873,steel:0x8a9ba1,glass:0x89b7c7,light:0xdaebdf,amber:0xe0ab4c};
 export function details(parent:T.Object3D,box:Box,name:string,x:number,z:number,webgl:boolean,draw:(part:(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>void)=>void){
  const group=new T.Group();group.name=name;group.position.set(x,0,z);parent.add(group);const parts:Piece[]=[];
  draw((x,y,z,w,h,d,c)=>parts.push({x,y,z,w,h,d,c}));
  if(webgl){
-  const mesh=new T.InstancedMesh(detailCube,detailPaint,parts.length),matrix=new T.Matrix4(),q=new T.Quaternion();mesh.name=name+' · feste Bauteile';
-  parts.forEach((p,i)=>{matrix.compose(new T.Vector3(p.x,p.y,p.z),q,new T.Vector3(p.w,p.h,p.d));mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(p.c));});mesh.computeBoundingBox();mesh.computeBoundingSphere();group.add(mesh);
- }else for(const p of parts)box(group,p.x,p.y,p.z,p.w,p.h,p.d,p.c);
+  const q=new T.Quaternion(),partsWithMatrices=parts.map(p=>({matrix:new T.Matrix4().compose(new T.Vector3(p.x,p.y,p.z),q,new T.Vector3(p.w,p.h,p.d)),color:new T.Color(p.c)}));
+  const result=stableBoxBatch(group,detailCube,partsWithMatrices,name+' · feste Bauteile');group.userData.coincidentPairs=result.pairs;group.userData.removedCoincidentArea=result.removed;
+ }else{
+  const meshes=parts.map(p=>box(group,p.x,p.y,p.z,p.w,p.h,p.d,p.c));
+  const result=stableFallbackBoxes(group,meshes);group.userData.coincidentPairs=result.pairs;group.userData.removedCoincidentArea=result.removed;
+ }
  group.userData.staticDetailSphere=new T.Box3().setFromObject(group).applyMatrix4(new T.Matrix4().makeTranslation(-x,0,-z)).getBoundingSphere(new T.Sphere());
  group.userData.staticDetailDistance=180;return group;
 }
@@ -162,4 +165,24 @@ export function materialSample(root:T.Object3D,box:Box,material:string,product:b
  const fit=Math.min(1,.82*scale/Math.max(.001,halfX),.60*scale/Math.max(.001,halfZ),.80*scale/Math.max(.001,bounds.max.y-bounds.min.y));
  g.scale.multiplyScalar(fit);g.position.y+=Math.max(0,(origin.y-bounds.min.y)*fit);
  return g;
+}
+
+// Pitched residential/farm roof: actual triangular prism, not the flat
+// warehouse box. Its highest point and footprint are within the old hull.
+// The Canvas fallback receives the same indexed coloured faces.
+export function pitchedRoof(root:T.Object3D,b:{x:number;z:number;w:number;h:number;d:number},eave:number,color:number){
+ const {x,z,w,h,d}=b,halfX=w/2-.035,halfZ=d/2-.035,low=eave-.03,high=h;
+ const points=[[-halfX,low,-halfZ],[halfX,low,-halfZ],[0,high,-halfZ],[-halfX,low,halfZ],[halfX,low,halfZ],[0,high,halfZ]];
+ const faces=[[0,2,1],[3,4,5],[0,3,5,2],[1,2,5,4],[0,1,4,3]];
+ const colors=[0x92755c,0x92755c,color,color,0x66584c],position:number[]=[],indices:number[]=[],paint:number[]=[];
+ for(let j=0;j<faces.length;j++){const face=faces[j],base=position.length/3,c=new T.Color(colors[j]);for(const idx of face){position.push(...points[idx]);paint.push(c.r,c.g,c.b);}indices.push(base,base+1,base+2);if(face.length===4)indices.push(base,base+2,base+3);}
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));geometry.setAttribute('color',new T.Float32BufferAttribute(paint,3));geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+ const roof=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true}));roof.name='Gebäude · Satteldach';roof.position.set(x,0,z);roof.userData.fallbackMaterial=new T.MeshLambertMaterial({color});roof.userData.lowPolySilhouette=true;root.add(roof);return roof;
+}
+// Split a continuous painted line at real junctions; never paint across
+// a drive entrance or add a collision object on the travel surface.
+export function splitMarking(from:number,to:number,gaps:readonly (readonly [number,number])[]){
+ let segments:[number,number][]=[[from,to]];
+ for(const [a,b] of gaps){segments=segments.flatMap(([l,r])=>b<=l||a>=r?[[l,r]]:([[l,Math.max(l,a)],[Math.min(r,b),r]] as [number,number][]).filter(([x,y])=>y-x>.25));}
+ return segments.filter(([x,y])=>y-x>.25);
 }

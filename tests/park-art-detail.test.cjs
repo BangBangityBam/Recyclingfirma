@@ -9,7 +9,8 @@ for(const webgl of [true,false]){
  buildEmpireCampus(root,box,solid,()=>{},webgl);buildCustomerWorld(customers,box,undefined,webgl);
  const f=root.children.filter(x=>x.name.startsWith('Fassade ·')),c=customers.children.filter(x=>x.name.startsWith('Fassade ·'));
  assert.equal(f.length,20);assert.equal(c.length,16);
- [...f,...c].forEach((a,i)=>{const b=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS][i];envelope(a,b);assert(a.userData.staticDetailSphere.radius>0);if(webgl){assert.equal(a.children.length,1);assert(a.children[0].isInstancedMesh&&a.children[0].count>=30);}else assert(a.children.length>=30);});
+ const overlapPairs=[...f,...c].reduce((n,g)=>n+g.userData.coincidentPairs,0),removed=[...f,...c].reduce((n,g)=>n+g.userData.removedCoincidentArea,0);assert(overlapPairs>0&&removed>0);console.log('Eliminated '+overlapPairs+' coincident face pairs, '+removed.toFixed(2)+' square metres of duplicate surfaces');
+ [...f,...c].forEach((a,i)=>{const b=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS][i];envelope(a,b);assert(a.userData.staticDetailSphere.radius>0);if(webgl){assert(a.children.length>=1&&a.children.length<=2);assert(a.children.some(m=>m.isInstancedMesh)||a.children.some(m=>m.userData.nominalBoxes));}else assert(a.children.length>=30);});
  let trim=[],rollers=[],assets=[];root.traverse(o=>{if(o.isGroup&&o.name.startsWith('Anlagendetails'))trim.push(o);if(o.name==='Stahlrollen · Förderband')rollers.push(o);if(o.name.startsWith('Kenney '))assets.push(o);});
  const machines=[...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,...PARK_WOOD_MACHINES,...Object.values(PARK_PLANTS).flatMap(p=>p.machines)];
  assert.equal(trim.length,machines.length);for(let i=0;i<trim.length;i++)envelope(trim[i],machines[i]);
@@ -23,3 +24,12 @@ for(const material of ['glass','electronics','rubble','tires','hazardous','bio']
  const b=new T.Box3().setFromObject(sample);assert(b.min.y>=-.001,material+' floats under conveyor');assert(b.min.x>=-.85&&b.max.x<=.85&&b.min.z>=-.61&&b.max.z<=.61&&b.max.y<=.82,material+' parcel envelope '+JSON.stringify({min:b.min.toArray(),max:b.max.toArray()}));
 }
 console.log('PASS 12 recognisable material models rest on existing supports, remain within cargo/rack envelope');
+const roofsRoot=new T.Group();buildCustomerWorld(roofsRoot,box,undefined,true);
+const roofs=roofsRoot.children.filter(x=>x.name==='Gebäude · Satteldach');assert.equal(roofs.length,4);
+const pitched=A.CUSTOMER_SITES.filter(s=>['residential','farm'].includes(s.id)).flatMap(s=>s.buildings);
+roofs.forEach((r,i)=>{envelope(r,pitched[i]);assert(r.geometry.index.count>=18);assert(r.userData.lowPolySilhouette);});
+const actual=A.splitMarking(0,100,[[10,20],[40,60],[18,25],[95,110]]);assert.deepEqual(actual,[[0,10],[25,40],[60,95]]);
+console.log('PASS actual four pitched roofs within original building hull; shoulder paint splits at junctions');
+const posts=roofsRoot.children.filter(x=>x.name==='Straßenrand · Leitpfosten');assert(posts.length>12);
+let postPieces=0;for(const group of posts){const matrices=[];for(const m of group.children){if(m.isInstancedMesh)for(let i=0;i<m.count;i++){const tr=new T.Matrix4();m.getMatrixAt(i,tr);matrices.push(tr);}else matrices.push(...(m.userData.nominalBoxes??[]));}for(const tr of matrices){const local=new T.Vector3().setFromMatrixPosition(tr);const x=local.x+group.position.x,z=local.z+group.position.z;assert.equal(A.outsideSpace(x,z,0),false,'post enters paved surface '+[x,z]);postPieces++;}}
+console.log('PASS '+postPieces/3+' delineator posts all outside existing drivable surfaces');

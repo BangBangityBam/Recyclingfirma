@@ -9,13 +9,14 @@ const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8;
 const smooth=T.MathUtils.smoothstep;
 export type Lighting={hallLights?:number;yardLights?:number;depotLights?:number;industryLights?:number};
 type Lamp={pos:T.Vector3;area:number;lens:T.MeshBasicMaterial;parent:T.Object3D};
+export type RemoteLamp={parent:T.Object3D;x:number;z:number;baseY:number;front:number;height?:number};
 type Weather={rain:number;wet:number;storm:boolean;lightning:number;thunder:number;day:number;hour:number;moon:number;daylight:number;sunHeight:number};
 // Deterministic forecast: one short shower on most days, only one in three accompanied by thunder.
 // It is indexed by saved simulation time rather than real time or frame count.
 export function climate(elapsed:number):Weather{
  const t=((elapsed%CYCLE)+CYCLE)%CYCLE,day=Math.floor(t/DAY_SECONDS),phase=t%DAY_SECONDS;
  const hour=(10+phase/DAY_SECONDS*24)%24, sunHeight=Math.sin((hour-6)/24*TAU);
- const start=[375,550,270,615,385,515,310,660][day],duration=[49,67,38,54,62,46,58,43][day];
+ const start=[375,550,270,615,135,515,310,660][day],duration=[49,67,38,54,62,46,58,43][day];
  const p=phase-start, rain=smooth(p,0,7)*(1-smooth(p,duration-10,duration)), wet=smooth(p,0,15)*(1-smooth(p,duration,duration+180));
  const storm=day%3===1&&p>=0&&p<duration, strike=storm?Math.min(Math.abs(p-19),Math.abs(p-44)):200;
  const lightning=storm?Math.max(0,1-strike/.19)*.56:0;
@@ -23,7 +24,7 @@ export function climate(elapsed:number):Weather{
  return {rain,wet,storm,lightning,thunder,day,hour,moon:(1-Math.cos(day/8*TAU))/2,daylight:smooth(sunHeight,-.13,.24),sunHeight};
 }
 const rand=(n:number)=>{const a=Math.sin(n*79.319+2.17)*43758.5453;return a-Math.floor(a);};
-const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xf2f9ff);
+const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorStorm=new T.Color(0x303a4b),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xf2f9ff);
 const skyDir=(az:number,el:number,r=1)=>new T.Vector3(Math.cos(az)*Math.cos(el)*r,Math.sin(el)*r,Math.sin(az)*Math.cos(el)*r);
 function hallAt(x:number,z:number){return x>=HALL.minX&&x<HALL.maxX&&z>=HALL.minZ&&z<=HALL.maxZ;}
 function zoneAt(x:number,z:number){if(hallAt(x,z))return 0;for(let i=0;i<sectors.length;i++){const s=sectors[i];for(const r of [s.lot,s.road])if(x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)return i+1;}return x<27?1:x<49?2:3;}
@@ -33,7 +34,7 @@ export class Atmosphere{
  weather=climate(0);elapsed=0;
  readonly sky=new T.Group();readonly cloudModels:T.Group[]=[];
  readonly lamps:Lamp[]=[];
- private lightOwners:(Lamp|undefined)[]=[];private previousElapsed:number|undefined;
+ private lightOwners:(Lamp|undefined)[]=[];private previousElapsed:number|undefined;private previousOverride:QAWeather='auto';
  readonly pool:T.PointLight[]=[];
  readonly puddles:T.Mesh[]=[];
  private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
@@ -44,7 +45,7 @@ export class Atmosphere{
  private readonly puddleMat=new T.MeshBasicMaterial({color:0x607a88,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  private lightStrengths=[1,1,1,1];private access=[true,false,false,false];private lastMoon=-1;private lastThunder=0;
  private localBrightness=1;private outside=false;private view=new T.Vector3();private readonly skyColor=new T.Color();private readonly daylightColor=new T.Color();
- constructor(private scene:T.Scene,private dome:T.Mesh|null,private hemisphere:T.HemisphereLight,private sun:T.DirectionalLight,groups:T.Group[],private webgl:boolean){
+ constructor(private scene:T.Scene,private dome:T.Mesh|null,private hemisphere:T.HemisphereLight,private sun:T.DirectionalLight,groups:T.Group[],private webgl:boolean,remote:readonly RemoteLamp[]=[]){
   this.sky.name='Atmosphäre · wandernde Wolken und Gestirne';scene.add(this.sky);this.sky.visible=webgl;
   const cloudGeo=new T.IcosahedronGeometry(1,2);
   for(let i=0;i<12;i++){
@@ -75,14 +76,14 @@ export class Atmosphere{
    box(root,0,0,0,.21,.10,2.7,housing);const lens=new T.MeshBasicMaterial({color:0xe8f5ff});box(root,0,-.066,0,.162,.034,2.55,lens).userData.emissiveFixture=true;
    this.lamps.push({pos:new T.Vector3(x,6.32,z),area:0,lens,parent:root});
   }
-  function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3,baseY=0){
+  function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3,baseY=0,front=0){
    const root=new T.Group();root.name='Flutlichtmast '+area;root.position.set(x,baseY,z);parent.add(root);const shaft=height-baseY;
    box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,(shaft+.38)*.5,0,.15,shaft-.38,.15,poleMat);box(root,0,shaft-.05,0,1.16,.13,.21,poleMat);
    const lens=new T.MeshBasicMaterial({color:0x6d7b85});for(const side of [-1,1]){
-    const head=new T.Group();head.position.set(side*.39,shaft-.16,inward*.10);head.rotation.z=side*.15;head.rotation.x=inward*.42;root.add(head);
+    const head=new T.Group();head.position.set(side*.39,shaft-.16,(front||inward)*.10);head.rotation.z=side*.15;head.rotation.x=(front||inward)*.42;root.add(head);
     box(head,0,0,0,.64,.25,.42,housing);box(head,0,-.15,0,.51,.043,.33,lens).userData.emissiveFixture=true;
    }
-   this.lamps.push({pos:new T.Vector3(x+inward*2,height-.45,z),area,lens,parent:root});
+   this.lamps.push({pos:new T.Vector3(x+inward*2,height-.45,z+front*3),area,lens,parent:root});
   }
   for(let i=0;i<sectors.length;i++){
    const {lot}=sectors[i],root=groups[i];for(const zf of [.16,.37,.63,.84]){
@@ -96,6 +97,10 @@ export class Atmosphere{
   }
   // On the old spine, masts remain entirely behind the fence.
   for(const [a,b,z,area] of [[14,22,11.55,1],[29.3,46.4,12.8,2],[52,66.8,13.65,3]])for(const x of [a,b])flood.call(this,groups[area-1],x,z,area,0);
+  // New industrial park and remote customer buildings use roof-mounted
+  // masts on existing blocked structures, not obstacles in the loading bays.
+  // The existing six pooled local point lights are sufficient everywhere.
+  for(const l of remote)flood.call(this,l.parent,l.x,l.z,3,0,l.height??l.baseY+2.05,l.baseY,l.front);
   if(webgl)for(let i=0;i<6;i++){const l=new T.PointLight(0xe1edff,0,28,1.7);l.name='Dynamische Nahbereichsbeleuchtung';scene.add(l);this.pool.push(l);}
   // A closed radial fan shares its last vertex with its first. The old
   // 17-triangle fan painted its first sector twice, making a dark seam.
@@ -120,24 +125,28 @@ export class Atmosphere{
   if(override!=='auto'){w.rain=override==='clear'?0:1;w.wet=w.rain;w.storm=override==='storm';w.lightning=0;w.thunder=0;}
 this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position.z);this.access=[true,...unlocks];
   this.lightStrengths=keys.map(k=>1+.46*T.MathUtils.clamp(Number(levels[k])||0,0,2));
-  this.skyColor.copy(colorNight).lerp(baseSky,w.daylight).lerp(colorRain,w.rain*.72);if(w.daylight>.04&&w.daylight<.9)this.skyColor.lerp(colorDawn,(1-w.daylight)*.26);this.skyColor.lerp(colorWhite,w.lightning*.35);
-  (this.scene.background as T.Color).copy(this.skyColor);if(this.dome){(this.dome.material as T.MeshBasicMaterial).color.setRGB(.23+.77*w.daylight,.27+.73*w.daylight,.43+.57*w.daylight).lerp(colorRain,w.rain*.40);this.dome.visible=true;this.dome.position.copy(view.position);}
+  // Weather cover is separate from astronomical daylight. Rain dims the
+  // sun mildly; thunderclouds suppress most daylight, even at noon.
+  const stormCover=w.storm?w.rain:0,effectiveDay=w.daylight*(1-.38*w.rain-.45*stormCover);
+  this.skyColor.copy(colorNight).lerp(baseSky,w.daylight).lerp(colorRain,w.rain*.65*w.daylight).lerp(colorStorm,stormCover*.78*w.daylight);
+  if(w.daylight>.04&&w.daylight<.9)this.skyColor.lerp(colorDawn,(1-w.daylight)*.26*(1-w.rain));this.skyColor.lerp(colorWhite,w.lightning*.35);
+  (this.scene.background as T.Color).copy(this.skyColor);if(this.dome){(this.dome.material as T.MeshBasicMaterial).color.setRGB(.23+.77*effectiveDay,.27+.73*effectiveDay,.43+.57*effectiveDay).lerp(colorRain,w.rain*.25*w.daylight).lerp(colorStorm,stormCover*.61*w.daylight);this.dome.visible=true;this.dome.position.copy(view.position);}
   const angle=(w.hour-6)/24*TAU,sun=skyDir(0,0,1).set(Math.cos(angle),Math.sin(angle),-.28).normalize(),moon=sun.clone().negate();
-  this.sun.position.copy(sun).multiplyScalar(20);this.sun.color.set(0xffedca).lerp(warmSun,1-smooth(w.sunHeight,0,.5));this.sun.intensity=2*w.daylight*(1-w.rain*.75)+w.lightning*.65;
-  const nightBase=.32+.23*w.moon, hallBoost=this.outside?0:Math.max(.9,1.18*this.lightStrengths[0]);this.hemisphere.intensity=Math.max(hallBoost,nightBase+(2.31-nightBase)*w.daylight*(1-w.rain*.47));this.hemisphere.color.set(0xc9dcff).lerp(colorWhite,w.daylight);
+  this.sun.position.copy(sun).multiplyScalar(20);this.sun.color.set(0xffedca).lerp(warmSun,1-smooth(w.sunHeight,0,.5));this.sun.intensity=2*w.daylight*(1-.65*w.rain-.29*stormCover)+w.lightning*.65;
+  const nightBase=.32+.23*w.moon, hallBoost=this.outside?0:Math.max(.9,1.18*this.lightStrengths[0]);this.hemisphere.intensity=Math.max(hallBoost,nightBase+(2.31-nightBase)*effectiveDay)+w.lightning*.35;this.hemisphere.color.set(0xc9dcff).lerp(colorWhite,effectiveDay);
   this.sky.position.copy(view.position);this.sunDisk.position.copy(sun).multiplyScalar(54);this.sunDisk.visible=w.sunHeight>-.06&&w.rain<.75;
   this.moonDisk.position.copy(moon).multiplyScalar(54);this.moonDisk.lookAt(temp.copy(view.position));this.moonDisk.visible=w.sunHeight<.1&&w.day%8!==0&&w.rain<.8;this.bolt.visible=w.lightning>.10;this.bolt.rotation.y=w.day*1.62+(elapsed%DAY_SECONDS>575?Math.PI*.44:0);
   if(this.lastMoon!==w.day){this.lastMoon=w.day;const ctx=this.moonCanvas.getContext('2d')!;ctx.clearRect(0,0,96,96);ctx.save();ctx.beginPath();ctx.arc(48,48,43,0,TAU);ctx.clip();ctx.fillStyle='#293945';ctx.fillRect(0,0,96,96);ctx.fillStyle='#eee9ce';for(let y=5;y<91;y++){const width=Math.sqrt(Math.max(0,43**2-(y-48)**2)),edge=width*Math.cos(w.day/8*TAU);if(w.day<=4)ctx.fillRect(48+edge,y,width-edge,1);else ctx.fillRect(48-width,y,width-edge,1);}ctx.restore();this.moonTexture.needsUpdate=true;}
   for(const [i,cloud] of this.cloudModels.entries()){
    const az=i*TAU/12+elapsed*(2*TAU/CYCLE),el=.19+rand(i*13+12)*.48;cloud.position.copy(skyDir(az,el,46));cloud.rotation.y=-az+Math.PI/2;
   }
-  this.cloudMaterial.color.set(0xecefe9).lerp(cloudNight,1-w.daylight).lerp(cloudRain,w.rain*.65);this.cloudShadow.color.copy(this.cloudMaterial.color).multiplyScalar(.78);
-  const lampOn=1-smooth(w.daylight,.20,.68), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})) .sort((a,b)=>(a.d-(this.lightOwners.includes(a.l)?36:0))-(b.d-(this.lightOwners.includes(b.l)?36:0)));
+  this.cloudMaterial.color.set(0xecefe9).lerp(cloudNight,1-w.daylight).lerp(cloudRain,w.rain*.65*w.daylight).lerp(colorStorm,stormCover*.72);this.cloudShadow.color.copy(this.cloudMaterial.color).multiplyScalar(.78);
+  const lampOn=Math.max(1-smooth(effectiveDay,.18,.58),stormCover), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})).filter(x=>x.d<70**2) .sort((a,b)=>(a.d-(this.lightOwners.includes(a.l)?36:0))-(b.d-(this.lightOwners.includes(b.l)?36:0)));
   for(const l of this.lamps){const on=l.area===0?1:lampOn; l.lens.color.set(0x57616d).lerp(lampWhite,on);}
   // The six real lights are re-used with stable ownership. Switching the
   // nearest set used to teleport a luminous point light while walking.
   // Fade old lights to zero before relocation, then fade the new source up.
-  const dt=this.previousElapsed===undefined?1:Math.min(.04,Math.max(0,(elapsed-this.previousElapsed+CYCLE)%CYCLE));this.previousElapsed=elapsed;
+  const dt=this.previousElapsed===undefined||override!==this.previousOverride?1:Math.min(.04,Math.max(0,(elapsed-this.previousElapsed+CYCLE)%CYCLE));this.previousElapsed=elapsed;this.previousOverride=override;
   const desired=local.slice(0,this.pool.length).map(x=>x.l);
   for(let i=0;i<this.pool.length;i++){
    const p=this.pool[i],old=this.lightOwners[i];
@@ -152,7 +161,8 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
    const l=this.lightOwners[i]!,target=(l.area===0?7:lampOn*35)*this.lightStrengths[l.area];
    p.intensity=T.MathUtils.lerp(p.intensity,target,Math.min(1,dt*7));
   }
-  this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*w.daylight+lampOn*.13*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*w.daylight+.10*this.lightStrengths[0])+w.lightning*.24,.35,1.08);
+  const localLamp=local.length?1-smooth(Math.sqrt(local[0].d),14,42):0;
+  this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*effectiveDay+lampOn*.13*localLamp*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*effectiveDay+.10*this.lightStrengths[0])+w.lightning*.24,.30,1.08);
   this.puddleMat.opacity=w.wet*.68;for(const m of this.puddles)m.visible=w.wet>.02;
   this.lines.visible=this.webgl&&this.outside&&w.rain>.02;this.rainMat.opacity=w.rain*.50;
   if(this.lines.visible){const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute;for(let i=0;i<150;i++){const x=view.position.x+(rand(i*23+3)-.5)*23,z=view.position.z+(rand(i*43+19)-.5)*23,y=((rand(i+19)*15-elapsed*11)%15+15)%15;a.setXYZ(i*2,x,y,z);a.setXYZ(i*2+1,x-.10,y+.54,z+.045);}a.needsUpdate=true;}

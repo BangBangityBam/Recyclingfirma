@@ -26,6 +26,7 @@ const wreck={jobId:'wreck-1',kind:'wreck',vehicle:'tow'};
 assert(!f.startLoad({...wreck,vehicle:'flatbed'}));assert(!f.startLoad(wreck,none));assert(!f.cargo);
 assert(f.startLoad(wreck,all));assert.equal(f.phase,'loading');assert(!f.enter({x:-1.5,z:-2}));assert(!f.startLoad(wreck));
 const car=f.model.children.at(-1),ground=car.position.z;
+const wreckMesh=car.children.find(o=>o.name.includes('car-wreck-sedan'));assert(wreckMesh&&Math.abs(wreckMesh.rotation.y-Math.PI/2)<1e-8,'actual wreck has the canonical X length rotated onto deck Z');assert(wreckMesh.scale.x>wreckMesh.scale.z*2);assert(!car.children.some(o=>o.isGroup),'no duplicate separate wheels on complete wreck model');
 for(let i=0;i<10;i++)f.update(.1,1,1,all);
 assert.equal(f.phase,'loading');assert.equal(f.speed,0);assert.equal(f.model.position.z,0);
 assert.equal(f.serialize().cargo,null,'interrupted loading rolls back load');

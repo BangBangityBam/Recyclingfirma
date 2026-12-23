@@ -57,7 +57,7 @@ export function faceGeometry(boxes:readonly StaticBox[],faces:ReadonlyMap<number
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(indices);
  if(inverse)g.applyMatrix4(inverse);g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
-const trimmedPaint=new T.MeshLambertMaterial({vertexColors:true});
+const trimmedPaint=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
 export function stableBoxBatch(root:T.Object3D,cube:T.BoxGeometry,boxes:readonly StaticBox[],name:string){
  const result=stableBoxFaces(boxes),original=boxes.filter((_,i)=>!result.changed.has(i));
  if(original.length){const inst=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),original.length);inst.name=name;original.forEach((b,i)=>{inst.setMatrixAt(i,b.matrix);inst.setColorAt(i,b.color);});inst.computeBoundingSphere();root.add(inst);}

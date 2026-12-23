@@ -3,7 +3,7 @@
 import type * as T from 'three';
 import type {Rect} from './campus';
 import {parkSurface,parkBlocked} from './empire-campus';
-import {industrialFacade,type BuildingForm} from './park-detail';
+import {industrialFacade,pitchedRoof,splitMarking,details,type BuildingForm} from './park-detail';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
 import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
@@ -100,8 +100,27 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
    // Actual physical collider is installed by fitObstacles, with exactly
    // the same footprint/height as this visible simple shell.
    const form:BuildingForm=site.id==='residential'?'residential':site.id==='supermarket'?'market':site.id==='farm'?'farm':site.id==='workshop'?'workshop':site.id==='logistics'||site.id==='satellite'?'logistics':'production';
-   industrialFacade(root,box,b,form,b.color,webgl,site.z<site.roadZ?1:-1);
+   const gable=form==='residential'||form==='farm';
+   const eave=gable?b.h-Math.min(1.45,b.h*.28):b.h;
+   industrialFacade(root,box,{...b,h:eave},form,b.color,webgl,site.z<site.roadZ?1:-1);
+   if(gable)pitchedRoof(root,b,eave,form==='residential'?0x985e48:0x7e6b50);
   }
+  // The destination is more than a uniformly coloured rectangle: a
+  // paved, recognisable access path meets the real collection bay, and
+  // concrete walk strips follow the building frontage. All are flush art.
+  const approachSide=Math.sign(site.roadZ-site.z),yardArt=details(root,box,'Kundenhof · Zufahrt und Gehwege',site.x,site.z,webgl,p=>{
+   if(approachSide){
+    p(0,.004,approachSide*13.5,11.8,.006,17,0x69777b);
+    for(const side of [-1,1])p(side*5.58,.010,approachSide*13.5,.11,.012,16.8,0xbec8bf);
+   }
+   for(const b of site.buildings){const front=site.z<site.roadZ?1:-1;
+    p(b.x-site.x,.004,b.z-site.z+front*(b.d/2+1.05),b.w-.15,.006,2.1,0xbac0b7);
+   }
+   if(site.id==='residential'||site.id==='farm')for(const side of [-1,1])p(side*23.5,.004,approachSide*12.5,5.8,.006,12.5,site.id==='farm'?0x9b9a74:0x8f9d7c);
+   else if(site.id==='supermarket'||site.id==='workshop'||site.id==='tradepark'){
+    for(const side of [-1,1])for(let k=0;k<3;k++){const x=side*(8.6+k*3.0);p(x,.010,approachSide*15,.12,.012,4.7,0xd2cdbb);}
+   }
+  });for(const m of yardArt.children)m.userData.shell=true;
   // A clearly painted collection bay, entirely free of solid objects.
   for(const side of [-1,1]){
    box(root,site.x+side*3.5,.007,site.z,.12,.014,8,0xf2d475);
@@ -126,6 +145,29 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
  // Satellite receiving desk and marked physical storage racks.
  const desk=SATELLITE_PANEL;box(root,desk.x,.79,desk.z,desk.w,desk.h,desk.d,0x536d73);box(root,desk.x,1.37,desk.z-.325,.63,.29,.02,0x75aaac);
  for(const r of SATELLITE_RACKS){box(root,r.x,.22,r.z,r.w,.44,r.d,0x544b36);box(root,r.x,1.32,r.z,r.w,1.76,r.d,0x687f80);for(const x of [-2.85,0,2.85])box(root,r.x+x,1.32,r.z,r.w*.035,1.76,r.d+.02,0xb9a070);}
+ // Real shoulder stripes along both main roads. Clip around every actual
+ // access and both ring intersections, so the painted edges never cross a turn.
+ for(const r of roadRects){
+  const horizontal=r.w>r.d,len=horizontal?r.w:r.d,centerX=r.x+r.w/2,centerZ=r.z+r.d/2;
+  if(horizontal){
+   const from=r.x+1,to=r.x+r.w-1,branchGaps=CUSTOMER_SITES.filter(s=>s.roadZ===centerZ&&s.access).map(s=>[s.x-7.2,s.x+7.2] as const);
+   const gaps=[...branchGaps,...[CUSTOMER_RING.west,CUSTOMER_RING.east].map(x=>[x-7.2,x+7.2] as const)];
+   details(root,box,'Straße · Seitenmarkierung',centerX,centerZ,webgl,p=>{for(const [a,b] of splitMarking(from,to,gaps))for(const side of [-1,1])p((a+b)/2-centerX,.010,side*(r.d/2-.45),b-a,.016,.14,0xcbd0c4);});
+  }else if(r.d>=12){
+   details(root,box,'Zufahrt · Seitenmarkierung',centerX,centerZ,webgl,p=>{for(const side of [-1,1])p(side*(r.w/2-.45),.010,0,.14,.016,len-2,0xcbd0c4);});
+  }
+ }
+ // Roadside reflector posts create a legible speed reference without
+ // placing any object on a drivable lane or inside an existing customer lot.
+ // Each group is spatially bounded so distant details do not cost draw calls.
+ for(const r of roadRects){const horizontal=r.w>r.d,len=horizontal?r.w:r.d;
+  for(let start=8;start<len-4;start+=112){const end=Math.min(start+112,len-4),cx=horizontal?r.x+(start+end)/2:r.x+r.w/2,cz=horizontal?r.z+r.d/2:r.z+(start+end)/2;
+   const posts:{x:number;z:number}[]=[];
+   for(let t=start;t<end;t+=28)for(const side of [-1,1]){const x=horizontal?r.x+t:r.x+r.w/2+side*(r.w/2+.83),z=horizontal?r.z+r.d/2+side*(r.d/2+.83):r.z+t;
+    if(onSurface(x,z)||onSurface(x+.45,z)||onSurface(x-.45,z)||onSurface(x,z+.45)||onSurface(x,z-.45))continue;posts.push({x,z});}
+   if(posts.length)details(root,box,'Straßenrand · Leitpfosten',cx,cz,webgl,p=>{for(const q of posts){p(q.x-cx,.43,q.z-cz,.17,.85,.17,0xd7d9d1);p(q.x-cx,.68,q.z-cz,.18,.21,.18,0x3f5054);p(q.x-cx,.70,q.z-cz,.19,.08,.19,0xe6d3a2);}});
+  }
+ }
  // Sparse dashed centreline, no per-frame animated art.
  for(let x=229;x<CUSTOMER_RING.east-4;x+=12){if(x>logistics.x-5&&x<logistics.x+logistics.w+5||[CUSTOMER_RING.west,CUSTOMER_RING.east].some(b=>Math.abs(x-b)<9))continue;
   box(root,x,.007,FACTORY_EXIT.z,4,.014,.12,0xd7d5c4);

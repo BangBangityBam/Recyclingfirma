@@ -111,9 +111,10 @@ function cargoArt(kind:RoadCargoKind){
  const group=new T.Group(),black=0x343d40;
  if(kind==='car'||kind==='wreck'){
   const w=1.59,len=3.62,color=kind==='wreck'?0x8c6b4e:0x467f98;
-  factoryModel(group,'car-wreck-sedan',0,.12,0,w,.98,len,Math.PI,color);
-  // The wheel datum stays identical to the loading ramp's support model.
-  for(const side of [-1,1])for(const z of [-1.12,1.12])wheel(group,side*.74,z,.31,false);
+  // Kenney's canonical wreck extends along X and already contains wheels.
+  // Rotate into the road deck's Z axis instead of stretching it sideways
+  // or drawing a second overlapping wheel set. Original cargo envelope.
+  factoryModel(group,'car-wreck-sedan',0,.007,0,len,1.04,w,Math.PI/2,color);
   if(kind==='wreck'){
    box(group,-.28,.63,-1.33,.88,.14,.78,0xa47949).rotation.y=.29;
    box(group,.34,.44,1.62,.86,.19,.35,black).rotation.x=.17;
@@ -144,10 +145,8 @@ function cargoArt(kind:RoadCargoKind){
   for(const side of [-1,1]){box(group,side*.93,.54,0,.12,.84,2.48,0x687678);box(group,0,.54,side*1.18,1.82,.84,.12,0x687678);}
   for(let n=0;n<18;n++){const x=(n%3-1)*.52,z=(Math.floor(n/3)%3-1)*.66,y=.35+Math.floor(n/9)*.29;box(group,x,y,z,.46,.26,.53,n%3===0?0xa69886:0x878782).rotation.y=(n%5-.2)*.11;}
  }else{
-  box(group,0,.39,0,1.72,.70,2.27,0x92725a);
-  box(group,0,.88,-.83,1.72,.94,.55,0xa1866c);
-  for(const sign of [-1,1])box(group,sign*.79,.66,.18,.25,.79,1.57,0x9a7c65);
-  box(group,0,.82,1.58,1.65,1.63,.48,0xb28f65);
+  // The bulky pickup is a real sofa, rotated to fit the existing deck.
+  factoryModel(group,'furniture-sofa',0,.007,0,2.15,1.46,1.59,Math.PI/2,0x92725a);
  }
  return group;
 }
