@@ -98,7 +98,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    // Explicitly exercise the supported legacy-placement fallback; the
    // new production-layout regression exercises default migrated sites.
    const key=search.includes('playtest=1')?'recyclinghalle-playtest-01':'recyclinghalle-01';
-   const raw=storage.get(key);if(raw){const save=JSON.parse(raw);if(!save.productionLayout){save.productionLayout={depot:false,bulk:false,industry:false};storage.set(key,JSON.stringify(save));}}
+   const raw=storage.get(key);if(raw){const save=JSON.parse(raw);if(!save.productionLayout){save.productionLayout={depot:false,bulk:false,industry:false};if(!save.rampLayout)save.rampLayout=Array(9).fill(false);storage.set(key,JSON.stringify(save));}}
   }
   const dom=new Map(), queue=[], inputEvents=new Map();
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(['--frame-time','--empire-campus'].includes(process.argv[2])&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};

@@ -28,7 +28,7 @@ export const storageZones:StorageZone[]=sectors.flatMap(sector=>{
   [.22,.42,4.1,4.4],[.22,.58,4.1,4.4],[.38,.42,4.1,4.4],[.38,.58,4.1,4.4],
   [.62,.42,4.1,4.4],[.62,.58,4.1,4.4],[.78,.18,4.1,4.4],[.78,.82,4.1,4.4]
  ] as const;
- return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]})).filter((_,idx)=>[0,1,2,3,4,5,6,7,12,15,16,19].includes(idx)&&!(sector.key==='industry'&&idx===12));
+ return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]})).filter((_,idx)=>[0,1,2,3,4,5,6,7,12,15,16,19].includes(idx)&&!(sector.key==='industry'&&idx===12)&&!(sector.key==='yard'&&idx===2)&&!(sector.key==='depot'&&idx===12));
 });
 export const storageFootprints:StorageFootprint[]=[];
 const cube=new T.BoxGeometry(1,1,1);

@@ -1,3 +1,4 @@
+import {RAMP_SITES} from './ramp-layout';
 // The original gate road remains the spine of the site. Each side road joins
 // one yard only, so a saved vehicle cannot bypass a locked gate.
 export type Rect={x:number,z:number,w:number,d:number};
@@ -40,11 +41,22 @@ export const districts=sectors.map(s=>{
   islands.push({x:x+w*u-7,z:z+d*v-5,w:14,d:10});
  }
  const docks=[{x:x+w*.5,z:z+d*.18},{x:x+w*.5,z:z+d*.82},{x:x+w*.85,z:z+d*.5}]
-  .map((p,i)=>({...p,label:s.code+(i+1),sector:s}));
+  .map((p,i)=>{const n=RAMP_SITES[(s.code.charCodeAt(0)-65)*3+i];return {x:n.x as number,z:n.z as number,roadZ:n.roadZ as number,legacyX:p.x,legacyZ:p.z,relocated:true,label:s.code+(i+1),sector:s};});
  return {s,islands,docks,edges:walls(s)};
 });
 export const docks=districts.flatMap(d=>d.docks);
 export type Dock=typeof docks[number];
+// Set before building any geometry. Keep each Dock reference stable so
+// lines, work animations, paddocks, collision, map and QA agree.
+export function dockStop(d:Dock):Point{return {x:d.x,z:d.relocated?d.z+Math.sign(d.roadZ-d.z)*2.6:d.z};}
+export function configureDocks(layout:readonly boolean[]){
+ for(const [i,d] of docks.entries()){
+  const n=RAMP_SITES[i];d.relocated=layout[i]!==false;
+  d.x=d.relocated?n.x:d.legacyX;d.z=d.relocated?n.z:d.legacyZ;
+  d.roadZ=d.relocated?n.roadZ:d.legacyZ;
+ }
+}
+
 export function campusSpace(x:number,z:number,margin:number,yard:boolean,depot:boolean,industry:boolean){
  const district=districts.find(({s})=>contains(s.lot,x,z)||contains(s.road,x,z));
  if(!district)return null;

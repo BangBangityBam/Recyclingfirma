@@ -130,13 +130,26 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
    const X=p.x-3.5+j*.69,Z=p.z+side*3;
    poly('dock-stripe',cream,X,Z,X+.30,Z,X+.62,Z-side*.48,X+.32,Z-side*.48);
   }
-  const angle=p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0,c=Math.cos(angle),a=Math.sin(angle);
+  const angle=p.relocated?(p.roadZ>p.z?0:Math.PI):p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0,c=Math.cos(angle),a=Math.sin(angle);
   const local=(kind:string,color:string,...pts:number[])=>{
    const out:number[]=[];for(let i=0;i<pts.length;i+=2)out.push(p.x+pts[i]*c-pts[i+1]*a,p.z+pts[i]*a+pts[i+1]*c);
    poly(kind,color,...out);
   };
-  local('dock-approach',accent,-1.25,3.34,1.25,3.34,1.25,7.55,-1.25,7.55);
-  for(const u of [4.1,5.45,6.80])local('dock-arrow',white,-.76,u+.55,0,u,.76,u+.55,.76,u+.93,0,u+.44,-.76,u+.93);
+  if(p.relocated){
+   // Park outside the central stock grid, aligned with the real
+   // approach. These are flush paint, not a collision or a raised ramp.
+   for(const x of [-1.30,1.30])local('dock-stop',cream,x-.045,1.45,x+.045,1.45,x+.045,3.32,x-.045,3.32);
+   local('dock-stop',cream,-1.30,3.28,1.30,3.28,1.30,3.38,-1.30,3.38);
+   const end=Math.max(3.34,Math.abs(p.roadZ-p.z)-3.55);
+   if(end>3.34){
+    local('dock-approach','#798f8b',-2.7,3.34,2.7,3.34,2.7,end,-2.7,end);
+    for(const side of [-1,1]){const X=side*2.6;local('dock-edge',white,X-.05,3.34,X+.05,3.34,X+.05,end,X-.05,end);}
+    const u=(3.34+end)/2;local('dock-arrow',white,-.62,u+.28,0,u-.5,.62,u+.28,.62,u+.57,0,u+.02,-.62,u+.57);
+   }
+  }else{
+   local('dock-approach',accent,-1.25,3.34,1.25,3.34,1.25,7.55,-1.25,7.55);
+   for(const u of [4.1,5.45,6.80])local('dock-arrow',white,-.76,u+.55,0,u,.76,u+.55,.76,u+.93,0,u+.44,-.76,u+.93);
+  }
  }
  return marks;
 }
@@ -149,7 +162,7 @@ export function paving(root:T.Group,s:Sector,islands:Rect[],docks:Dock[],webgl:b
   for(const mark of plan){const p=mark.points;g.fillStyle=mark.paint;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill();}
   for(let i=0;i<3200;i++){g.fillStyle=i%2?'#15203119':'#ffffff18';g.fillRect(x+(i*13.5673)%w,z+(i*2.2741)%d,.10,.08);}
   // Keep dock codes readable in WebGL, as fixed paint on the floor.
-  for(const p of docks){g.save();g.translate(p.x,p.z);g.rotate(p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0);g.fillStyle=white;g.font='bold 1.1px sans-serif';g.textAlign='center';g.fillText(p.label,0,3.04);g.restore();}
+  for(const p of docks){g.save();g.translate(p.x,p.z);g.rotate(p.relocated?(p.roadZ>p.z?0:Math.PI):p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0);g.fillStyle=white;g.font='bold 1.1px sans-serif';g.textAlign='center';g.fillText(p.label,0,3.04);g.restore();}
   for(const bay of storageZones.filter(b=>b.sector===s)){g.fillStyle=white;g.font='bold .24px sans-serif';g.textAlign='center';g.fillText(bay.id+' · '+bay.title,bay.x,bay.z-bay.d/2+.49,Math.min(bay.w-.18,2.6));}
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   mat=new T.MeshLambertMaterial({map,color:0xbfbfbf});

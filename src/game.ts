@@ -29,6 +29,7 @@ import {Works,goods,recipes} from './works';
 import {worksScreen} from './works-ui';
 import {drawPlan} from './yard-plan';
 import {LOGISTICS_BAYS,logisticsSlot,inLogisticsBay,logisticsStockNear} from './yard-logistics';
+import {rampConflict} from './ramp-layout';
 import {DEPOT_PRODUCTION,DEPOT_LEGACY,BULK_PRODUCTION,BULK_LEGACY,C_METAL,C_RESIDUE,C_BULK,C_SERVICES,INDUSTRY_NEW,INDUSTRY_OLD,depotConflict,bulkConflict,industryConflict} from './production-yards';
 import {depotRampWait,industryRampWait,lines,lineFor,stages,insidePad,type Line} from './yard-lines';
 import {siteMap} from './site-map';
@@ -45,7 +46,7 @@ import {storageFootprints,compactStorageFootprints,buildCompactStorage} from './
 import {dockStatus} from './dock-status';
 import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
-import {districts,docks,sectorAt,type Dock} from './campus';
+import {districts,docks,configureDocks,dockStop,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
 import {wayfindingSign,laneDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
@@ -99,6 +100,7 @@ const SAVE=saveBase+(layoutPreview?'-v102-layout':isolatedPreview?'-v100-preview
 let save={...defaultSave,...(PLAYTEST?{cash:1000,beltKits:12,...testUnlocks}:{})};
 let works=new Works(PLAYTEST?{stock:[12,12,9,0,0,0,0],owned:31}:undefined);
 let previousShift:Shift|null=null;
+let priorRamps:boolean[]|undefined,rampBackupPending:string|null=null;
 let priorProduction:{depot:boolean,bulk:boolean,industry?:boolean}|undefined;
 let industryBackupPending:string|null=null;
 let productionBackupPending:string|null=null;
@@ -132,6 +134,8 @@ try{
   if(read.works)works=new Works(read.works);
   if(PLAYTEST)works.owned=31;
   previousShift=shiftFrom(read.shift);
+  if(Array.isArray(read.rampLayout)&&read.rampLayout.length===9&&read.rampLayout.every((v:unknown)=>typeof v==='boolean'))priorRamps=read.rampLayout;
+  else if(original&&!localStorage.getItem(SAVE+'-v102.7-ramp-backup'))rampBackupPending=original;
   if(read.productionLayout&&typeof read.productionLayout.depot==='boolean'&&typeof read.productionLayout.bulk==='boolean')priorProduction=read.productionLayout;
   else if(original&&!localStorage.getItem(SAVE+'-v102.5-production-backup'))productionBackupPending=original;
   if(typeof priorProduction?.industry!=='boolean'&&original&&!localStorage.getItem(SAVE+'-v102.6-industry-backup'))industryBackupPending=original;
@@ -141,6 +145,7 @@ try{
   previousInventory=read.toolInventory;previousTrap=read.placedTrap;trackedAchievement=validTrackedAchievement(read.trackedAchievement);
  }
 }catch{}
+const rampLayout=priorRamps??docks.map((_,i)=>!rampConflict(i,previousShift));configureDocks(rampLayout);
 const productionLayout={depot:priorProduction?.depot??!depotConflict(previousShift),bulk:priorProduction?.bulk??!bulkConflict(previousShift),industry:priorProduction?.industry??!industryConflict(previousShift)};
 const cSite=productionLayout.industry?INDUSTRY_NEW:INDUSTRY_OLD;
 const STEEL_BAY={...cSite.steel,minX:cSite.steel.x-1.5,maxX:cSite.steel.x+1.5,minZ:cSite.steel.z-1.6,maxZ:cSite.steel.z+1.6};
@@ -154,10 +159,11 @@ function persist(){
  try{
   if(legacyBackupPending){localStorage.setItem(SAVE+'-v100.26-backup',legacyBackupPending);legacyBackupPending=null;}
   if(layoutBackupPending){localStorage.setItem(SAVE+'-v101-layout-backup',layoutBackupPending);layoutBackupPending=null;}
+  if(rampBackupPending){localStorage.setItem(SAVE+'-v102.7-ramp-backup',rampBackupPending);rampBackupPending=null;}
   if(industryBackupPending){localStorage.setItem(SAVE+'-v102.6-industry-backup',industryBackupPending);industryBackupPending=null;}
   if(productionBackupPending){localStorage.setItem(SAVE+'-v102.5-production-backup',productionBackupPending);productionBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
-  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,productionLayout,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
+  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
  }catch{
   q('saveError').hidden=false;
@@ -1461,7 +1467,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.7-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.8-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2017,7 +2023,7 @@ const PARK_SPEED=.30;
 const parkedForFreight=()=>Math.abs(utility.speed)<=PARK_SPEED;
 const ordinaryFreight=(s:Scrap)=>s.material!=='plastic'&&s.material!=='bulk';
 const loadInReach=(s:Scrap)=>s.mode==='loose'&&!s.gone&&ordinaryFreight(s)&&
- Math.hypot(s.body.position.x-utility.model.position.x,s.body.position.z-utility.model.position.z)<3.45;
+ Math.hypot(s.body.position.x-utility.model.position.x,s.body.position.z-utility.model.position.z)<(padAt(utility.model.position)?.relocated?3.65:3.45);
 const depotClear=(x:number,z:number)=>!save.depotPress||Math.abs(x-depotMachine.x)>1.23||Math.abs(z-depotMachine.z)>.84;
 const vanSpace=(x:number,z:number)=>obstacles.allows(x,z,.12,utility.model.position,utility.model)&&bulkPile.height(x,z)<.16&&yardInside(x,z,!!save.yard,.12,!!save.depot,!!save.industry)&&beltClear(x,z)&&depotClear(x,z)&&
  !((Math.abs(x)<1.29+save.size*.275&&Math.abs(z+6.2)<1.05+save.size*.18)||
@@ -5024,7 +5030,7 @@ function transportTarget(){
  }
  if(area&&!metal&&!paper){
   const pad=docks.filter(p=>p.sector===area).sort((a,b)=>Math.hypot(a.x-pos.x,a.z-pos.z)-Math.hypot(b.x-pos.x,b.z-pos.z))[0];
-  return {name:'Rampe '+pad.label,x:pad.x,z:pad.z,ready:padAt(pos)===pad,action:'Laden'};
+  const stop=dockStop(pad);return {name:'Rampe '+pad.label,x:stop.x,z:stop.z,ready:pad.relocated?Math.hypot(pos.x-stop.x,pos.z-stop.z)<1.35:padAt(pos)===pad,action:'Laden'};
  }
  const hallPress={name:'Hallenpresse',x:0,z:-3.8,ready:vanDock(pressPos,3.15),action:'Abladen'};
  const lagerPress={name:'Lagerpresse',x:depotDock.x,z:depotDock.z,ready:vanDock(depotDock,1.9),action:'Abladen'};
@@ -5698,6 +5704,7 @@ function resumeShift(data:Shift){
  const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]);
  for(const [i,row] of data.items.entries()){
   let [owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]=row;
+  if(!priorRamps&&owner==='loose'&&type<8){const d=docks.find(d=>d.relocated&&Math.abs(x-d.legacyX)<2.17&&Math.abs(z-d.legacyZ)<2.04&&y>=-.1&&y<1.4);if(d){x+=d.x-d.legacyX;z+=d.z-d.legacyZ;}}
   if(productionLayout.industry&&typeof priorProduction?.industry!=='boolean'&&owner==='loose'&&isWreck(type)&&Math.hypot(x-INDUSTRY_OLD.car.x,z-INDUSTRY_OLD.car.z)<.92){x+=INDUSTRY_NEW.car.x-INDUSTRY_OLD.car.x;z+=INDUSTRY_NEW.car.z-INDUSTRY_OLD.car.z;}
   if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
