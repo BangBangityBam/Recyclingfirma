@@ -15,14 +15,14 @@ export function shiftFrom(value:unknown):Shift|null{
  if(!value||typeof value!=='object')return null;
  const s=value as Partial<Shift>;
  if(s.v!==1||!Array.isArray(s.items)||s.items.length>STREAM_LIMIT)return null;
- const validPose=(p:unknown):p is Pose=>Array.isArray(p)&&p.length===3&&p.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<1000);
+ const validPose=(p:unknown):p is Pose=>Array.isArray(p)&&p.length===3&&p.every((n,i)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<(i===0?1600:1000));
  if(!validPose(s.player)||!validPose(s.cart)||!validPose(s.utility))return null;
  const rows:ItemRow[]=[],roofRows:number[]=[],autoRows:number[]=[],forkRows:number[]=[],builtRows:number[]=[];
  const forks=new Set(Array.isArray(s.forkRows)?s.forkRows.filter(Number.isSafeInteger):[]);
  const own=new Set(Array.isArray(s.builtRows)?s.builtRows.filter(Number.isSafeInteger):[]);
  const flags=new Set(Array.isArray(s.autoRows)?s.autoRows.filter(Number.isSafeInteger):[]);
  for(const [i,p] of s.items.entries()){
-  const valid=Array.isArray(p)&&(p.length===5||(p.length===6&&((p[0]==='hand'&&(p[5]===0||p[5]===1))||(p[0]==='collector'&&Number.isInteger(p[5])&&p[5]>=0&&p[5]<5)))||((p.length===8||p.length===12||p.length===15)&&p[0]==='loose'))&&OWNERS.includes(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<=13&&p.slice(2).every((n,j)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=(j===0||j===2?250:95));
+  const valid=Array.isArray(p)&&(p.length===5||(p.length===6&&((p[0]==='hand'&&(p[5]===0||p[5]===1))||(p[0]==='collector'&&Number.isInteger(p[5])&&p[5]>=0&&p[5]<5)))||((p.length===8||p.length===12||p.length===15)&&p[0]==='loose'))&&OWNERS.includes(p[0])&&Number.isInteger(p[1])&&p[1]>=0&&p[1]<=13&&p.slice(2).every((n,j)=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=(j===0?1600:j===2?250:95));
   if(!valid)continue;
   if(p[0]==='loose'&&Array.isArray(s.roofRows)&&s.roofRows.includes(i))roofRows.push(rows.length);
   if(flags.has(i))autoRows.push(rows.length);

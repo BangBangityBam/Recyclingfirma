@@ -27,7 +27,7 @@ export class VehicleCameras{
   if(p.head){target.x=T.MathUtils.lerp(target.x,p.head.x,.27);target.z=T.MathUtils.lerp(target.z,p.head.z,.27);}
   const heading=p.heading+(this.mode==='orbit'?this.azimuth:0);
   const elevation=this.mode==='orbit'?this.elevation:rig?.51:.36;
-  const distance=(rig?7.4+reach*.40:5.6)+(this.mode==='orbit'?this.zoomOffset:0);
+  const distance=(rig?7.4+reach*.40:Math.max(5.6,(p.vehicleLength??0)*1.05))+(this.mode==='orbit'?this.zoomOffset:0);
   const candidate=(angle:number,tilt:number)=>{
    const horizontal=distance*Math.cos(tilt);
    const desired=target.clone().add(new T.Vector3(Math.sin(angle)*horizontal,Math.sin(tilt)*distance,Math.cos(angle)*horizontal));

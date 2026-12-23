@@ -1,4 +1,5 @@
 import {campusSpace} from './campus';
+import {outsideSpace} from './customer-world';
 import {SOFA_KIND,bulkBit} from './bulk-haul';
 import {HALL} from './hall';
 export const GATE_X=10.35, GATE_Z=6.85, GATE_MIN=4.25, GATE_MAX=9.45;
@@ -26,6 +27,7 @@ export const jobs=[
  {name:'Gewerbeauftrag: Metall und Sperrgut',metal:8,paper:0,bonus:48,mix:[0,1,2,0,1,2,0,1]}
 ] as const;
 export const yardInside=(x:number,z:number,unlocked:boolean,margin=0,depot=false,industry=false)=>{
+ const external=outsideSpace(x,z,margin);if(external!==null)return unlocked&&depot&&industry&&external;
  if(x>=11&&(z<=2.35+margin||z>=10.9-margin||x>=73-margin)){
   const space=campusSpace(x,z,margin,unlocked,depot,industry);
   if(space!==null)return space;

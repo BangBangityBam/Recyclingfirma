@@ -19,7 +19,7 @@ export function walls(s:Sector){
  const {x,z,w,d}=s.lot,r=s.road,rects:Rect[]=[];
  const h=(lo:number,hi:number,a:number)=>rects.push({x:lo,z:a-.15,w:hi-lo,d:.3});
  const v=(lo:number,hi:number,a:number)=>rects.push({x:a-.15,z:lo,w:.3,d:hi-lo});
- v(z,z+d,x+w);
+ if(s.key==='industry'){v(z,1.5,x+w);v(13.5,z+d,x+w);}else v(z,z+d,x+w);
  if(s.key==='industry'){
   h(x,x+w,z);h(x,x+w,z+d);
   v(z,r.z,x);v(r.z+r.d,z+d,x);

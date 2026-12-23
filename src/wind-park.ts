@@ -68,7 +68,7 @@ export function windPark(parent:T.Group){
   blades.push(part(cylinder(.27,.36,1.15),steel,0,1.04,0,theta),blade(0,4,white,theta),blade(4,5,orange,theta));
  }
  const rotor=mergeGeometries(blades);
- const units=[-16,6,28].map((z,i)=>{
+ const units=[-39,-16,28].map((z,i)=>{
   const mast=new T.Mesh(tower,paint),wheel=new T.Mesh(rotor,paint);
   mast.name='Windrad '+(i+1);wheel.name='Rotor '+(i+1);
   mast.position.set(226,0,z);wheel.position.set(-2.73,23.23,0);wheel.rotation.x=i*.7;

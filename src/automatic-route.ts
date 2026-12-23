@@ -1,0 +1,158 @@
+import * as T from 'three';
+import {outsideSpace} from './customer-world';
+import type {RoadAvailable,RoadPose} from './road-fleet';
+export const AUTO_TRUCK_SPEC={width:2.42,depth:7.45,height:3.1} as const;
+export const AUTO_TRIP_SECONDS=180;
+export type AutoRouteStatus='loading'|'outbound'|'unloading'|'returning'|'parked';
+export type AutomaticPose=RoadPose&{cargo:number;status:AutoRouteStatus;speed:number;progress:number};
+type XY={x:number;z:number};
+type Sample=XY&{distance:number};
+const clamp=(v:number,l:number,h:number)=>Math.min(h,Math.max(l,v));
+const dist=(a:XY,b:XY)=>Math.hypot(a.x-b.x,a.z-b.z);
+const lerp=(a:XY,b:XY,t:number):XY=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+const angle=(dx:number,dz:number)=>Math.atan2(-dx,-dz);
+// Build arc-length lookup once. Every corner uses a tangent quadratic turn;
+// pose geometry is independent of frame rate, save/load, or blocked time.
+function rounded(points:readonly XY[],radius=5){
+ const path:Sample[]=[];
+ const append=(p:XY)=>{const before=path.at(-1),d=before?dist(before,p):0;if(!before||d>.00001)path.push({...p,distance:(before?.distance??0)+d});};
+ append(points[0]);
+ for(let i=1;i<points.length-1;i++){
+  const a=points[i-1],b=points[i],c=points[i+1];
+  const r=Math.min(radius,dist(a,b)*.44,dist(b,c)*.44);
+  const from=lerp(b,a,r/dist(a,b)),to=lerp(b,c,r/dist(b,c));
+  append(from);
+  for(let j=1;j<=40;j++){const t=j/40;append(lerp(lerp(from,b,t),lerp(b,to,t),t));}
+ }
+ append(points.at(-1)!);
+ const length=path.at(-1)!.distance;
+ function at(d:number){
+  d=clamp(d,0,length);
+  let lo=0,hi=path.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(path[m].distance<=d)lo=m;else hi=m;}
+  const a=path[lo],b=path[hi],t=clamp((d-a.distance)/(b.distance-a.distance),0,1);
+  return lerp(a,b,t);
+ }
+ return {length,at,pose(d:number){const p=at(d),a=at(d-.10),b=at(d+.10);return {...p,yaw:angle(b.x-a.x,b.z-a.z)};}};
+}
+const p=(x:number,z:number):XY=>({x,z});
+// North-east exit from the satellite's separate loading berth, westbound
+// lane on the main road, and a north-side logistics turnaround. The marked
+// customer bays at (1300,95) and (1180,7.5) stay available for manual work.
+const OUT=rounded([p(1290,82),p(1302.5,82),p(1302.5,4.8),p(1200,4.8),p(1200,-8),p(1174,-8)]);
+const BACK=rounded([p(1174,-8),p(1160,-8),p(1160,-1),p(1200,-1),p(1200,4.8),p(1215,4.8),p(1235,10.2),p(1297.5,10.2),p(1297.5,88),p(1283,88),p(1283,82),p(1290,82)]);
+function travel(path:typeof OUT,elapsed:number,duration:number){
+ // Smooth acceleration/braking over 2.5 seconds while preserving exact
+ // total distance. The vehicle's indicated speed is its actual derivative.
+ const ramp=2.5,t=clamp(elapsed,0,duration),v=path.length/(duration-ramp);
+ const d=t<ramp?v*t*t/(2*ramp):t>duration-ramp?path.length-v*(duration-t)**2/(2*ramp):v*(t-ramp/2);
+ const speed=t<ramp?v*t/ramp:t>duration-ramp?v*(duration-t)/ramp:v;
+ return {...path.pose(d),speed,progress:d};
+}
+export function automaticPose(remainingSeconds:number):AutomaticPose{
+ const t=AUTO_TRIP_SECONDS-clamp(Number.isFinite(remainingSeconds)?remainingSeconds:AUTO_TRIP_SECONDS,0,AUTO_TRIP_SECONDS);
+ if(t<8)return {...OUT.pose(0),speed:0,progress:0,cargo:0,status:'parked'};
+ if(t<85)return {...travel(OUT,t-8,77),cargo:0,status:'outbound'};
+ if(t<95)return {...OUT.pose(OUT.length),speed:0,progress:OUT.length,cargo:clamp((t-86)/7,0,1),status:'loading'};
+ if(t<172){const r=travel(BACK,t-95,77);return {...r,progress:OUT.length+r.progress,cargo:1,status:'returning'};}
+ return {...BACK.pose(BACK.length),speed:0,progress:OUT.length+BACK.length,cargo:clamp((180-t)/8,0,1),status:t<180?'unloading':'parked'};
+}
+function onRoad(p:RoadPose){
+ const {width:w,depth:d}=AUTO_TRUCK_SPEC,c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+ // The truck occupies a real rectangle, not just a center point. Test the
+ // corners and intermediate edge points on the actual paved union.
+ for(const x of [-w/2,0,w/2])for(const z of [-d/2,-d/4,0,d/4,d/2])
+  if(outsideSpace(p.x+x*c+z*s,p.z-x*s+z*c,.03)!==true)return false;
+ return true;
+}
+export class AutomaticRoute{
+ readonly model=new T.Group();
+ readonly spec=AUTO_TRUCK_SPEC;
+ private readonly load=new T.Group();
+ private readonly wheels:T.Group[]=[];
+ private readonly boxes:T.Mesh[]=[];
+ private readonly statusLamp:T.MeshBasicMaterial;
+ private readonly tailLamp:T.MeshBasicMaterial;
+ private lastRemaining=180;
+ private blockedValue=false;
+ constructor(scene:T.Scene){
+  scene.add(this.model);this.model.name='Automatischer Lkw';
+  const m=new Map<number,T.MeshLambertMaterial>();
+  const box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{
+   let material=m.get(color);if(!material){material=new T.MeshLambertMaterial({color});m.set(color,material);}
+   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+  };
+  const blue=0x537c82,steel=0x47565a,dark=0x2e3537;
+  box(this.model,0,.68,0,2.16,.28,7.12,dark);
+  box(this.model,0,1.18,-2.6,2.24,1.14,1.82,blue);
+  box(this.model,0,2.18,-2.6,2.24,1.12,1.82,blue);
+  box(this.model,0,2.27,-3.516,1.98,.79,.06,0x42606a);
+  for(const side of [-1,1]){
+   box(this.model,side*1.125,2.27,-2.70,.035,.79,1.15,0x42606a);
+   box(this.model,side*.72,1.02,-3.54,.43,.21,.06,0xe8e2b4);
+   for(const z of [-2.45,1.55,2.72]){
+    const axle=new T.Group();this.model.add(axle);axle.position.set(side*1.06,.45,z);
+    const rubber=new T.Mesh(new T.CylinderGeometry(.45,.45,.26,14),new T.MeshLambertMaterial({color:0x282f32}));
+    const rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.28,12),new T.MeshLambertMaterial({color:0x899393}));
+    rubber.rotation.z=Math.PI/2;rim.rotation.z=Math.PI/2;axle.add(rubber,rim);this.wheels.push(axle);
+   }
+  }
+  box(this.model,0,1.12,.74,2.24,.16,5.55,steel);
+  for(const side of [-1,1]){
+   box(this.model,side*1.06,1.44,.74,.14,.55,5.55,blue);
+   box(this.model,side*1.06,1.78,.74,.10,.10,5.55,0xd9b45c);
+  }
+  box(this.model,0,1.49,3.48,2.20,.65,.14,blue);
+  box(this.model,0,1.45,-1.98,2.2,.65,.14,blue);
+  this.model.add(this.load);
+  for(let z=0;z<5;z++)for(let x=0;x<2;x++){
+   const mesh=box(this.load,(x-.5)*.89,1.52,-1.33+z*.96,.83,.78,.87,z%2===0?0x8d9987:0xc5a164);
+   this.boxes.push(mesh);box(this.load,(x-.5)*.89,1.917,-1.33+z*.96,.13,.018,.88,0x625c4d).name='cargo-strap';
+  }
+  // A simple amber roof marker and red brake lamp indicate loading or
+  // stopped/blocked status without per-frame new geometry.
+  this.statusLamp=new T.MeshBasicMaterial({color:0xc9923d});
+  const marker=box(this.model,0,2.84,-2.6,.52,.18,.32,0xd9a245);marker.material=this.statusLamp;
+  this.tailLamp=new T.MeshBasicMaterial({color:0x963b2d});
+  for(const side of [-1,1]){const rear=box(this.model,side*.91,.95,3.53,.28,.15,.065,0x963b2d);rear.material=this.tailLamp;}
+  this.align(180,false);
+ }
+ get blocked(){return this.blockedValue;}
+ get remaining(){return this.lastRemaining;}
+ poseAt(remainingSeconds:number){return automaticPose(remainingSeconds);}
+ align(remaining:number,enabled:boolean){
+  const state=automaticPose(remaining);
+  this.lastRemaining=clamp(Number.isFinite(remaining)?remaining:180,0,180);
+  this.model.visible=!!enabled;
+  this.model.position.set(state.x,0,state.z);this.model.rotation.y=state.yaw;
+  // Cargo visibly fills and empties while stopped. Straps follow the
+  // exact parent crates, so no loose floating straps remain.
+  const count=Math.round(state.cargo*this.boxes.length);
+  for(let i=0;i<this.boxes.length;i++){this.boxes[i].visible=i<count;this.load.children[2*i+1].visible=i<count;}
+  for(const wheel of this.wheels)wheel.rotation.x=-state.progress/.45;
+  this.model.userData.status=this.blockedValue?'blocked':state.status;
+  this.model.userData.speed=this.blockedValue?0:state.speed;
+  this.model.userData.cargo=state.cargo;
+  this.statusLamp.color.setHex(this.blockedValue?0xecc454:state.speed>.01?0x588d64:0xf2af44);
+  this.tailLamp.color.setHex(state.speed<.01||this.blockedValue?0xe34b3c:0x963b2d);
+  return state;
+ }
+ canAdvance(remaining:number,dt:number,allowed:RoadAvailable=()=>true){
+  if(!Number.isFinite(remaining)||remaining<0||remaining>180||!Number.isFinite(dt)||dt<0){this.blockedValue=true;return false;}
+  if(dt===0)return true;
+  const target=Math.max(0,remaining-dt),span=remaining-target;
+  let old=automaticPose(remaining);
+  // 20 ms samples remain below roughly 0.07 m at the maximum route
+  // speed, including corners; collision callbacks ignore the truck's own
+  // proxy but test the player and other visible machinery.
+  const steps=Math.max(1,Math.ceil(span/.02));
+  for(let i=1;i<=steps;i++){
+   const pose=automaticPose(remaining-span*i/steps);
+   if(!onRoad(pose)||!allowed(pose.x,pose.z,this.spec.width,this.spec.depth,pose.yaw,old)){
+    this.blockedValue=true;return false;
+   }
+   old=pose;
+  }
+  this.blockedValue=false;return true;
+ }
+}

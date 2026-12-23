@@ -770,8 +770,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    const {x,z,w,d}=p.sector.lot;
    for(const u of [.09,.50,.91]){
     for(const t of [.14,.27,.39,.61,.73,.86]){
-     assert(g.obstacles.allows(x+w*u,z+d*t,.65,undefined),'new storage intersects painted lane');
-     assert(g.obstacles.allows(x+w*t,z+d*u,.65,undefined),'new storage intersects painted cross lane');
+     assert(g.obstacles.allows(x+w*u,z+d*t,.65,undefined),'new storage intersects painted lane '+[x+w*u,z+d*t]);
+     assert(g.obstacles.allows(x+w*t,z+d*u,.65,undefined),'new storage intersects painted cross lane '+[x+w*t,z+d*u]);
     }
    }
   }
@@ -782,7 +782,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   // Both physical job boards now face the player approaching from the lane,
   // and retain the original usable positions and interaction behavior.
   const boards=[];g.scene.traverse(o=>{if(o.name==='Festes Schild · AUFTRÄGE')boards.push(o);});
-  assert.equal(boards.length,2);
+  assert.equal(boards.length,3); // Two original boards plus the new road dispatch console.
   assert(boards.some(o=>o.position.x===13.35&&o.rotation.y===0&&o.position.z>3.45));
   assert(boards.some(o=>o.position.x===51.6&&o.rotation.y===Math.PI&&o.position.z<10.85));
   g.pos.set(13.35,0,5.18);run.face(13.35,1.16,3.45);run.byId('action').onclick();assert(run.byId('jobMenu').open);run.byId('jobBack').onclick();

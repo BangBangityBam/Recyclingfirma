@@ -479,7 +479,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
       tube(X,h+1.7,Z,1.09,.93,0xb0dd57);
      };
      if(i===2||side===(i===0?-1:1))crown(x+t,midZ+side*(d/2+3.2+seed));
-     if(side===(i===2?1:-1))crown(midX+side*(w/2+3.2+seed),z+t);
+     if(side===(i===2?1:-1)&&!(i===2&&Math.abs(z+t-7.5)<10))crown(midX+side*(w/2+3.2+seed),z+t);
     }
    }
   }
