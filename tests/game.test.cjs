@@ -1815,12 +1815,16 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  if(process.argv[2]==='--crane-traffic'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,c=g.crane;
+  // V102 relocated the crane from the old spine into C's dedicated yard.
+  // Set up this isolated traffic scenario on its real adjacent cross street.
+  c.panel.set(125,1.44,7);c.heading=-Math.PI/2;c.updateRig();g.fitObstacles();
   g.pos.set(c.panel.x,0,c.panel.z+1.88);run.face(c.panel.x,c.panel.y,c.panel.z);
   run.byId('action').onclick();assert(c.working);
-  g.utility.model.position.set(56.5,0,c.panel.z);g.utility.model.rotation.y=0;g.utility.sync();
-  g.obstacles.sync();const start=c.panel.x;
+  const start=c.panel.x,vanX=start+4.75;
+  g.utility.model.position.set(vanX,0,c.panel.z);g.utility.model.rotation.y=0;g.utility.sync();
+  g.obstacles.sync();
   g.keys.add('KeyW');run.tick(110);g.keys.clear();
-  assert(c.panel.x>start+.5&&c.panel.x<54.3,'carrier must stop before parked van: '+c.panel.x);
+  assert(c.panel.x>start+.5&&c.panel.x<vanX-2.2,'carrier must stop before parked van: '+c.panel.x);
   const stopped=c.panel.x;
   g.keys.add('KeyS');run.tick(32);g.keys.clear();assert(c.panel.x<stopped-.4,'must be able to reverse away');
   run.byId('tool').onclick();assert(c.boomMode);
