@@ -1,3 +1,5 @@
+import {UNIT_KG} from './park-warehouse';
+import {ROAD_VEHICLES as ROAD_SPEEDS} from './road-fleet';
 // Self-contained Auftragstafel extension. Does not own contracts, money or saves.
 export type ContractId=string;
 export type CustomerSite={id:string,name:string,x:number,z:number};
@@ -58,6 +60,11 @@ const css=`
 @media(max-width:400px){.customer-card,.customer-active{padding:.55rem}.customer-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.customer-marker{width:1.1rem;height:1.1rem;font-size:.65rem}.customer-buttons button{flex:1 1 auto}.customer-map{min-height:135px}}
 `;
 const node=(tag:string,cls='',text='')=>{const e=document.createElement(tag);e.className=cls;if(text)e.textContent=text;return e;};
+function estimate(o:CustomerOffer){
+ const kg=UNIT_KG[o.material as keyof typeof UNIT_KG];
+ const speed=ROAD_SPEEDS[o.vehicle as keyof typeof ROAD_SPEEDS]?.maxSpeed;
+ return [kg?('ca. '+(kg*o.amount).toLocaleString('de-DE')+' kg'):'',speed&&o.distanceKm>0?('Fahrt mind. '+Math.max(1,Math.ceil(o.distanceKm*2000/speed/60))+' min hin/zurück ohne Verladung'):''].filter(Boolean).join(' · ');
+}
 const money=(x:number)=>'$'+x.toLocaleString('de-DE',{maximumFractionDigits:0});
 const km=(x:number)=>x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' km';
 function button(label:string,action:()=>void,disabled=false,cls=''){
@@ -175,7 +182,7 @@ export class CustomerJobUI{
   for(const offer of view.offers){
    const card=node('article','customer-card'),head=node('header'),controls=node('div','customer-buttons');
    head.append(node('strong','',siteName(offer.site)),node('span','customer-value',money(offer.reward)));
-   card.append(head,node('div','customer-meta',offer.amount+' × '+info(offer)+' · '+km(offer.distanceKm)+' einfache Strecke ab Firmendepot'),node('div','customer-meta','Benötigtes Fahrzeug: '+vehicle(offer)));
+   card.append(head,node('div','customer-meta',offer.amount+' × '+info(offer)+' · '+km(offer.distanceKm)+' einfache Strecke ab Firmendepot'),node('div','customer-meta','Benötigtes Fahrzeug: '+vehicle(offer)),node('div','customer-meta',estimate(offer)));
    const locked=!!view.lockedReason||!!view.active||offer.acceptAllowed===false;
    if(locked)card.append(node('span','customer-warning',view.active?'Ein Kundenauftrag ist bereits aktiv.':offer.acceptReason??view.lockedReason??'Fahrzeug noch nicht freigeschaltet.'));
    controls.append(button(this.actions.dispatch?'Selbst fahren':'Annehmen',()=>this.invoke(()=>this.actions.accept(offer.id),'Angebot kann aktuell nicht angenommen werden.'),locked,'customer-accept'));

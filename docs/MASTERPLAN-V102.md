@@ -13,6 +13,12 @@
 - Der Testmodus behält QA-Werkzeuge und alle Freischaltungen. Ein separates Layout-Preview verwendet einen eigenen lokalen Speicher, kopiert einen vorhandenen V101-Preview-Stand einmalig; ältere Saves werden nicht geschrieben. Der exakte alte Stand bleibt zusätzlich sicherbar, bevor Migration geschrieben wird.
 - Spielstandkoordinaten für lose Teile bis in den Park erweitert. RoadFleet speichert Position und Ladung unverändert.
 
+## V102.1: Warenannahme und Materialfluss
+- Park-Grundstücke 5/6 sind nun an den echten Kundenauftrag und seine Materialbuchung angeschlossen. Alte Rücklieferorte bleiben nutzbar; die neue Wiege-/Entladebucht ist zusätzlich anfahrbar. Servicegebühr erst nach echter Entladung unverändert.
+- Fahreraufträge und eigene Touren schreiben jede bezahlte Lieferung genau einmal in den Annahmepuffer. Vom physischen Annahmepult werden Chargen ins Lager (120 Einheiten Kapazität) gebucht; vom Lagerpult werden Metall, Karton, Kunststoff und Mischschrott an die vorhandene Fertigung abgegeben. Altfahrzeug/Sperrgut bleiben für spätere Demontage reserviert. Auch diese Lagerbestände können zurück in den Annahmepuffer gestellt werden, damit es keinen Kapazitäts-Deadlock gibt.
+- Materialgewichte sind ausdrücklich Schätzwerte pro Spieleinheit. Auftragskarten zeigen Gewicht und untere Fahrtzeitschätzung. Keine doppelten Bestände oder Belohnungen und kein rückwirkend erfundener Altbestand.
+- Einzige gemeinsame Bestandsquelle für die vier vorhandenen Werkstätten; noch keine individuellen physischen Containertransporte zwischen den Hallen. Das ist nächster Ausbauschritt.
+
 ## Weiterentwicklung in festen Etappen (offen)
 1. Räumliche Abnahme des bestehenden Startbereichs und des modularen Parks, reale Fahr-/Fußwege und Ladeflächen, Spielstandmigration, FPS-Diagnose. Einheitliche Zonendaten für jede künftige Maschine (Fläche, Ein-/Ausgang, Zufahrt, Fußweg, Stellplätze). Keine zusätzlichen Maschinen an beliebigen Koordinaten.
 2. Warenannahme, LKW-Waage, Container- und Rohstofflager. Material-/Gewichtsledger vom Kundenauftrag bis zum Lager; getrennte physische und vereinfachte Fernsimulation. Freie Stellplätze, eindeutige Buchungen, kein Recyclingmaterial doppelt vergüten.

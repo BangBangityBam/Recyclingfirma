@@ -2,7 +2,7 @@
 // and independent manual plus delegated customer contracts.
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const file=path.join(__dirname,'game.test.cjs');let source=fs.readFileSync(file,'utf8');
-source=source.replace('globalThis.inspect = {','globalThis.inspect = {empire,roadFleet,dispatchFleet,tickRoadFleet,ROAD_DEPOT,ROAD_DISPATCH,DRIVER_DEPOT,');
+source=source.replace('globalThis.inspect = {','globalThis.inspect = {warehouse,empire,roadFleet,dispatchFleet,tickRoadFleet,ROAD_DEPOT,ROAD_DISPATCH,DRIVER_DEPOT,');
 const marker=" if(process.argv[2]==='--walking-contact'){";
 process.argv[2]='--customer-dispatch-game';
 const branch=String.raw`
@@ -34,8 +34,8 @@ const branch=String.raw`
   assert.equal(g.save.cash,cash);
   steps=0;while(g.empire.driverJob&&steps++<Math.ceil(initial)+1){g.tickRoadFleet(0,1,0,0);if(g.empire.driverJob)assert(!g.dispatchFleet.blocked,'unexpected blockage after reload');}
   assert(!g.empire.driverJob);assert.equal(g.empire.active.id,manual.id);assert.equal(g.empire.driverCompleted,1);
-  assert.equal(g.empire.driverRevenue,net);assert.equal(g.save.cash,cash+net);assert(!g.dispatchFleet.model.visible);
-  g.persist();const after=await boot(store,()=>.45,'?playtest=1',true);assert.equal(after.runtime.save.cash,cash+net);assert.equal(after.runtime.empire.tickDriver(60,true),0);
+  assert.equal(g.warehouse.balance(offer.material).inbound,offer.amount);assert.equal(g.empire.driverRevenue,net);assert.equal(g.save.cash,cash+net);assert(!g.dispatchFleet.model.visible);
+  g.persist();const after=await boot(store,()=>.45,'?playtest=1',true);assert.equal(after.runtime.save.cash,cash+net);assert.equal(after.runtime.empire.tickDriver(60,true),0);assert.equal(after.runtime.warehouse.balance(offer.material).total,offer.amount);
   // Both paid routes use the same north loading bay at the logistics
   // yard. A dispatch must wait for an existing scheduled trip to complete.
   const shared=await boot(new Map(),()=>.43,'?playtest=1',true);g=shared.runtime;

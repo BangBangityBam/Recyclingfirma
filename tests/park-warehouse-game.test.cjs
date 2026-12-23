@@ -1,0 +1,41 @@
+const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
+const file=path.join(__dirname,'game.test.cjs');let source=fs.readFileSync(file,'utf8');
+source=source.replace('globalThis.inspect = {','globalThis.inspect = {warehouse,warehouseMode,PARK_RECEIPT,PARK_STORAGE,PARK_DROP,empire,roadFleet,roadStrict,roadCargoAction,CUSTOMER_SITES,');
+const marker=" if(process.argv[2]==='--walking-contact'){";
+process.argv[2]='--park-warehouse-game';
+const branch=String.raw`
+ if(process.argv[2]==='--park-warehouse-game'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;
+  g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;g.save.cartonAutoOn=0;g.rats.timer=1e5;
+  const offer=g.empire.offers.find(o=>o.vehicle==='van'&&o.material==='mixed'),site=g.CUSTOMER_SITES.find(s=>s.id===offer.site);
+  assert(g.empire.accept(offer.id,'van'));
+  const f=g.roadFleet;assert(f.restore({type:'van',x:site.x,z:site.z,yaw:0,cargo:null},g.roadStrict));
+  g.fitObstacles();g.pos.set(site.x+2,0,site.z);assert(g.roadCargoAction());r.tick(300);
+  assert.equal(g.empire.active.phase,'loaded');assert.equal(g.warehouse.balance('mixed').total,0);
+  const d=g.PARK_DROP,loaded={...f.serialize(),x:d.x,z:d.z,yaw:0};assert(f.restore(loaded,g.roadStrict));
+  g.fitObstacles();g.pos.set(d.x+2,0,d.z);assert(g.roadCargoAction());assert.equal(f.phase,'unloading');
+  const money=g.save.cash;r.tick(300);assert.equal(g.save.cash,money+offer.reward);assert.equal(g.empire.active,null);
+  assert.equal(g.warehouse.balance('mixed').inbound,offer.amount);
+  const receiver=g.PARK_RECEIPT;g.pos.set(receiver.x,0,receiver.z+2);r.face(receiver.x,1.44,receiver.z);
+  assert.equal(g.warehouseMode(),'receipt');r.byId('action').onclick();assert(r.byId('jobMenu').open);
+  const rec=r.byId('parkWarehouse').children.find(el=>el.tag==='article'&&el.children[0].textContent==='Mischschrott');
+  assert(rec&&!rec.children[2].disabled);rec.children[2].onclick();
+  assert.equal(g.warehouse.balance('mixed').stored,offer.amount);
+  assert.equal(g.warehouse.balance('mixed').inbound,0);r.byId('jobBack').onclick();r.flushLock();
+  const warehouse=g.PARK_STORAGE;g.pos.set(warehouse.x,0,warehouse.z+2);r.face(warehouse.x,1.44,warehouse.z);
+  assert.equal(g.warehouseMode(),'storage');r.byId('action').onclick();
+  const stock=g.works.stock.slice(0,3),release=r.byId('parkWarehouse').children.find(el=>el.tag==='article'&&el.children[0].textContent==='Mischschrott');
+  assert(!release.children[2].disabled);release.children[2].onclick();
+  assert.equal(g.warehouse.balance('mixed').released,offer.amount);assert.equal(g.warehouse.balance('mixed').stored,0);
+  assert.deepEqual(Array.from(g.works.stock.slice(0,3)),Array.from([stock[0]+4,stock[1]+2,stock[2]]));
+  assert.equal(g.save.cash,money+offer.reward);r.byId('jobBack').onclick();g.persist();
+  const rr=await boot(store,()=>.43,'?playtest=1',true),gg=rr.runtime;
+  assert.equal(gg.warehouse.balance('mixed').released,offer.amount);assert.equal(gg.warehouse.balance('mixed').total,offer.amount);
+  assert.equal(gg.save.cash,money+offer.reward);assert(!gg.empire.deliverAtFactory('van'));
+  assert(!gg.warehouse.release('mixed',offer.amount,gg.works));
+  console.log('PASS actual customer cargo loaded, unloaded at new park weighing bay, paid once, receipt UI / storage UI / raw stock transfer, save reload and no duplicate money or material');
+  return;
+ }
+`;
+const probe=new Module(file,module);probe.filename=file;probe.paths=module.paths;probe._compile(source.replace(marker,branch+marker),file);

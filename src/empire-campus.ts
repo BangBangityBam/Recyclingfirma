@@ -3,10 +3,10 @@
 import type {Rect,Point} from './campus';
 import * as T from 'three';
 import {workshopProduct,workshopHead} from './work-product';
-export type ParkStatus='office'|'metal'|'paper'|'assembly'|'motors'|'reserved';
+export type ParkStatus='office'|'receipt'|'storage'|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
- ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','reserved'],['Fahrzeugparkplatz','Logistik','reserved'],['Warenannahme / Waage','Logistik','reserved'],['Zwischenlager / Container','Logistik','reserved'],['Sortierzentrum','Verarbeitung','reserved'],
+ ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','reserved'],['Fahrzeugparkplatz','Logistik','reserved'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','reserved'],
  ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','reserved'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','reserved'],['Autoverwertung','Verarbeitung','reserved'],['Elektroschrott / Batterien','Verarbeitung','reserved'],['Holzverarbeitung','Verarbeitung','reserved'],
  ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
@@ -33,6 +33,10 @@ export const PARK_PLOTS:ParkPlot[]=definitions.map(([name,category,status],i)=>{
  return {id:i+1,name,category,lot,building,apron,walk,entry,status};
 });
 export const PARK_OFFICE={...PARK_PLOTS[0].entry,w:1.12,d:.64,h:1.65};
+export const PARK_RECEIPT={...PARK_PLOTS[4].entry,w:1.12,d:.64,h:1.65};
+export const PARK_STORAGE={...PARK_PLOTS[5].entry,w:1.12,d:.64,h:1.65};
+export const PARK_DROP={x:PARK_RECEIPT.x,z:PARK_RECEIPT.z+18,w:16,d:16};
+export const parkReturnNear=(p:Point)=>Math.abs(p.x-PARK_DROP.x)<PARK_DROP.w/2&&Math.abs(p.z-PARK_DROP.z)<PARK_DROP.d/2;
 const surfaces=[...PARK_ROADS,...PARK_PLOTS.map(p=>p.lot)];
 // Reserved plots deliberately have no dummy building claiming a working
 // facility. The four existing production chains receive real terminals.
@@ -51,7 +55,7 @@ export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(p
 const parkObstacles=[...PARK_BUILDINGS,...PARK_MACHINES];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
- return (Math.abs(x-PARK_OFFICE.x)<PARK_OFFICE.w/2+margin&&Math.abs(z-PARK_OFFICE.z)<PARK_OFFICE.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
+ return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
@@ -127,11 +131,16 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   };
   parkMotion[m.recipe](0,0,false);
  }
- const o=PARK_OFFICE;
+ for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER']] as const){
  box(root,o.x,.19,o.z,o.w,.38,o.d,0x3f535a);
  box(root,o.x,.83,o.z,.66,1.15,.37,0x50666b);
  box(root,o.x,1.44,o.z,1.04,.42,.38,0x2d4751);
- sign(root,'AUFTRÄGE',o.x,1.44,o.z+.201,.92,.32,0);
+ sign(root,label,o.x,1.44,o.z+.201,.92,.32,0);
+ }
+ const d=PARK_DROP;
+ box(root,d.x,.017,d.z,d.w,.010,d.d,0x45595e).userData.shell=true;
+ for(const side of [-1,1]){box(root,d.x+side*d.w/2,.025,d.z,.14,.013,d.d,0xe7c87c);box(root,d.x,.025,d.z+side*d.d/2,d.w,.013,.14,0xe7c87c);}
+ sign(root,'WAAGE / ANLIEFERUNG',d.x,.037,d.z+5,10,1.4,0,true);
  // Street portal: signs face approaching drivers, with supports outside
  // the paved access lane. Paint remains the only thing on the asphalt.
  for(const dx of [-1.8,1.8])box(root,PARK_ACCESS_X-9+dx,1.0,-8,.14,2,.14,0x535e65);
@@ -155,6 +164,6 @@ export function renderEmpirePlan(container:HTMLElement,player:Point){
  if(parkSurface(player.x,player.z)&&player.z<-220){g.beginPath();g.arc(X(player.x),Z(player.z),7,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  const legend=document.createElement('div');legend.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3rem;font-size:.79rem';
  for(const p of PARK_PLOTS){const label=document.createElement('span');label.textContent=p.id+' · '+p.name+(p.status==='reserved'?' (Ausbau)':' (aktiv)');legend.append(label);}
- const note=document.createElement('p');note.textContent='Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
+ const note=document.createElement('p');note.textContent='Zufahrt über die Landstraße nördlich des Fuhrparks. Aktive Verwaltung, Warenannahme, Lager und bestehende Fertigung; übrige Grundstücke sind für spätere funktionale Abteilungen reserviert.';
  container.replaceChildren(title,canvas,note,legend);
 }
