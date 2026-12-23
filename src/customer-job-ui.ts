@@ -10,7 +10,7 @@ export type CustomerActive=CustomerOffer & {phase:'accepted'|'loaded'|'return'|'
 export type CustomerDriverJob=CustomerOffer & {duration:number,remaining:number,netReward:number,phase?:'outbound'|'loading'|'returning'|'unloading',progress?:number};
 export type BusinessChoice={id:string,label:string,detail:string,owned:boolean,allowed:boolean,cost:number,reason?:string,actionLabel?:string,actionEnabled?:boolean,actionKey?:string};
 export type CustomerJobView={
- offers:readonly CustomerOffer[],active:CustomerActive|null,driverJob?:CustomerDriverJob|null,business:readonly BusinessChoice[],
+ offers:readonly CustomerOffer[],active:CustomerActive|null,driverJob?:CustomerDriverJob|null,secondDriverJob?:CustomerDriverJob|null,secondDriverEnabled?:boolean,business:readonly BusinessChoice[],
  sites?:readonly CustomerSite[],manualCompleted:number,autoCompleted:number,
  frameworks?:FrameworkView[],frameworkRevenue?:number,driverQueue?:CustomerOffer[],driverQueueLimit?:number,driverQueueStatus?:string,lockedReason?:string,automationStatus?:string,lastPaid?:string
 };
@@ -73,7 +73,7 @@ function button(label:string,action:()=>void,disabled=false,cls=''){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.disabled=disabled;
  b.onclick=()=>{if(!b.disabled)action()};return b;
 }
-function map(sites:readonly CustomerSite[],active:string|undefined,driver?:string){
+function map(sites:readonly CustomerSite[],active:string|undefined,driver?:string,driver2?:string){
  const box=node('div'),graph=node('div','customer-map');
  graph.setAttribute('role','img');graph.setAttribute('aria-label','Schematische Straßenübersicht; keine genaue Position und kein GPS-Ziel.');
  const extended=sites.some(s=>s.roadZ!==undefined&&s.roadZ!==FACTORY_EXIT.z);
@@ -93,9 +93,9 @@ function map(sites:readonly CustomerSite[],active:string|undefined,driver?:strin
  sites.forEach((site,i)=>{
   const x=xAt(site.x),y=yAt(site.z),junction=yAt(site.roadZ??FACTORY_EXIT.z);
   if(Math.abs(y-junction)>1)connector(x,junction,y);
-  const zone=node('div','customer-zone');if(extended){zone.style.width='11%';zone.style.height='15%';}zone.style.left=x+'%';zone.style.top=y+'%';zone.dataset.active=String(site.id===active);zone.dataset.driver=String(site.id===driver);graph.append(zone);
+  const zone=node('div','customer-zone');if(extended){zone.style.width='11%';zone.style.height='15%';}zone.style.left=x+'%';zone.style.top=y+'%';zone.dataset.active=String(site.id===active);zone.dataset.driver=String(site.id===driver||site.id===driver2);graph.append(zone);
   marker(x,y,String(i+1),site.id===active);
-  const item=node('li','',(i+1)+' · '+site.name+(site.id===driver?' · Fahrer':''));item.dataset.active=String(site.id===active);legend.append(item);
+  const item=node('li','',(i+1)+' · '+site.name+(site.id===driver?' · Fahrer':site.id===driver2?' · Fahrer 2':''));item.dataset.active=String(site.id===active);legend.append(item);
  });
  box.append(graph,legend,node('p','customer-caption',extended?'Schematische Regionen an Hauptstraße und Südring. Keine Navigation, keine exakten Kundenpositionen.':'Schematische Regionen entlang der Straße. Keine Navigation, keine exakten Kundenpositionen.'));
  return box;
@@ -127,7 +127,8 @@ export class CustomerJobUI{
   }));
  }
  render(view:CustomerJobView){
-  const signature=JSON.stringify(view.driverJob?{...view,driverJob:{...view.driverJob,remaining:Math.ceil(view.driverJob.remaining),progress:undefined}}:view);this.latest=view;
+  const rounded=(j?:CustomerDriverJob|null)=>j?{...j,remaining:Math.ceil(j.remaining),progress:undefined}:j;
+  const signature=JSON.stringify({...view,driverJob:rounded(view.driverJob),secondDriverJob:rounded(view.secondDriverJob)});this.latest=view;
   if(signature===this.signature)return;
   this.signature=signature;this.draw();
  }
@@ -176,7 +177,7 @@ export class CustomerJobUI{
   const vehicle=(o:CustomerOffer)=>vehicles[o.vehicle]??o.vehicle;
   this.content.append(node('div','customer-summary',`Manuell erledigt: ${view.manualCompleted} · Automatisch: ${view.autoCompleted}`));
   if(view.lastPaid)this.content.append(node('p','customer-caption',view.lastPaid));
-  this.content.append(map(sites,view.active?.site,view.driverJob?.site));
+  this.content.append(map(sites,view.active?.site,view.driverJob?.site,view.secondDriverJob?.site));
   if(view.lockedReason)this.content.append(node('p','customer-warning',view.lockedReason),button('Unternehmensausbau ansehen',()=>{this.page='business';this.tabs();this.draw();}));
   if(view.active){
    const a=view.active,active=node('article','customer-active'),head=node('header');
@@ -191,9 +192,9 @@ export class CustomerJobUI{
    });
    active.append(steps);this.content.append(active);
   }
-  if(view.driverJob){
-   const a=view.driverJob,card=node('article','customer-active customer-driver'),head=node('header');
-   head.append(node('strong','','Fahrer unterwegs · '+siteName(a.site)),node('span','customer-value',money(a.netReward)+' netto'));
+  for(const [slot,a] of [[1,view.driverJob],[2,view.secondDriverJob]] as const){
+   if(!a)continue;const card=node('article','customer-active customer-driver'),head=node('header');
+   head.append(node('strong','',(slot===2?'Fahrer 2 unterwegs · ':'Fahrer unterwegs · ')+siteName(a.site)),node('span','customer-value',money(a.netReward)+' netto'));
    const remaining=Math.max(0,Math.ceil(a.remaining)),duration=Math.max(1,a.duration);
    const progress=document.createElement('progress');progress.max=duration;progress.value=Math.max(0,Math.min(duration,duration-a.remaining));progress.setAttribute('aria-label','Fortschritt Fahrerauftrag');
    const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
@@ -204,7 +205,7 @@ export class CustomerJobUI{
   }
   if(view.driverQueueLimit&&this.actions.queue&&this.actions.cancelQueued){
    const pending=view.driverQueue??[],queueCard=node('article','customer-card'),header=node('header');
-   header.append(node('strong','','Fahrer-Disposition'),node('span','customer-value',pending.length+' / '+view.driverQueueLimit+' vorgemerkt'));queueCard.append(header,node('span','customer-meta',view.driverQueueStatus??'Vorgemerkte Aufträge werden nacheinander bei freiem Fahrer und Depot gestartet.'));
+   header.append(node('strong','',view.secondDriverEnabled?'Fahrer-Disposition · 2 Fahrer':'Fahrer-Disposition'),node('span','customer-value',pending.length+' / '+view.driverQueueLimit+' vorgemerkt'));queueCard.append(header,node('span','customer-meta',view.driverQueueStatus??'Vorgemerkte Aufträge werden nacheinander bei freiem Fahrer und Depot gestartet.'));
    for(const [i,o] of pending.entries()){const row=node('div','customer-card');row.append(node('strong','',(i+1)+'. '+siteName(o.site)),node('span','customer-meta',o.amount+' × '+info(o)+' · '+vehicle(o)+' · '+money(o.driverReward??Math.floor(o.reward*.6))+' netto'),button('Vormerkung entfernen',()=>this.invoke(()=>this.actions.cancelQueued!(o.id),'Auftrag ist bereits gestartet oder nicht mehr vorgemerkt.')));queueCard.append(row);}
    this.content.append(queueCard);
   }

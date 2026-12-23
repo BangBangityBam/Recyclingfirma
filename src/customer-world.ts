@@ -12,6 +12,8 @@ export const ROAD_DISPATCH={x:234.5,z:23,w:.8,d:.64,h:1.58} as const;
 export const ROAD_DEPOT_LOT:Rect={x:232,z:13.5,w:26,d:20.5};
 export const DRIVER_DEPOT_LOT:Rect={x:263,z:13.5,w:32,d:31.5};
 export const DRIVER_DEPOT={x:279,z:30} as const;
+export const DRIVER_DEPOT_2_LOT:Rect={x:314,z:13.5,w:32,d:31.5};
+export const DRIVER_DEPOT_2={x:330,z:30} as const;
 export const SATELLITE_PANEL={x:1313,z:92,w:.8,d:.64,h:1.58} as const;
 // Along the eastern apron, clear of the central manual bay and western route.
 export const SATELLITE_RACKS=[{x:1320,z:87,w:6,d:2.4,h:2.2},{x:1320,z:92,w:6,d:2.4,h:2.2}] as const;
@@ -56,7 +58,7 @@ const roadRects:Rect[]=[
  ...CUSTOMER_SITES.flatMap(s=>s.access?[s.access]:[])
 ];
 const lots=CUSTOMER_SITES.map(s=>s.lot);
-const surfaces=[...roadRects,...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT];
+const surfaces=[...roadRects,...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT,DRIVER_DEPOT_2_LOT];
 export const CUSTOMER_FOOTPRINTS=CUSTOMER_SITES.flatMap(s=>s.buildings);
 const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS];
 function contains(r:Rect,x:number,z:number){return x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d;}
@@ -90,7 +92,7 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
   root.add(mesh);mesh.userData.shell=true;
  }
  for(const r of roadRects)floor(r,0x59656b);
- floor(ROAD_DEPOT_LOT,0x87938e);floor(DRIVER_DEPOT_LOT,0x87938e);
+ floor(ROAD_DEPOT_LOT,0x87938e);floor(DRIVER_DEPOT_LOT,0x87938e);floor(DRIVER_DEPOT_2_LOT,0x87938e);
  for(const site of CUSTOMER_SITES){
   floor(site.lot,site.lotColor);
   for(const b of site.buildings){
@@ -112,6 +114,10 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
  for(const side of [-1,1]){
   box(root,ROAD_DEPOT.x+side*ROAD_DEPOT.w/2,.023,ROAD_DEPOT.z,.13,.012,ROAD_DEPOT.d,0xf2d475);
   box(root,ROAD_DEPOT.x,.023,ROAD_DEPOT.z+side*ROAD_DEPOT.d/2,ROAD_DEPOT.w,.012,.13,0xf2d475);
+ }
+ for(const side of [-1,1]){
+  box(root,DRIVER_DEPOT_2.x+side*4.1,.023,34,.13,.012,3.4,0xf2d475);
+  box(root,DRIVER_DEPOT_2.x,.023,34+side*1.7,8.2,.012,.13,0xf2d475);
  }
  // Dispatch desk faces east, toward the open staging pad.
  box(root,ROAD_DISPATCH.x,.12,ROAD_DISPATCH.z,.8,.24,.64,0x3d525a);

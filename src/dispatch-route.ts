@@ -1,12 +1,14 @@
 import * as T from 'three';
 import {CUSTOMER_SITES,CUSTOMER_RING,FACTORY_EXIT,outsideSpace,type CustomerSiteId} from './customer-world';
 import {ROAD_VEHICLES,RoadFleet,type RoadVehicle,type RoadPose,type RoadAvailable,type RoadCargo} from './road-fleet';
+export type DriverSlot=1|2;
 export type DriverPhase='outbound'|'loading'|'returning'|'unloading';
-export type DispatchJob={id:string;site:CustomerSiteId;vehicle:RoadVehicle;material:string;amount:number;duration:number;remaining:number};
+export type DispatchJob={id:string;site:CustomerSiteId;vehicle:RoadVehicle;material:string;amount:number;duration:number;remaining:number;driver?:DriverSlot};
 export type DispatchPose=RoadPose&{phase:DriverPhase;speed:number;cargo:boolean;progress:number;loadProgress:number};
 type XY={x:number;z:number};
 type Sample=XY&{distance:number};
 export const DRIVER_BERTH={x:279,z:34,yaw:-Math.PI/2} as const;
+export const DRIVER_BERTH_2={x:330,z:34,yaw:-Math.PI/2} as const;
 export const DRIVER_CRUISE={van:8.8,tow:7.5,flatbed:7.0,truck:6.3} as const;
 export const DRIVER_STOP_SECONDS=5;
 const ACCEL_SECONDS=2.5;
@@ -32,9 +34,10 @@ function rounded(points:readonly XY[],radius=5){
  }
  return {length,pose(d:number){const pos=at(d),a=at(d-.1),b=at(d+.1);return {...pos,yaw:Math.atan2(a.x-b.x,a.z-b.z)};}};
 }
-const departure=[p(DRIVER_BERTH.x,DRIVER_BERTH.z),p(287,34),p(287,10.2)];
-const arrival=[p(270,4.8),p(270,34),p(DRIVER_BERTH.x,DRIVER_BERTH.z)];
-function paths(id:CustomerSiteId){
+function paths(id:CustomerSiteId,driver:DriverSlot){
+ const berth=driver===2?DRIVER_BERTH_2:DRIVER_BERTH;
+ const departure=[p(berth.x,berth.z),p(berth.x+8,34),p(berth.x+8,10.2)];
+ const arrival=[p(berth.x-9,4.8),p(berth.x-9,34),p(berth.x,berth.z)];
  const site=CUSTOMER_SITES.find(s=>s.id===id);if(!site||site.id==='satellite')throw Error('Unknown dispatch customer: '+id);
  const x=site.x,z=site.z;
  if(id==='logistics'){
@@ -56,15 +59,15 @@ function paths(id:CustomerSiteId){
   back:rounded([p(berthX,berthZ),p(edgeX,berthZ),p(edgeX,loopZ),p(outX,loopZ),p(outX,secondary?roadZ-2.7:4.8),...finish])
  };
 }
-const ROUTES=new Map<CustomerSiteId,ReturnType<typeof paths>>();
-function route(site:CustomerSiteId){let r=ROUTES.get(site);if(!r){r=paths(site);ROUTES.set(site,r);}return r;}
-function timings(site:CustomerSiteId,vehicle:RoadVehicle){
- const r=route(site),speed=DRIVER_CRUISE[vehicle],out=r.out.length/speed+ACCEL_SECONDS,back=r.back.length/speed+ACCEL_SECONDS;
+const ROUTES=new Map<string,ReturnType<typeof paths>>();
+function route(site:CustomerSiteId,driver:DriverSlot){const key=driver+":"+site;let r=ROUTES.get(key);if(!r){r=paths(site,driver);ROUTES.set(key,r);}return r;}
+function timings(site:CustomerSiteId,vehicle:RoadVehicle,driver:DriverSlot=1){
+ const r=route(site,driver),speed=DRIVER_CRUISE[vehicle],out=r.out.length/speed+ACCEL_SECONDS,back=r.back.length/speed+ACCEL_SECONDS;
  return {route:r,out,back,total:out+back+2*DRIVER_STOP_SECONDS};
 }
-export function driverTripDuration(site:CustomerSiteId,vehicle:RoadVehicle){return timings(site,vehicle).total;}
-export function driverPhaseAt(site:CustomerSiteId,vehicle:RoadVehicle,remaining:number,duration=driverTripDuration(site,vehicle)):DriverPhase{
- const t=timings(site,vehicle),elapsed=t.total*(1-clamp(remaining/duration,0,1));
+export function driverTripDuration(site:CustomerSiteId,vehicle:RoadVehicle,driver:DriverSlot=1){return timings(site,vehicle,driver).total;}
+export function driverPhaseAt(site:CustomerSiteId,vehicle:RoadVehicle,remaining:number,duration=driverTripDuration(site,vehicle),driver:DriverSlot=1):DriverPhase{
+ const t=timings(site,vehicle,driver),elapsed=t.total*(1-clamp(remaining/duration,0,1));
  return elapsed<t.out?'outbound':elapsed<t.out+DRIVER_STOP_SECONDS?'loading':elapsed<t.total-DRIVER_STOP_SECONDS?'returning':'unloading';
 }
 function travel(path:ReturnType<typeof rounded>,elapsed:number,duration:number){
@@ -73,7 +76,7 @@ function travel(path:ReturnType<typeof rounded>,elapsed:number,duration:number){
  return {...path.pose(d),speed:t<r?v*t/r:t>duration-r?v*(duration-t)/r:v,progress:d};
 }
 export function dispatchPose(job:DispatchJob,remaining=job.remaining):DispatchPose{
- const t=timings(job.site,job.vehicle),elapsed=t.total*(1-clamp(remaining/job.duration,0,1)),r=t.route;
+ const t=timings(job.site,job.vehicle,job.driver??1),elapsed=t.total*(1-clamp(remaining/job.duration,0,1)),r=t.route;
  if(elapsed<t.out)return {...travel(r.out,elapsed,t.out),phase:'outbound',cargo:false,loadProgress:0};
  if(elapsed<t.out+DRIVER_STOP_SECONDS){const loadProgress=clamp((elapsed-t.out)/DRIVER_STOP_SECONDS,0,1);return {...r.out.pose(r.out.length),phase:'loading',speed:0,progress:r.out.length,cargo:loadProgress>.25,loadProgress};}
  if(elapsed<t.total-DRIVER_STOP_SECONDS){const data=travel(r.back,elapsed-t.out-DRIVER_STOP_SECONDS,t.back);return {...data,progress:r.out.length+data.progress,phase:'returning',cargo:true,loadProgress:1};}
@@ -95,15 +98,15 @@ export class DispatchRoute{
  private lastCargo=false;
  private lastType:RoadVehicle='van';
  private blockedValue=false;
- constructor(scene:T.Scene){this.fleet=new RoadFleet(scene,DRIVER_BERTH);this.model=this.fleet.model;this.model.name='Beauftragter Fahrer';this.model.visible=false;}
+ constructor(scene:T.Scene,readonly driver:DriverSlot=1){this.fleet=new RoadFleet(scene,driver===2?DRIVER_BERTH_2:DRIVER_BERTH);this.model=this.fleet.model;this.model.name=driver===2?'Beauftragter Fahrer 2':'Beauftragter Fahrer';this.model.visible=false;}
  get spec(){const s=ROAD_VEHICLES[this.lastType];return {...s,height:s.seatY+1.05};}
  get blocked(){return this.blockedValue;}
  get activeType(){return this.lastType;}
- poseAt(job:DispatchJob,remaining=job.remaining){return dispatchPose(job,remaining);}
+ poseAt(job:DispatchJob,remaining=job.remaining){return dispatchPose({...job,driver:this.driver},remaining);}
  align(job:DispatchJob|null){
   this.model.visible=!!job;
   if(!job){this.lastJob='';this.lastCargo=false;this.blockedValue=false;return null;}
-  const q=dispatchPose(job);
+  const q=this.poseAt(job);
   const changed=job.id!==this.lastJob||job.vehicle!==this.lastType||q.cargo!==this.lastCargo;
   if(changed){
    // Only reconfigure at job start or a load/unload transition. No geometry
@@ -123,10 +126,10 @@ export class DispatchRoute{
   if(!job||!Number.isFinite(job.remaining)||job.remaining<0||job.remaining>job.duration||
    !Number.isFinite(job.duration)||job.duration<=0||!Number.isFinite(dt)||dt<0){this.blockedValue=true;return false;}
   const target=Math.max(0,job.remaining-dt),span=job.remaining-target;
-  let old=dispatchPose(job);
+  let old=this.poseAt(job);
   const steps=Math.max(1,Math.ceil(span/.012));
   for(let i=1;i<=steps;i++){
-   const q=dispatchPose(job,job.remaining-span*i/steps),s=ROAD_VEHICLES[job.vehicle];
+   const q=this.poseAt(job,job.remaining-span*i/steps),s=ROAD_VEHICLES[job.vehicle];
    if(!onRoad(q,job.vehicle)||!allowed(q.x,q.z,s.width,s.depth,q.yaw,old)){this.blockedValue=true;return false;}
    old=q;
   }

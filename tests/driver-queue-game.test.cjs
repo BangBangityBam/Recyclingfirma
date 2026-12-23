@@ -8,7 +8,7 @@ process.argv[2]='--driver-queue-game';
 const branch=String.raw`
  if(process.argv[2]==='--driver-queue-game'){
   releaseAudio();releaseLateSound();const store=new Map(),key='recyclinghalle-playtest-01';
-  let r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;const quiet=()=>{g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;g.save.cartonAutoOn=0;g.rats.timer=1e5;g.empire.setAutomation(false);};quiet();
+  let r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;const quiet=()=>{g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;g.save.cartonAutoOn=0;g.rats.timer=1e5;g.empire.setAutomation(false);g.empire.state.secondDriver=false;};quiet();
   const flatten=e=>[e,...(e.children??[]).flatMap(flatten)];
   const buttons=label=>flatten(r.byId('customerJobs')).filter(e=>e.tag==='button'&&e.textContent===label);
   const board=()=>{g.pos.set(g.ROAD_DISPATCH.x+1.2,0,g.ROAD_DISPATCH.z);r.face(g.ROAD_DISPATCH.x,1.36,g.ROAD_DISPATCH.z);r.byId('action').onclick();assert(r.byId('jobMenu').open);};

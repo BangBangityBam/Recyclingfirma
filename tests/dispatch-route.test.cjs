@@ -1,8 +1,9 @@
 const T=require('three'),esbuild=require('esbuild'),vm=require('node:vm'),assert=require('node:assert/strict');
 const mod={exports:{}};
 vm.runInNewContext(esbuild.buildSync({entryPoints:['src/dispatch-route.ts'],bundle:true,platform:'node',format:'cjs',external:['three'],write:false}).outputFiles[0].text,{module:mod,exports:mod.exports,require});
-const {DispatchRoute,driverTripDuration,driverPhaseAt,DRIVER_BERTH,DRIVER_CRUISE}=mod.exports;
-const route=new DispatchRoute(new T.Scene());
+const {DispatchRoute,driverTripDuration,driverPhaseAt,DRIVER_BERTH,DRIVER_BERTH_2,DRIVER_CRUISE}=mod.exports;
+const slot=process.argv.includes('--second-depot')?2:1;
+const route=new DispatchRoute(new T.Scene(),slot),berth=slot===2?DRIVER_BERTH_2:DRIVER_BERTH;
 assert(!route.model.visible);
 const sites={residential:[400,-65],supermarket:[620,95],construction:[810,-95],workshop:[1000,82],logistics:[1180,7.5],farm:[1060,265],tradepark:[1230,145]};
 const dim={van:[1.85,4.45],tow:[2.08,5.85],flatbed:[2.30,6.5],truck:[2.42,7.45]};
@@ -15,18 +16,19 @@ for(const [site,[x,z]] of Object.entries(sites)){
  // Largest truck OBB physically covers smaller vehicle variants. Check
  // every 40 ms with swept substeps <=12 ms plus every actual stop phase.
  for(const vehicle of ['truck','tow','flatbed','van']){
-  const duration=driverTripDuration(site,vehicle);
+  const duration=driverTripDuration(site,vehicle,slot);
   const job={id:site+'-'+vehicle,site,vehicle,material:vehicle==='truck'?'bulk':'mixed',amount:8,duration,remaining:duration};
   const start=route.poseAt(job),end=route.poseAt(job,0);
-  assert(Math.hypot(start.x-DRIVER_BERTH.x,start.z-DRIVER_BERTH.z)<1e-8);
+  assert(Math.hypot(start.x-berth.x,start.z-berth.z)<1e-8);
   assert(Math.hypot(start.x-end.x,start.z-end.z)<1e-8);
   assert(Math.abs(start.yaw-end.yaw)<1e-8);
   let previous=start,phases=new Set();
   for(let remaining=duration;remaining>=-.04;remaining-=.04){
    job.remaining=Math.max(0,remaining);const q=route.poseAt(job);
    if(!route.canAdvance(job,Math.min(.04,job.remaining)))throw Error('outside paved area '+JSON.stringify({site,vehicle,remaining,q,next:route.poseAt(job,Math.max(0,remaining-.04))}));
-   phases.add(q.phase);assert.equal(q.phase,driverPhaseAt(site,vehicle,job.remaining,job.duration));
+   phases.add(q.phase);assert.equal(q.phase,driverPhaseAt(site,vehicle,job.remaining,job.duration,slot));
    assert(!overlapsBay(q,245,23,vehicle,3.73,1.21),'manual vehicle collision');
+   const other=slot===1?DRIVER_BERTH_2:DRIVER_BERTH;assert(!overlapsBay(q,other.x,other.z,vehicle,3.73,1.21),'other driver berth collision');
    assert(!overlapsBay(q,x,z,vehicle),'manual site bay overlap: '+JSON.stringify({site,vehicle,q}));
    const jump=Math.hypot(q.x-previous.x,q.z-previous.z),yaw=Math.abs(Math.atan2(Math.sin(q.yaw-previous.yaw),Math.cos(q.yaw-previous.yaw)));
    maxJump=Math.max(maxJump,jump);maxYaw=Math.max(maxYaw,yaw);assert(jump<=DRIVER_CRUISE[vehicle]*.04+.001);
@@ -44,7 +46,8 @@ for(const [site,[x,z]] of Object.entries(sites)){
   route.align(null);assert(!route.model.visible);
  }
 }
-console.log('PASS seven customer sites, four vehicles, actual paved OBB, separate berths, 4 phases, smooth turn, cargo/status and blocked progress',{samples,maxJump,maxYaw});
+console.log('PASS driver '+slot+' seven customer sites, four vehicles, actual paved OBB, separate berths, 4 phases, smooth turn, cargo/status and blocked progress',{samples,maxJump,maxYaw});
+if(slot===2)process.exit(0);
 const rd=driverTripDuration('construction','truck');
 const debrisJob={id:'customer-rubble',site:'construction',vehicle:'truck',material:'rubble',amount:6,duration:rd,remaining:rd/3};
 while(driverPhaseAt(debrisJob.site,debrisJob.vehicle,debrisJob.remaining,debrisJob.duration)!=='returning'&&debrisJob.remaining>0)debrisJob.remaining-=.1;
