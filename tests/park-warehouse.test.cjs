@@ -203,3 +203,14 @@ assert.equal(nearFull.transferAmount('hazardous','truck','electronics-hazardous'
 assert(nearFull.receive(r(712,'hazardous',1),'driver'));assert(!nearFull.stagePlant('hazardous',1));assert(!nearFull.completeLoading({...sealed,kind:'boxes'}));assert(nearFull.completeLoading(sealed));assert(nearFull.completeUnloading(sealed));assert.equal(nearFull.plant('hazardous').queue,20);assert.equal(nearFull.residueHeld('electronics'),2);
 assert.equal(nearFull.transferAmount('hazardous','truck','electronics-hazardous'),0);
 console.log('PASS reserved destination capacity prevents oversubscription by competing controlled receipt');
+const old11=hazard.snapshot();for(const k of ['inbound','stored','released','total','sorting'])old11[k]=old11[k].slice(0,11);delete old11.plants.bio;
+let bio=new ParkWarehouse(old11);assert.deepEqual(bio.plant('hazardous'),hazard.plant('hazardous'));assert.deepEqual(bio.plant('electronics'),hazard.plant('electronics'));
+assert(bio.receive(r(800,'bio',20),'driver'));const bioCargo=bio.reserveTransfer('bio','van','receipt-bio');assert.equal(bioCargo.kind,'organics');assert.equal(bio.shipment.amount,6);assert(bio.completeLoading(bioCargo));assert(bio.completeUnloading(bioCargo));assert(bio.stagePlant('bio',14));
+for(let i=0;i<16;i++){assert(bio.startPlantFirst('bio'));assert(bio.tickPlants(12));assert(bio.startPlantSecond('bio'));assert(bio.tickPlants(8));assert.equal(bio.sellPlant('bio'),26);}
+assert.equal(bio.energyHeld('bio'),16);assert.equal(bio.residueHeld('bio'),16);assert(!bio.startPlantFirst('bio'));assert(bio.startEnergyFeed('bio'));assert.equal(bio.plant('bio').energyJob.amount,6);assert(!bio.startEnergyFeed('bio'));assert(!bio.tickPlants(9));assert.equal(bio.claimEnergy('bio'),0);
+bio=new ParkWarehouse(bio.snapshot());assert.equal(bio.plant('bio').energyJob.left,1);assert(bio.tickPlants(1));assert.equal(bio.energyHeld('bio'),10);assert.equal(bio.claimEnergy('bio'),42);assert.equal(bio.claimEnergy('bio'),0);
+assert(bio.startPlantFirst('bio'));assert(bio.tickPlants(12));assert.equal(bio.energyHeld('bio'),11);assert.equal(bio.residueHeld('bio'),17);assert.deepEqual(new ParkWarehouse(bio.snapshot()).snapshot(),bio.snapshot());
+const brokenBio=bio.snapshot();brokenBio.plants.bio.energyPaid=100;assert.equal(new ParkWarehouse(brokenBio).balance('bio').total,0);
+console.log('PASS organic waste migration, finite energy output, timed feed, identical payout after reload and no duplicate energy credit');
+assert(bio.startEnergyFeed('bio'));assert(bio.startPlantFirst('bio'));assert(bio.tickPlants(12));assert.equal(bio.plant('bio').energySent,12);assert.equal(bio.energyHeld('bio'),6);assert.equal(bio.claimEnergy('bio'),42);assert.equal(bio.claimEnergy('bio'),0);
+console.log('PASS concurrent new biological charge cannot be swallowed by an earlier reserved feed');

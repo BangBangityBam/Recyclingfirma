@@ -58,3 +58,7 @@ const sealedDuration=driverTripDuration('workshop','truck'),sealedJob={id:'custo
 while(driverPhaseAt(sealedJob.site,sealedJob.vehicle,sealedJob.remaining,sealedJob.duration)!=='returning'&&sealedJob.remaining>0)sealedJob.remaining-=.1;
 assert(sealedJob.remaining>0);route.align(sealedJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'sealed');route.align(null);
 console.log('PASS driver uses sealed containers for special-waste pickup');
+const organicDuration=driverTripDuration('supermarket','van'),organicJob={id:'customer-bio',site:'supermarket',vehicle:'van',material:'bio',amount:8,duration:organicDuration,remaining:organicDuration/3};
+while(driverPhaseAt(organicJob.site,organicJob.vehicle,organicJob.remaining,organicJob.duration)!=='returning'&&organicJob.remaining>0)organicJob.remaining-=.1;
+assert(organicJob.remaining>0);route.align(organicJob);assert.equal(route.fleet.cargo.kind,'organics');route.align(null);
+console.log('PASS driver uses organic cargo on return');

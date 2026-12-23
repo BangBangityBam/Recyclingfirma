@@ -85,7 +85,7 @@ function onRoad(q:RoadPose,vehicle:RoadVehicle){
  return true;
 }
 const cargoFor=(job:DispatchJob):RoadCargo=>({jobId:job.id,vehicle:job.vehicle,
- kind:job.vehicle==='tow'?'wreck':job.vehicle==='flatbed'?'car':job.material==='bulk'?'bulk':job.material==='rubble'?'rubble':job.material==='tires'?'tires':job.material==='hazardous'?'sealed':'boxes'});
+ kind:job.vehicle==='tow'?'wreck':job.vehicle==='flatbed'?'car':job.material==='bulk'?'bulk':job.material==='rubble'?'rubble':job.material==='tires'?'tires':job.material==='hazardous'?'sealed':job.material==='bio'?'organics':'boxes'});
 export class DispatchRoute{
  readonly model:T.Group;
  private readonly fleet:RoadFleet;

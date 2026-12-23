@@ -10,7 +10,7 @@ export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Re
 const definitions:readonly [string,string,ParkStatus][]=[
  ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
  ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','glass'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','electronics'],['Holzverarbeitung','Verarbeitung','wood'],
- ['Bauschuttrecycling','Verarbeitung','rubble'],['Reifen / Gummi','Verarbeitung','tires'],['Sondermüll / Gefahrstoffe','Verarbeitung','hazardous'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
+ ['Bauschuttrecycling','Verarbeitung','rubble'],['Reifen / Gummi','Verarbeitung','tires'],['Sondermüll / Gefahrstoffe','Verarbeitung','hazardous'],['Biomüll / Kompost / Biogas','Verarbeitung','bio'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
 const roadX=(i:number)=>PARK.x+i*PARK.dx,roadZ=(i:number)=>PARK.z+i*PARK.dz;
@@ -65,10 +65,11 @@ export const PARK_PLANTS=Object.fromEntries(plantMaterials.map(m=>{
  const racks=[-18,18].map((dx,index)=>({x:bay.x+dx,z:bay.z-2,w:5,d:6,h:2.5,index}));
  const residue=PLANTS[m].residueCapacity?{x:panel.x+24,z:panel.z+4,w:4,d:4,h:2.2}:null;
  const metal=PLANTS[m].metalUnits?{x:panel.x-24,z:panel.z+4,w:4,d:4,h:2.2}:null;
- return [m,{panel,bay,machines,racks,residue,metal}];
-})) as Record<PlantMaterial,{panel:typeof PARK_WOOD,bay:typeof PARK_WOOD_BAY,machines:typeof PARK_WOOD_MACHINES,racks:typeof PARK_WOOD_RACKS,residue:{x:number,z:number,w:number,d:number,h:number}|null,metal:{x:number,z:number,w:number,d:number,h:number}|null}>;
-export const PARK_PLANT_SOLIDS=plantMaterials.flatMap(m=>[PARK_PLANTS[m].panel,...PARK_PLANTS[m].machines,...PARK_PLANTS[m].racks,...(PARK_PLANTS[m].residue?[PARK_PLANTS[m].residue!]:[]),...(PARK_PLANTS[m].metal?[PARK_PLANTS[m].metal!]:[])]);
-export const parkPlantMotion:Partial<Record<PlantMaterial,(queue:number,first:number,raw:number,second:number,products:number,residue:number,metal:number)=>void>>={};
+ const energy=PLANTS[m].energyUnits?{x:panel.x-24,z:panel.z+4,w:4,d:4,h:4.2}:null;
+ return [m,{panel,bay,machines,racks,residue,metal,energy}];
+})) as Record<PlantMaterial,{panel:typeof PARK_WOOD,bay:typeof PARK_WOOD_BAY,machines:typeof PARK_WOOD_MACHINES,racks:typeof PARK_WOOD_RACKS,residue:{x:number,z:number,w:number,d:number,h:number}|null,metal:{x:number,z:number,w:number,d:number,h:number}|null,energy:{x:number,z:number,w:number,d:number,h:number}|null}>;
+export const PARK_PLANT_SOLIDS=plantMaterials.flatMap(m=>[PARK_PLANTS[m].panel,...PARK_PLANTS[m].machines,...PARK_PLANTS[m].racks,...(PARK_PLANTS[m].residue?[PARK_PLANTS[m].residue!]:[]),...(PARK_PLANTS[m].metal?[PARK_PLANTS[m].metal!]:[]),...(PARK_PLANTS[m].energy?[PARK_PLANTS[m].energy!]:[])]);
+export const parkPlantMotion:Partial<Record<PlantMaterial,(queue:number,first:number,raw:number,second:number,products:number,residue:number,metal:number,energy:number,feeding:boolean)=>void>>={};
 export const PARK_PLASTIC={...PARK_PLOTS[8].entry,w:1.12,d:.64,h:1.65};
 export const PARK_PLASTIC_MACHINES=[-10,10].map((dx,i)=>({x:PARK_PLASTIC.x+dx,z:PARK_PLASTIC.z,w:7,d:2.6,h:3.35,index:i}));
 export let parkPlasticMotion:((gran:number,mold:number,granStock:number,crateStock:number)=>void)|undefined;
@@ -313,7 +314,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   const sealed:T.Group[]=[];
   if(plant.residue){const r=plant.residue;box(root,r.x,.16,r.z,r.w,.32,r.d,0x596365);box(root,r.x,1.2,r.z-r.d/2+.12,r.w,2,.2,0x49585a);
    for(const side of [-1,1])box(root,r.x+side*(r.w/2-.12),1.2,r.z,.2,2,r.d,0x49585a);
-   sign(root,material==='electronics'?'VERSIEGELTE RESTSTOFFE':material==='rubble'?'MINERALISCHE RESTSTOFFE':'TEXTIL- UND GUMMIRESTE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
+   sign(root,material==='electronics'?'VERSIEGELTE RESTSTOFFE':material==='rubble'?'MINERALISCHE RESTSTOFFE':material==='bio'?'ORGANISCHE RESTMASSE':'TEXTIL- UND GUMMIRESTE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
    for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.32,r.z+(Math.floor(i/2)-1)*1.07);
     box(g,0,.45,0,1.26,.9,.92,0xb88a37);box(g,0,.94,0,1.32,.12,.98,0x5c6262);box(g,0,.5,.47,.66,.29,.02,0xe5ce79);g.visible=false;sealed.push(g);}
   }
@@ -323,7 +324,13 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
    sign(root,'RÜCKGEWONNENER STAHL',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
    for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.36,r.z+(Math.floor(i/2)-1)*1.07);for(let k=0;k<4;k++)box(g,0,.13+k*.13,(k%2-.5)*.15,1.2,.12,.85,0x909b9e);g.visible=false;metalBins.push(g);}
   }
-  parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));};
+  let energyMeter:T.Mesh|undefined,energyLamp:T.Mesh|undefined;
+  if(plant.energy){const r=plant.energy;
+   const tank=new T.Mesh(new T.CylinderGeometry(1.68,1.68,2.8,20),new T.MeshLambertMaterial({color:0x647c56}));tank.position.set(r.x,1.6,r.z);root.add(tank);
+   const cap=new T.Mesh(new T.SphereGeometry(1.68,20,12,0,Math.PI*2,0,Math.PI/2),new T.MeshLambertMaterial({color:0x8ba478}));cap.scale.y=.65;cap.position.set(r.x,3,r.z);root.add(cap);
+   box(root,r.x,.15,r.z,r.w,.3,r.d,0x52665c);box(root,r.x,1.35,r.z+1.76,1.5,1.7,.18,0x364d47);energyMeter=box(root,r.x,.6,r.z+1.87,.32,1.25,.035,0x83c56b);energyLamp=box(root,r.x+.51,1.96,r.z+1.87,.18,.18,.04,0xd3d95e);energyMeter.visible=energyLamp.visible=false;sign(root,'BIOGAS-ENERGIEPUFFER',r.x,2.4,r.z+1.87,2.85,.34,0);
+  }
+  parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal,energy,feeding)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));if(energyMeter&&plant.energy){const fraction=energy/Math.max(1,c.energyCapacity);energyMeter.visible=fraction>0;energyMeter.scale.y=Math.max(.001,fraction);energyMeter.position.y=.6+.625*fraction;}if(energyLamp)energyLamp.visible=feeding;};
  }
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
  box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.shell=true;

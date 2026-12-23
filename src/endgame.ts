@@ -4,7 +4,7 @@ import {outsideDistanceKm,type CustomerSiteId} from './customer-world';
 import {driverTripDuration,driverPhaseAt} from './dispatch-route';
 export {CUSTOMER_SITES,outsideDistanceKm,type CustomerSiteId} from './customer-world';
 export type RoadVehicleId='van'|'tow'|'flatbed'|'truck';
-export type CustomerMaterial='metal'|'cardboard'|'plastic'|'mixed'|'wreck'|'bulk'|'glass'|'electronics'|'rubble'|'tires'|'hazardous';
+export type CustomerMaterial='metal'|'cardboard'|'plastic'|'mixed'|'wreck'|'bulk'|'glass'|'electronics'|'rubble'|'tires'|'hazardous'|'bio';
 export type EndgameUpgrade='roadLicense'|'tow'|'flatbed'|'truck'|'satellite'|'driver'|'autoRoute';
 export const ROAD_VEHICLES:Record<RoadVehicleId,{name:string,capacity:number}>={
  van:{name:'Transporter',capacity:12},tow:{name:'Abschleppwagen',capacity:1},
@@ -44,7 +44,9 @@ const templates:readonly Template[]=[
  {site:'construction',material:'rubble',amount:6,vehicle:'truck',reward:238},
  {site:'workshop',material:'tires',amount:6,vehicle:'van',reward:158},
  {site:'logistics',material:'tires',amount:10,vehicle:'truck',reward:255},
- {site:'workshop',material:'hazardous',amount:8,vehicle:'truck',reward:190}
+ {site:'workshop',material:'hazardous',amount:8,vehicle:'truck',reward:190},
+ {site:'supermarket',material:'bio',amount:8,vehicle:'van',reward:105},
+ {site:'residential',material:'bio',amount:12,vehicle:'truck',reward:155}
 ];
 const VEHICLES=['van','tow','flatbed','truck'] as const;
 const VEHICLE_UPGRADES=['tow','flatbed','truck'] as const;

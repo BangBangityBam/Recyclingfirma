@@ -72,3 +72,9 @@ console.log('PASS tire stacks fit van and truck, separate persisted cargo type')
 const sealedTruck=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});assert(!sealedTruck.startLoad({jobId:'sealed',kind:'sealed',vehicle:'van'},all));assert(sealedTruck.select('truck',all,{x:0,z:0,yaw:0}));assert(sealedTruck.startLoad({jobId:'sealed',kind:'sealed',vehicle:'truck'},all));for(let i=0;i<80;i++)sealedTruck.advanceCargo(.1);assert.equal(sealedTruck.cargo.kind,'sealed');
 const sealedBounds=new T.Box3().setFromObject(sealedTruck.model);assert(sealedBounds.max.x-sealedBounds.min.x<=sealedTruck.spec.width+.1);assert(sealedBounds.max.z-sealedBounds.min.z<=sealedTruck.spec.depth+.1);
 console.log('PASS sealed container truck-only cargo within footprint');
+for(const type of ['van','truck']){
+ const organics=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});if(type==='truck')assert(organics.select(type,all,{x:0,z:0,yaw:0}));
+ assert(organics.startLoad({jobId:'organic',kind:'organics',vehicle:type},all));for(let i=0;i<80;i++)organics.advanceCargo(.1);
+ const b=new T.Box3().setFromObject(organics.model);assert(b.max.x-b.min.x<=organics.spec.width+.1);assert(b.max.z-b.min.z<=organics.spec.depth+.1);assert.equal(organics.cargo.kind,'organics');
+}
+console.log('PASS distinct organic container van/truck geometry');
