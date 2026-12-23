@@ -62,3 +62,15 @@ assert.equal(new Set(test.offers.map(o=>o.vehicle)).size,4,'playtest presents ea
 assert.equal(new Endgame(json(test.snapshot())).roadLicense,false,'test unlocks are not imported as a legitimate normal progression');
 assert(new Endgame(json(test.snapshot()),true).autoRoute);
 console.log('PASS: license gating, rotating offer cooldown/reload, exact site and vehicle, once-only manual delivery, all manual business gates, paused/time-only automation and one-time scheduled payout across reload, validated save, isolated playtest');
+{
+ const gated=new Endgame();gated.purchase('roadLicense',999,true);gated.purchase('truck',999,true);
+ const scan=(game,n)=>{const ids=new Set();for(let i=0;i<n;i++){for(const o of game.offers){ids.add(o.site);game.reject(o.id);}game.tick(60);game.tick(15);}return ids;};
+ const before=scan(gated,12);assert(!before.has('farm')&&!before.has('tradepark'));
+ let old=json(gated.snapshot());old.manualCompleted=4;old.manualRevenue=350;old.cursor=21;old.offers=[];old.refreshRemaining=0;
+ const imported=new Endgame(old);assert(imported.roadLicense);assert.equal(imported.manualRevenue,350);assert(imported.purchase('satellite',999,true));
+ const newSites=scan(imported,12);assert(newSites.has('farm')&&newSites.has('tradepark'));assert.equal(imported.manualRevenue,350);
+ // Old template #21 stays residential bio even when the new templates exist.
+ old=json(imported.snapshot());old.offers=[];old.active={serial:old.serial+1,template:21,phase:'loaded'};old.serial++;const existing=new Endgame(old);
+ assert.equal(existing.active.site,'residential');assert.equal(existing.active.material,'bio');assert.equal(existing.active.reward,155);
+ console.log('PASS new districts gated by existing satellite purchase, legacy template indices and completed earnings preserved');
+}

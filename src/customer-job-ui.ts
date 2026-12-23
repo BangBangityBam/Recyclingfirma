@@ -1,8 +1,9 @@
 import {UNIT_KG} from './park-warehouse';
+import {CUSTOMER_RING,FACTORY_EXIT} from './customer-network';
 import {ROAD_VEHICLES as ROAD_SPEEDS} from './road-fleet';
 // Self-contained Auftragstafel extension. Does not own contracts, money or saves.
 export type ContractId=string;
-export type CustomerSite={id:string,name:string,x:number,z:number};
+export type CustomerSite={id:string,name:string,x:number,z:number,roadZ?:number};
 export type CustomerOffer={id:ContractId,site:string,material:string,amount:number,vehicle:string,reward:number,distanceKm:number,acceptAllowed?:boolean,acceptReason?:string,dispatchAllowed?:boolean,dispatchReason?:string,driverReward?:number};
 export type CustomerActive=CustomerOffer & {phase:'accepted'|'loaded'|'return'|'paid'};
 export type CustomerDriverJob=CustomerOffer & {duration:number,remaining:number,netReward:number,phase?:'outbound'|'loading'|'returning'|'unloading',progress?:number};
@@ -74,20 +75,28 @@ function button(label:string,action:()=>void,disabled=false,cls=''){
 function map(sites:readonly CustomerSite[],active:string|undefined,driver?:string){
  const box=node('div'),graph=node('div','customer-map');
  graph.setAttribute('role','img');graph.setAttribute('aria-label','Schematische Straßenübersicht; keine genaue Position und kein GPS-Ziel.');
- graph.append(node('div','customer-road'));
+ const extended=sites.some(s=>s.roadZ!==undefined&&s.roadZ!==FACTORY_EXIT.z);
+ const xAt=(x:number)=>extended?5+90*Math.max(0,Math.min(1,(x-FACTORY_EXIT.x)/(CUSTOMER_RING.east-FACTORY_EXIT.x))):5+90*Math.max(0,Math.min(1,x/1300));
+ const yAt=(z:number)=>extended?(z<FACTORY_EXIT.z?36-25*Math.min(1,(FACTORY_EXIT.z-z)/105):z<=CUSTOMER_RING.z?36+40*(z-FACTORY_EXIT.z)/(CUSTOMER_RING.z-FACTORY_EXIT.z):76+16*Math.min(1,(z-CUSTOMER_RING.z)/70)):50+35*Math.max(-1,Math.min(1,(z-7.5)/105));
+ const road=node('div','customer-road');road.style.top=yAt(FACTORY_EXIT.z)+'%';graph.append(road);
+ const connector=(x:number,y1:number,y2:number)=>{const spur=node('div','customer-spur');spur.style.left=x+'%';spur.style.top=Math.min(y1,y2)+'%';spur.style.height=Math.abs(y1-y2)+'%';graph.append(spur);};
+ if(extended){graph.style.minHeight='220px';
+  const secondary=node('div','customer-road');secondary.style.left=xAt(CUSTOMER_RING.west)+'%';secondary.style.right=(100-xAt(CUSTOMER_RING.east))+'%';secondary.style.top=yAt(CUSTOMER_RING.z)+'%';graph.append(secondary);
+  for(const x of [CUSTOMER_RING.west,CUSTOMER_RING.east])connector(xAt(x),yAt(FACTORY_EXIT.z),yAt(CUSTOMER_RING.z));
+ }
  const marker=(x:number,y:number,text:string,selected=false,base=false)=>{
   const m=node('span','customer-marker',text);m.style.left=x+'%';m.style.top=y+'%';m.dataset.active=String(selected);m.dataset.base=String(base);graph.append(m);
  };
  const legend=node('ul','customer-legend');
- marker(5,50,'H',false,true);legend.append(node('li','','H · Recyclingfirma'));
+ marker(5,yAt(FACTORY_EXIT.z),'H',false,true);legend.append(node('li','','H · Recyclingfirma'));
  sites.forEach((site,i)=>{
-  const x=5+90*Math.max(0,Math.min(1,site.x/1300)),y=50+35*Math.max(-1,Math.min(1,(site.z-7.5)/105));
-  if(Math.abs(y-50)>1){const spur=node('div','customer-spur');spur.style.left=x+'%';spur.style.top=Math.min(y,50)+'%';spur.style.height=Math.abs(y-50)+'%';graph.append(spur);}
-  const zone=node('div','customer-zone');zone.style.left=x+'%';zone.style.top=y+'%';zone.dataset.active=String(site.id===active);zone.dataset.driver=String(site.id===driver);graph.append(zone);
+  const x=xAt(site.x),y=yAt(site.z),junction=yAt(site.roadZ??FACTORY_EXIT.z);
+  if(Math.abs(y-junction)>1)connector(x,junction,y);
+  const zone=node('div','customer-zone');if(extended){zone.style.width='11%';zone.style.height='15%';}zone.style.left=x+'%';zone.style.top=y+'%';zone.dataset.active=String(site.id===active);zone.dataset.driver=String(site.id===driver);graph.append(zone);
   marker(x,y,String(i+1),site.id===active);
   const item=node('li','',(i+1)+' · '+site.name+(site.id===driver?' · Fahrer':''));item.dataset.active=String(site.id===active);legend.append(item);
  });
- box.append(graph,legend,node('p','customer-caption','Schematische Regionen entlang der Straße. Keine Navigation, keine exakten Kundenpositionen.'));
+ box.append(graph,legend,node('p','customer-caption',extended?'Schematische Regionen an Hauptstraße und Südring. Keine Navigation, keine exakten Kundenpositionen.':'Schematische Regionen entlang der Straße. Keine Navigation, keine exakten Kundenpositionen.'));
  return box;
 }
 // For M/Hofplan. Pass a dedicated empty/mount element; no game or GPS state is changed.

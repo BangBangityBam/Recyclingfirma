@@ -48,3 +48,12 @@ console.log('PASS: legacy rows retained, lock states, upgrade purchase, deployme
  assert(find(mount,'Fahrer losschicken').disabled);assert(!find(mount,'Selbst fahren').disabled);assert(text(mount).includes('Fahrer freischalten'));
  console.log('PASS: independent manual/driver choices, lock and concurrent job display, net reward, real phase/countdown');
 }
+{
+ const mount=new Element('div');
+ const extended=[{id:'residential',name:'Wohngebiet',x:400,z:-65,roadZ:7.5},{id:'farm',name:'Landwirtschaftshof',x:1060,z:265,roadZ:200},{id:'tradepark',name:'Gewerbepark',x:1230,z:145,roadZ:200}];
+ renderCustomerMap(mount,extended,'tradepark');
+ const nodes=descendants(mount),roads=nodes.filter(n=>n.className==='customer-road'),markers=nodes.filter(n=>n.className==='customer-zone');
+ assert.equal(roads.length,2);assert.equal(markers.length,3);assert(markers[2].dataset.active==='true');
+ assert.notEqual(roads[0].style.top,roads[1].style.top);assert(nodes.filter(n=>n.className==='customer-spur').length>=5);assert(text(mount).includes('Gewerbepark'));
+ console.log('PASS new ring map displays both roads, distinct southern destinations and active approximate region');
+}

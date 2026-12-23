@@ -3,8 +3,9 @@
 import type * as T from 'three';
 import type {Rect} from './campus';
 import {parkSurface,parkBlocked} from './empire-campus';
-export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite';
-export const FACTORY_EXIT={x:221,z:7.5,halfWidth:6} as const;
+export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
+import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
+export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export const ROAD_DEPOT={x:245,z:23,w:18,d:16} as const;
 // Adjacent to the west side of the staging bay, outside vehicle clearance.
 export const ROAD_DISPATCH={x:234.5,z:23,w:.8,d:.64,h:1.58} as const;
@@ -15,35 +16,43 @@ export const SATELLITE_PANEL={x:1313,z:92,w:.8,d:.64,h:1.58} as const;
 // Along the eastern apron, clear of the central manual bay and western route.
 export const SATELLITE_RACKS=[{x:1320,z:87,w:6,d:2.4,h:2.2},{x:1320,z:92,w:6,d:2.4,h:2.2}] as const;
 type Footprint={x:number;z:number;w:number;d:number;h:number;color:number};
-type SiteSpec={id:CustomerSiteId;name:string;x:number;z:number;buildColor:number;lotColor:number};
-export type CustomerSite=SiteSpec&{lot:Rect;access:Rect|null;km:number;buildings:readonly Footprint[]};
+type SiteSpec={id:CustomerSiteId;name:string;x:number;z:number;buildColor:number;lotColor:number;roadZ?:number};
+export type CustomerSite=SiteSpec&{roadZ:number;lot:Rect;access:Rect|null;km:number;buildings:readonly Footprint[]};
 const specs:readonly SiteSpec[]=[
  {id:'residential',name:'Wohngebiet',x:400,z:-65,buildColor:0xbfa58d,lotColor:0x9d9891},
  {id:'supermarket',name:'Supermarkt',x:620,z:95,buildColor:0xc5b79e,lotColor:0x989ca0},
  {id:'construction',name:'Baustelle',x:810,z:-95,buildColor:0xb9aa84,lotColor:0xa9967c},
  {id:'workshop',name:'Werkstatt',x:1000,z:82,buildColor:0x879e9f,lotColor:0x919995},
  {id:'logistics',name:'Logistikzentrum',x:1180,z:7.5,buildColor:0x8395a5,lotColor:0x8c9399},
- {id:'satellite',name:'Satellitenhof',x:1300,z:95,buildColor:0xb3a78f,lotColor:0x98988b}
+ {id:'satellite',name:'Satellitenhof',x:1300,z:95,buildColor:0xb3a78f,lotColor:0x98988b},
+ {id:'farm',name:'Landwirtschaftshof',x:1060,z:265,roadZ:CUSTOMER_RING.z,buildColor:0xa7a08a,lotColor:0x97947e},
+ {id:'tradepark',name:'Gewerbepark',x:1230,z:145,roadZ:CUSTOMER_RING.z,buildColor:0x85989e,lotColor:0x909c9d}
 ];
 export const CUSTOMER_SITES:readonly CustomerSite[]=specs.map(s=>{
  const {x,z}=s,lot:Rect={x:x-27,z:z-22,w:54,d:44};
- const north=z<FACTORY_EXIT.z,same=z===FACTORY_EXIT.z;
+ const roadZ=s.roadZ??FACTORY_EXIT.z,north=z<roadZ,same=z===roadZ;
  // The approach meets the lot boundary exactly, widening into a generous
  // turnaround. Neither buildings nor decoration occupy its centreline.
- const access=same?null:north?{x:x-6,z:z+22,w:12,d:FACTORY_EXIT.z-6-(z+22)}:
-  {x:x-6,z:FACTORY_EXIT.z+6,w:12,d:z-22-(FACTORY_EXIT.z+6)};
+ const access=same?null:north?{x:x-6,z:z+22,w:12,d:roadZ-6-(z+22)}:
+  {x:x-6,z:roadZ+6,w:12,d:z-22-(roadZ+6)};
  const buildings:Footprint[]=[
   {x:x-17,z:z+(same?11:north?-10:10),w:13,d:13,h:s.id==='residential'?6:5,color:s.buildColor},
   {x:x+17,z:z+(same?11:north?-10:10),w:13,d:13,h:s.id==='logistics'?7:4.6,color:s.buildColor}
  ];
- const km=(Math.abs(FACTORY_EXIT.z-ROAD_DEPOT.z)+Math.abs(x-ROAD_DEPOT.x)+Math.abs(z-FACTORY_EXIT.z))/1000;
- return {...s,lot,access,km,buildings};
+ const ring=roadZ!==FACTORY_EXIT.z;
+ const axisDistance=ring?Math.abs(CUSTOMER_RING.west-ROAD_DEPOT.x)+Math.abs(roadZ-FACTORY_EXIT.z)+Math.abs(x-CUSTOMER_RING.west)+Math.abs(z-roadZ):Math.abs(x-ROAD_DEPOT.x)+Math.abs(z-FACTORY_EXIT.z);
+ const km=(Math.abs(FACTORY_EXIT.z-ROAD_DEPOT.z)+axisDistance)/1000;
+ return {...s,roadZ,lot,access,km,buildings};
 });
 export function outsideDistanceKm(id:CustomerSiteId){const site=CUSTOMER_SITES.find(s=>s.id===id);if(!site)throw Error('Unknown customer site: '+id);return site.km;}
 const logistics=CUSTOMER_SITES.find(s=>s.id==='logistics')!.lot;
 const roadRects:Rect[]=[
  {x:FACTORY_EXIT.x,z:FACTORY_EXIT.z-6,w:logistics.x-FACTORY_EXIT.x,d:12},
- {x:logistics.x+logistics.w,z:FACTORY_EXIT.z-6,w:1306-(logistics.x+logistics.w),d:12},
+ {x:logistics.x+logistics.w,z:FACTORY_EXIT.z-6,w:CUSTOMER_RING.east+6-(logistics.x+logistics.w),d:12},
+ // Three non-overlapping slabs connect the two parallel roads into a ring.
+ {x:CUSTOMER_RING.west-6,z:FACTORY_EXIT.z+6,w:12,d:CUSTOMER_RING.z-6-(FACTORY_EXIT.z+6)},
+ {x:CUSTOMER_RING.east-6,z:FACTORY_EXIT.z+6,w:12,d:CUSTOMER_RING.z-6-(FACTORY_EXIT.z+6)},
+ {x:CUSTOMER_RING.west-6,z:CUSTOMER_RING.z-6,w:CUSTOMER_RING.east-CUSTOMER_RING.west+12,d:12},
  ...CUSTOMER_SITES.flatMap(s=>s.access?[s.access]:[])
 ];
 const lots=CUSTOMER_SITES.map(s=>s.lot);
@@ -74,6 +83,7 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
  for(let x=261;x<1440;x+=80){
   const land=box(root,x,-.67,15,80,.5,440,0x829a74);land.userData.shell=true;
  }
+ for(let x=901;x<1440;x+=80){const land=box(root,x,-.67,315,80,.5,160,0x829a74);land.userData.shell=true;}
  function floor(r:Rect,c:number){
   const x=r.x+r.w/2,z=r.z+r.d/2;
   const mesh=solid?solid(x,-.20,z,r.w,.4,r.d,c).mesh:box(root,x,-.20,z,r.w,.4,r.d,c);
@@ -88,7 +98,7 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
    // the same footprint/height as this visible simple shell.
    box(root,b.x,b.h/2,b.z,b.w,b.h,b.d,b.color);
    box(root,b.x,b.h-.15,b.z,b.w,.30,b.d,0x49565a);
-   const front=b.z+(site.z<FACTORY_EXIT.z?1:-1)*(b.d/2+.015);
+   const front=b.z+(site.z<site.roadZ?1:-1)*(b.d/2+.015);
    box(root,b.x,1.6,front,b.w*.52,2.8,.025,0x46565e);
   }
   // A clearly painted collection bay, entirely free of solid objects.
@@ -112,9 +122,11 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
  const desk=SATELLITE_PANEL;box(root,desk.x,.79,desk.z,desk.w,desk.h,desk.d,0x536d73);box(root,desk.x,1.37,desk.z-.325,.63,.29,.02,0x75aaac);
  for(const r of SATELLITE_RACKS){box(root,r.x,.22,r.z,r.w,.44,r.d,0x544b36);box(root,r.x,1.32,r.z,r.w,1.76,r.d,0x687f80);for(const x of [-2.85,0,2.85])box(root,r.x+x,1.32,r.z,r.w*.035,1.76,r.d+.02,0xb9a070);}
  // Sparse dashed centreline, no per-frame animated art.
- for(let x=229;x<1302;x+=12){if(x>logistics.x-5&&x<logistics.x+logistics.w+5)continue;
+ for(let x=229;x<CUSTOMER_RING.east-4;x+=12){if(x>logistics.x-5&&x<logistics.x+logistics.w+5||[CUSTOMER_RING.west,CUSTOMER_RING.east].some(b=>Math.abs(x-b)<9))continue;
   box(root,x,.007,FACTORY_EXIT.z,4,.014,.12,0xd7d5c4);
  }
+ for(const x of [CUSTOMER_RING.west,CUSTOMER_RING.east])for(let z=FACTORY_EXIT.z+12;z<CUSTOMER_RING.z-10;z+=12)box(root,x,.007,z,.12,.014,4,0xd7d5c4);
+ for(let x=CUSTOMER_RING.west+12;x<CUSTOMER_RING.east-10;x+=12)if(!CUSTOMER_SITES.some(s=>s.roadZ===CUSTOMER_RING.z&&Math.abs(s.x-x)<9))box(root,x,.007,CUSTOMER_RING.z,4,.014,.12,0xd7d5c4);
  for(const s of CUSTOMER_SITES)if(s.access)for(let z=s.access.z+4;z<s.access.z+s.access.d-2;z+=12)
   box(root,s.x,.007,z,.12,.014,4,0xd7d5c4);
  return root;

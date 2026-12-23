@@ -46,7 +46,11 @@ const templates:readonly Template[]=[
  {site:'logistics',material:'tires',amount:10,vehicle:'truck',reward:255},
  {site:'workshop',material:'hazardous',amount:8,vehicle:'truck',reward:190},
  {site:'supermarket',material:'bio',amount:8,vehicle:'van',reward:105},
- {site:'residential',material:'bio',amount:12,vehicle:'truck',reward:155}
+ {site:'residential',material:'bio',amount:12,vehicle:'truck',reward:155},
+ {site:'farm',material:'bio',amount:8,vehicle:'van',reward:130},
+ {site:'farm',material:'bio',amount:16,vehicle:'truck',reward:245},
+ {site:'tradepark',material:'electronics',amount:8,vehicle:'van',reward:190},
+ {site:'tradepark',material:'bulk',amount:8,vehicle:'truck',reward:380}
 ];
 const VEHICLES=['van','tow','flatbed','truck'] as const;
 const VEHICLE_UPGRADES=['tow','flatbed','truck'] as const;
@@ -63,7 +67,7 @@ const defaultState=():EndgameSave=>({v:1,roadLicense:false,vehicles:[],satellite
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
 const seconds=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=max;
 const cloneOffer=(p:SavedOffer)=>({serial:p.serial,template:p.template});
-function eligible(t:Template,s:EndgameSave){return s.roadLicense&&s.vehicles.includes(t.vehicle);}
+function eligible(t:Template,s:EndgameSave){return s.roadLicense&&s.vehicles.includes(t.vehicle)&&(!['farm','tradepark'].includes(t.site)||s.satellite);}
 function offer(p:SavedOffer):ContractOffer{const t=templates[p.template];return {id:'customer-'+p.serial,...t,distanceKm:outsideDistanceKm(t.site)};}
 function jobDuration(template:number){const t=templates[template];return driverTripDuration(t.site,t.vehicle);}
 function fromSave(raw:unknown,playtest:boolean):EndgameSave{

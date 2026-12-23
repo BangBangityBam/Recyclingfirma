@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CUSTOMER_SITES,outsideSpace,type CustomerSiteId} from './customer-world';
+import {CUSTOMER_SITES,CUSTOMER_RING,FACTORY_EXIT,outsideSpace,type CustomerSiteId} from './customer-world';
 import {ROAD_VEHICLES,RoadFleet,type RoadVehicle,type RoadPose,type RoadAvailable,type RoadCargo} from './road-fleet';
 export type DriverPhase='outbound'|'loading'|'returning'|'unloading';
 export type DispatchJob={id:string;site:CustomerSiteId;vehicle:RoadVehicle;material:string;amount:number;duration:number;remaining:number};
@@ -42,16 +42,18 @@ function paths(id:CustomerSiteId){
   return {out:rounded([...departure,p(1125,10.2),p(1145,7.5),p(1161,7.5),p(1161,-8),p(1174,-8)]),
    back:rounded([p(1174,-8),p(1198,-8),p(1198,-1),p(1160,-1),p(1160,4.8),...arrival])};
  }
- const sign=z>7.5?1:-1;
+ const roadZ=site.roadZ,secondary=roadZ!==FACTORY_EXIT.z,sign=z>roadZ?1:-1;
  // Mirror the site turnaround across the main road. The inbound and return
  // lanes are separate on the 12m-wide spur, and the collection bay sits
  // 13m toward the road from the manual center.
  const inX=x-sign*2.5,outX=x+sign*2.5,berthZ=z-sign*13,loopZ=z-sign*7;
  const side=sign===1?-1:1;
  const berthX=x+side*10,edgeX=x+side*17;
+ const start=secondary?[...departure,p(CUSTOMER_RING.west-2.5,10.2),p(CUSTOMER_RING.west-2.5,roadZ+2.7)]:departure;
+ const finish=secondary?[p(CUSTOMER_RING.west+2.5,roadZ-2.7),p(CUSTOMER_RING.west+2.5,4.8),...arrival]:arrival;
  return {
-  out:rounded([...departure,p(inX,10.2),p(inX,berthZ),p(berthX,berthZ)]),
-  back:rounded([p(berthX,berthZ),p(edgeX,berthZ),p(edgeX,loopZ),p(outX,loopZ),p(outX,4.8),...arrival])
+  out:rounded([...start,p(inX,secondary?roadZ+2.7:10.2),p(inX,berthZ),p(berthX,berthZ)]),
+  back:rounded([p(berthX,berthZ),p(edgeX,berthZ),p(edgeX,loopZ),p(outX,loopZ),p(outX,secondary?roadZ-2.7:4.8),...finish])
  };
 }
 const ROUTES=new Map<CustomerSiteId,ReturnType<typeof paths>>();

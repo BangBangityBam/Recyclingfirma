@@ -4,7 +4,7 @@ vm.runInNewContext(esbuild.buildSync({entryPoints:['src/dispatch-route.ts'],bund
 const {DispatchRoute,driverTripDuration,driverPhaseAt,DRIVER_BERTH,DRIVER_CRUISE}=mod.exports;
 const route=new DispatchRoute(new T.Scene());
 assert(!route.model.visible);
-const sites={residential:[400,-65],supermarket:[620,95],construction:[810,-95],workshop:[1000,82],logistics:[1180,7.5]};
+const sites={residential:[400,-65],supermarket:[620,95],construction:[810,-95],workshop:[1000,82],logistics:[1180,7.5],farm:[1060,265],tradepark:[1230,145]};
 const dim={van:[1.85,4.45],tow:[2.08,5.85],flatbed:[2.30,6.5],truck:[2.42,7.45]};
 function overlapsBay(p,x,z,vehicle,bw=3.5,bd=4){
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw),w=dim[vehicle][0]/2,d=dim[vehicle][1]/2,dx=p.x-x,dz=p.z-z;
@@ -44,7 +44,7 @@ for(const [site,[x,z]] of Object.entries(sites)){
   route.align(null);assert(!route.model.visible);
  }
 }
-console.log('PASS five customer sites, four vehicles, actual paved OBB, separate berths, 4 phases, smooth turn, cargo/status and blocked progress',{samples,maxJump,maxYaw});
+console.log('PASS seven customer sites, four vehicles, actual paved OBB, separate berths, 4 phases, smooth turn, cargo/status and blocked progress',{samples,maxJump,maxYaw});
 const rd=driverTripDuration('construction','truck');
 const debrisJob={id:'customer-rubble',site:'construction',vehicle:'truck',material:'rubble',amount:6,duration:rd,remaining:rd/3};
 while(driverPhaseAt(debrisJob.site,debrisJob.vehicle,debrisJob.remaining,debrisJob.duration)!=='returning'&&debrisJob.remaining>0)debrisJob.remaining-=.1;
