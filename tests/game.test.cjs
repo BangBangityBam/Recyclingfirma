@@ -4,8 +4,9 @@ const esbuild=require('esbuild');
 const vm=require('node:vm');
 const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
-const source=fs.readFileSync('src/game.ts','utf8')+`
-globalThis.inspect = { lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+const code=fs.readFileSync('src/game.ts','utf8');
+const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
+globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -72,6 +73,7 @@ function point(x,y,z) {
 }
 function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}});events.get('keyup')({code});}
 (async()=>{
+ const campaign=process.argv[2]==='--campaign';
  const boot=async (storage, random=Math.random, search=context.location.search)=>{
   const dom=new Map(), queue=[];
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
@@ -79,11 +81,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
   vm.runInNewContext(bundle,sandbox);
   let time=performance.now()+2;
-  const tick=n=>{for(let i=0;i<n;i++){time+=1000/60;assert(queue.length);queue.shift()(time);}};
+  const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face};
  };
+ if(campaign){releaseAudio();releaseLateSound();return require(process.argv.includes('--walk')?'./walk.cjs':'./campaign.cjs')(boot);}
  if(process.argv[2]==='--pace'){
   releaseAudio();releaseLateSound();
   return require('./pace.cjs')(boot,process.argv.slice(3));
@@ -556,7 +559,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(finish.runtime.save.job,0);
  const paid=await boot(fleetStorage);paid.tick(170);assert.equal(paid.runtime.save.cash,244);assert.equal(paid.runtime.save.jobsDone,1);
  // Second gate is closed on purchase and stays open on reload. Drive it on controls.
- const depotStorage=new Map([[saveKey,JSON.stringify({cash:150,utility:1,yard:1,shift:{...snapshot,items:[],utility:[21.6,6.85,-Math.PI/2]}})]]);
+ const depotStorage=new Map([[saveKey,JSON.stringify({cash:550,salesA1:56,salesA2:29,jobsDone:1,utility:1,yard:1,shift:{...snapshot,items:[],utility:[21.6,6.85,-Math.PI/2]}})]]);
  const depot=await boot(depotStorage), d=depot.runtime;
  assert(d.depotGate.body.world);d.pos.set(23.5,0,6.85);d.aim(0,0);
  d.keys.add('KeyD');depot.tick(18);d.keys.clear();assert(d.pos.x<24);
@@ -858,7 +861,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(capped.runtime.remainingFloor(),0);
  // Separate industrial area, visible gate reveal, and a genuinely operable
  // steel-only crane. Paper and plastics are right under the same magnet.
- const ironStore=new Map([[saveKey,JSON.stringify({cash:300,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
+ const ironStore=new Map([[saveKey,JSON.stringify({cash:1775,salesB1:86,salesB2:45,salesB3:72,works:{orders:3,made:[8,8,5,0]},yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
     shift:{...snapshot,items:[],pile:pb.bulkPile.encoded}})]]);
  const iron=await boot(ironStore,()=>.46), fcr=iron.runtime;
  assert(fcr.industryGate.body.world);assert.equal(fcr.items.length,0);

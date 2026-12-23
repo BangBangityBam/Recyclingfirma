@@ -342,6 +342,14 @@ export class BulkPile{
   });
   return best as PilePick|null;
  }
+ visiblePiece(p:PilePick){
+  if(!this.webgl)return this.fallback.find(m=>m.visible&&m.userData.piece===p);
+  const mesh=this.proxies[p.kind];
+  mesh.position.set(p.drawX??p.x,p.drawY,p.drawZ??p.z);
+  mesh.quaternion.copy(this.motion.get(p)?.angle??p.rotation);
+  mesh.scale.fromArray(this.specs[p.kind].size);
+  return mesh;
+ }
  aimAt(ray:T.Ray,range:number,margin=0,precise=false){
   let piece:PilePick|null=null,near=range;
   const center=new T.Vector3();
@@ -351,7 +359,7 @@ export class BulkPile{
    if(ray.distanceSqToPoint(center)>.45||center.distanceToSquared(ray.origin)>(near+.65)**2)return;
    const size=this.specs[p.kind].size;
    let distance=aimBoxDistance(ray,center,p.rotation,size,margin);
-   if(precise&&this.webgl&&distance<=near){
+   if(precise&&distance<=near){
     const proxy=this.proxies[p.kind];proxy.position.copy(center);proxy.quaternion.copy(p.rotation);
     proxy.scale.fromArray(size);proxy.updateMatrixWorld();
     this.picker.ray.copy(ray);this.picker.far=near;
@@ -457,7 +465,7 @@ export class BulkPile{
   if(!this.webgl){
    const near=this.pieces.map(p=>({p,d:(p.x-camera.x)**2+(p.z-camera.z)**2+(p.y-camera.y)**2})).sort((a,b)=>a.d-b.d);
    this.fallback.forEach((mesh,i)=>{
-    const p=near[i]?.p;mesh.visible=!!p;if(!p)return;
+    const p=near[i]?.p;mesh.userData.piece=p;mesh.visible=!!p;if(!p)return;
     mesh.position.set(p.drawX??p.x,p.drawY,p.drawZ??p.z);mesh.quaternion.copy(this.motion.get(p)?.angle??p.rotation);mesh.scale.fromArray(this.specs[p.kind].size);
     mesh.geometry=this.proxies[p.kind].geometry;mesh.userData.fallbackMaterial=this.proxies[p.kind].userData.fallbackMaterial;
    });

@@ -6,7 +6,8 @@ export const recipes=[
  {area:'B',building:'Montage',needs:[[3,1],[4,1]],seconds:7,price:34},
  {area:'C',building:'Motorenwerk',needs:[[5,2],[2,3]],seconds:12,price:128}
 ];
-export type Company={cash:number,yard:number,depot:number,industry:number};
+import {stage} from './progression';
+export type Company=Partial<Record<'earnedMetal'|'earnedPaper'|'salesA1'|'salesA2'|'salesA3'|'salesB1'|'salesB2'|'salesB3'|'jobsDone'|'helperDelivered'|'carsProcessed'|'bulkDelivered',number>>&{cash:number,yard:number,depot:number,industry:number};
 export const expansion=['Anlieferhof','Umschlaglager','Industriehof'];
 const counts=(n:number,input?:unknown)=>Array.from({length:n},(_,i)=>{
  const x=Array.isArray(input)?input[i]:null;
@@ -87,11 +88,14 @@ export class Works{
   if(reason||c.cash<cost||!this.unlocked(c,Math.min(i,3)))return false;
   c.cash-=cost;this.owned|=1<<i;this.automatic^=1<<i;return true;
  }
+ price(c:Company,i:number){
+  return i===3&&stage(c,this,'master').ready?160:recipes[i].price;
+ }
  sell(c:Company,i:number){
   if(!this.unlocked(c,i)||!this.stock[i+3])return 0;
   this.stock[i+3]--;this.sent[i]++;
   const order=this.order;
-  let value=recipes[i].price;
+  let value=this.price(c,i);
   if(order.index===i&&++this.progress===order.count){
    value+=order.bonus;this.orders++;this.progress=0;
   }

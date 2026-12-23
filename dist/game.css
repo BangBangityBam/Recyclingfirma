@@ -257,3 +257,22 @@ body:has(#keys[hidden]) #cross[data-grab=yes] {border-color:#74ffb0;background:#
 #focusLabel[data-alert=yes]{color:#ffdd95;border-color:#ffb441}
 
 #saveError:not([hidden]){max-width:19em;padding:.5em .7em;border-radius:.5em;background:#85272c;color:white;white-space:normal;line-height:1.3}
+
+.stageGoals{margin:10px 0;padding:10px 13px;border:1px solid #397076;border-radius:12px;color:#edf8fa;background:#103539;text-align:left}
+.stageGoals strong,.stageGoals small{display:block;line-height:1.35}
+.stageGoals strong{color:#ffdb74;font-size:16px}
+.stageGoals small{margin-top:3px;color:#cee8ee;font-size:14px}
+.stageGoals ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));list-style:none;gap:5px;margin:8px 0 0;padding:0}
+.stageGoals li{background:#1e464e;border-radius:6px;font-size:14px;line-height:1.25;padding:5px 8px;overflow-wrap:anywhere}
+.stageGoals li.met{background:#135645;color:#9bf4d5}
+
+#shop:is([data-view=local],[data-view=gate]) :is(#shopCategories,#shopTips,#shopMachines,#yardReport),
+#shop[data-view=local] #shopStage,
+#worksGrid article[hidden],
+#works:is([data-view=local],[data-view=export],[data-view=wind]) :is(#workStage,.orderStrip,#reserve),
+#works:is([data-view=local],[data-view=export]) #park,
+#works:is([data-view=local],[data-view=wind]) footer,
+#works[data-view=wind] #worksGrid{display:none}
+#works:is([data-view=local],[data-view=export]) #worksGrid{grid-template-columns:1fr}
+#shop[data-view=local] #upgrades{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+#shop[data-view=local],#works:is([data-view=local],[data-view=export],[data-view=wind]){max-width:min(94vw,815px)}

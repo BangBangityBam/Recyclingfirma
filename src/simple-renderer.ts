@@ -15,7 +15,8 @@ export class SimpleRenderer {
   c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#637677';c.fillRect(0,0,w,h);
   scene.updateMatrixWorld();camera.updateMatrixWorld();
   const zoom=h/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5)));
-  type Face={points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean};
+  const gold=new T.Color(0xffcd20);
+  type Face={screen?:HTMLCanvasElement,points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean};
   const list:Face[]=[];
   const a=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]];
   const sides=[[3,2,1,0],[4,5,6,7],[0,4,7,3],[5,1,2,6],[7,6,2,3],[0,1,5,4]];
@@ -44,6 +45,13 @@ export class SimpleRenderer {
    const b=box.boundingBox, sz=b.getSize(new T.Vector3()), center=b.getCenter(new T.Vector3());
    const model=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,obj.matrixWorld);
 
+   const selected=scene.userData.focus&&(obj===scene.userData.focus||obj.parent===scene.userData.focus);
+   if(obj.userData.display){
+    const points=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>new T.Vector3(x,y,0).applyMatrix4(model));
+    if(points.every(p=>p.z<near)&&new T.Vector3().setFromMatrixColumn(model,2).dot(points[0])<0)
+     list.push({points,depth:distance(points)-.025,paint:'',pass:1,wire:false,screen:obj.userData.display});
+    return;
+   }
    const material=(obj.userData.fallbackMaterial??obj.material) as T.MeshLambertMaterial;
    const base=material.color??new T.Color('#91a09f');
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
@@ -59,7 +67,7 @@ export class SimpleRenderer {
       if(n.dot(p)>=0||p.z>near&&q.z>near&&r.z>near)continue;
       const points=clip([p,q,r]);if(points.length<3)continue;
       const d=obj.userData.flatSign?depth:distance(points),shade=obj.userData.flatSign?1:.66+.29*Math.max(0,n.normalize().dot(light));
-      const paint=ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)).multiplyScalar(shade).lerp(fogColor,fogAt(d)).getStyle();
+      const paint=ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)).multiplyScalar(shade).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
       list.push({points,depth:d,paint,pass,wire:false});
      }
      return;
@@ -72,12 +80,18 @@ export class SimpleRenderer {
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
     const points=clip(shape);if(points.length<3)continue;
     const depth=distance(points);
-    const paint=ink.copy(base).multiplyScalar(shadow[k]).lerp(fogColor,fogAt(depth)).getStyle();
+    const paint=ink.copy(base).multiplyScalar(shadow[k]).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(depth)).getStyle();
     list.push({points,depth,paint,pass,wire:material.wireframe===true});
    }
   });
   list.sort((a,b)=>a.pass-b.pass||b.depth-a.depth);
   for(const face of list){
+   if(face.screen){
+    const canvas=face.screen;
+    const [a,b,,d]=face.points.map(p=>({x:w*.5-zoom*p.x/p.z,y:h*.5-zoom*p.y/p.z}));
+    c.save();c.transform((b.x-a.x)/canvas.width,(b.y-a.y)/canvas.width,(d.x-a.x)/canvas.height,(d.y-a.y)/canvas.height,a.x,a.y);
+    c.drawImage(canvas,0,0);c.restore();continue;
+   }
    c.beginPath();
    for(let i=0;i<face.points.length;i++){
     const p=face.points[i],z=-p.z,x=w*.5+zoom*p.x/z,y=h*.5-zoom*p.y/z;

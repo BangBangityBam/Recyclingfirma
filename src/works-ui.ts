@@ -1,3 +1,4 @@
+import {drawStage} from './progression';
 import {industryRampWait} from './yard-lines';
 import {Works,goods,recipes,type Company} from './works';
 
@@ -51,10 +52,11 @@ export function worksScreen(w:Works,c:Company,commit:()=>void){
    }else if(!timersOnly)k.bar.style.width='0%';
   }
   if(timersOnly)return;
+  drawStage(get('workStage'),c,w);
   const o=w.order;
   const n=Math.min(o.count-w.progress,w.stock[o.index+3]);
   ship.disabled=!n||!w.unlocked(c,o.index);
-  ship.textContent=n?'Liefern · '+n+' für $'+(recipes[o.index].price*n+(n+w.progress===o.count?o.bonus:0)):'Liefern';
+  ship.textContent=n?'Liefern · '+n+' für $'+(w.price(c,o.index)*n+(n+w.progress===o.count?o.bonus:0)):'Liefern';
   get('parkTitle').textContent='Windpark · '+w.turbines+'/3 · +'+w.turbines*15+' % Tempo';
   get('parkCost').textContent=!c.industry?'Öffne Industriehof C für das Bauprojekt.':w.project?w.project.map((count,i)=>count?w.stock[i+3]+'/'+count+' '+goods[i+3]:'').filter(Boolean).join(' · '):'Alle vier Werkstätten arbeiten jetzt schneller.';
   if(c.industry)get('parkCost').textContent+=' · Nachschub an C-Rampen alle '+industryRampWait(w.turbines)+' s'+(w.project?' (Ausbau −2 s)':'');
@@ -76,7 +78,7 @@ export function worksScreen(w:Works,c:Company,commit:()=>void){
    k.make.disabled=!w.ready(c,i);
    if(!busy)k.make.textContent=locked?['Hof A öffnen','Hof A öffnen','Lager B öffnen','Industrie C öffnen'][i]:'Fertigen · '+duration(r.seconds);
    k.sell.disabled=locked||!w.stock[i+3];
-   k.sell.textContent=w.stock[i+3]+' da · 1 verkaufen für $'+r.price;
+   k.sell.textContent=w.stock[i+3]+' da · 1 verkaufen für $'+w.price(c,i);
    auto(k.repeat,i);
   }
   auto(dispatch,4);

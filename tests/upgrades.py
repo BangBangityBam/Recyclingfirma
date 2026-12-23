@@ -11,7 +11,7 @@ def check(browser, touch):
     page.route('https://fixture.test/**', lambda r: r.fulfill(path=str(Path('dist')/(urlsplit(r.request.url).path.strip('/') or 'index.html'))))
     page.set_default_timeout(45000)
     page.add_init_script("""const key='recyclinghalle-01';
-      const data=JSON.parse(localStorage.getItem(key))||{cash:10000,earnedMetal:8,earnedPaper:12,helperDelivered:4,
+      const data=JSON.parse(localStorage.getItem(key))||{cash:10000,salesA1:56,salesA2:29,salesB1:86,salesB2:45,salesB3:72,works:{orders:3,made:[8,8,5,0]},earnedMetal:8,earnedPaper:12,helperDelivered:4,
         shift:{v:1,player:[-7.35,.66,Math.PI/2],cart:[6.25,4.1,0],utility:[17.25,7,0],items:[],cartTour:false}};
       if(data.industry){data.craneDone=1;data.miniWins=1}
       localStorage.setItem(key,JSON.stringify(data));""")
@@ -80,7 +80,7 @@ def check(browser, touch):
     start()
     assert page.locator('#upgrades [data-state=done]').count()==26
     state=saved()
-    assert state['cash']==cash==8142 and state['collector']==5 and state['beltKits']==(0 if touch else 4)
+    assert state['cash']==cash==6267 and state['collector']==5 and state['beltKits']==(0 if touch else 4)
     if touch:
         assert state['helperTask']==state['helperSupply']==1 and len(state['shift']['belts'])==4
     assert all(state[k]==1 for k in ['chuteAutoOn','cartonAutoOn','collectorOn','pressBatch','builtBeltsPaused'])

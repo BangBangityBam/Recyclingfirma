@@ -3,6 +3,7 @@ import {scrapModel} from './pile-art';
 import {hydraulics,stroke} from './machine-motion';
 import {categories,upgradeArt} from './upgrade-art';
 import {windPark} from './wind-park';
+import {stage,drawStage} from './progression';
 import {Works,goods,recipes} from './works';
 import {worksScreen} from './works-ui';
 import {drawPlan} from './yard-plan';
@@ -13,7 +14,8 @@ import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
 import type {MobileCrane} from './mobile-crane';
 import {buildCampus,workMotion} from './campus-art';
-import {docks,sectorAt,type Dock} from './campus';
+import {terminal,selection} from './terminal';
+import {districts,docks,sectorAt,type Dock} from './campus';
 import {concrete,fitHall,contactShadows} from './hall-art';
 import {wayfindingSign,laneDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
@@ -834,10 +836,43 @@ cartonSwitch.visible=!!save.cartonAuto;
 const barriers=phys.bodies.filter(b=>b.type===P.Body.STATIC&&b.shapes.length===1&&
  b.shapes[0] instanceof P.Box&&b.position.y>0&&b.quaternion.w===1);
 for(const wall of barriers)wall.updateAABB();
+type Terminal=ReturnType<typeof terminal>&{labels:Partial<Record<UpgradeKey,string>>,recipe?:number};
+const terminals:Terminal[]=[];
+function stationScreen(parent:T.Object3D,x:number,z:number,yaw:number,name:string,labels:Terminal['labels'],recipe?:number){
+ terminals.push({...terminal(parent,x,z,yaw,name),labels,recipe});
+}
+const back=Math.PI,west=-back/2;
+stationScreen(scene,-1.22,-5.02,0,'Metallpresse',{size:'Volumen',speed:'Tempo',auto:'Automatik'});
+stationScreen(scene,-5.27,-5.34,0,'Kartonband',{cartonAuto:'Automatik'});
+stationScreen(scene,5.9,7.65,back,'Dachtrichter',{chuteUpgrade:'Durchsatz',chuteAuto:'Automatik'});
+stationScreen(scene,5.6,-8.2,0,'Sortierband',{belt:'Bauen'});
+stationScreen(scene,8.25,-8.5,0,'Sammler',{collector:'Roboter'});
+stationScreen(scene,-7.5,-7.8,0,'Förderband',{bandbau:'Werkbank'});
+stationScreen(scene,-9.23,-1.12,-west,'Werkzeuge',{magnet:'Magnetstärke',tablet:'Tablet'});
+stationScreen(scene,9.35,4.59,west,'Rollwagen',{cart:'Kaufen'});
+stationScreen(scene,-7.9,9.22,back,'Gully',{trap:'Lebendfalle'});
+stationScreen(yardScene,16.72,10,back,'Fuhrpark',{utility:'Transporter',pickup:'Pickup',utilityBed:'Ladefläche'});
+stationScreen(yardScene,13.46,10,back,'Hofhelfer',{helper:'Einstellen',helperRack:'Doppelgriff'});
+stationScreen(depotScene,33.55,9.55,back,'Lagerpresse',{depotPress:'Bauen',depotPressXL:'XL'});
+stationScreen(industryScene,71.18,8.54,back,'Kfz-Presse',{carPress:'Bauen'});
+stationScreen(industryScene,60.86,3.47,0,'Sortierspiel',{miniUpgrade:'Tempo'});
+stationScreen(industryScene,56.12,11.71,back,'Sperrgut',{bulkLicense:'Krallenkräne'});
+stationScreen(scene,GATE_X-.58,3.45,west,'Anlieferhof',{yard:'Öffnen'});
+stationScreen(yardScene,DEPOT_GATE_X-.5,3.45,west,'Umschlaglager',{depot:'Öffnen'});
+stationScreen(depotScene,INDUSTRY_GATE_X-.5,3.45,west,'Industriehof',{industry:'Öffnen'});
+recipes.forEach((r,i)=>{
+ const zone=Math.max(0,i-1),a=districts[zone].islands[i===1?1:0];
+ stationScreen([yardScene,depotScene,industryScene][zone],a.x+7,i===2?a.z-.34:a.z+a.d+.34,i===2?back:0,r.building,{},i);
+});
+stationScreen(industryScene,220,-1,west,'Windpark',{},4);
 const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
+ for(const t of terminals)if(t.parent.visible){
+  const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;
+  add(stand.position.x,stand.position.z,side?.22:.84,side?.84:.22,1.75,undefined,false);
+ }
  for(const d of docks)if(save[d.sector.key])for(const side of [-1,1]){
   add(d.x+side*3,d.z,.54,.74,5.3);
   add(d.x+side*2.5,d.z,.5,.5,1.35);
@@ -1054,7 +1089,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v97';
+q('gameTitle').textContent='RECYCLINGHALLE · v98';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q wirft.';
@@ -1085,15 +1120,19 @@ function closePlan(){
 }
 let drawWorks:((timersOnly?:boolean)=>void)|undefined,workRefresh=0;
 function closeWorks(){workDialog.close();persist();if(!touch)lock();}
-function openWorks(){
+function openWorks(index?:number){
  if(!running||paused())return;
  clearInput();document.exitPointerLock?.();
  if(!drawWorks)drawWorks=worksScreen(works,save,()=>{
   persist();drawWorks?.();sound.play('tick_1',.56);
  });
- drawWorks();workDialog.showModal();
+ drawWorks();
+ workDialog.setAttribute('data-view',index===undefined?'all':index===4?'wind':index===3?'export':'local');
+ q('workTitle').textContent=index===undefined?'Fertigung':recipes[index]?.building??'Windpark';
+ Array.from(q('worksGrid').children).forEach((card,i)=>{(card as HTMLElement).hidden=index!==undefined&&index!==i;});
+ workDialog.showModal();workDialog.scrollTop=0;
 }
-q('workButton').onclick=openWorks;
+q('workButton').onclick=()=>openWorks();
 q('workClose').onclick=closeWorks;
 function runWorks(dt:number){
  if(!save.yard||document.hidden)return;
@@ -1122,7 +1161,8 @@ function openPlan(){
   rows.append(title);
   if(!access[i]){
    const note=document.createElement('span');
-   note.textContent=['Anlieferhof · $45','Transporter + Umschlaglager · $120','Lagerpresse XL + Industriehof · $175'][i];
+   const p=stage(save,works,(['yard','depot','industry'] as const)[i]);
+   note.textContent=['Anlieferhof','Umschlaglager mit Transporter','Industriehof mit Lagerpresse XL'][i]+' · '+money(p.price)+' · Ziele '+p.completed+'/'+p.required;
    rows.append(note);continue;
   }
   for(const line of lines.slice(i*3,i*3+3)){
@@ -1170,7 +1210,7 @@ function openFirstShift(){
  update('firstPaper',save.earnedPaper>=3,Math.min(save.earnedPaper,3)+' / 3');
  update('firstUpgrade',!!(save.magnet||save.size||save.speed||save.auto||save.cart||save.trap||save.yard),'0 / 1');
  q('firstShiftControls').textContent=touch?'Mit Aktion aufheben oder bedienen, mit Werfen loslassen.':'Mit E aufheben oder bedienen, mit Q loslassen.';
- renderRoadmap('firstShiftRoadmap');clearInput();firstShift.showModal();
+ drawStage(q('firstStage'),save,works);renderRoadmap('firstShiftRoadmap');clearInput();firstShift.showModal();
 }
 q('firstShiftHome').onclick=q('firstShiftPause').onclick=openFirstShift;
 q('firstShiftBack').onclick=()=>firstShift.close();
@@ -2629,6 +2669,7 @@ function useHand(side:Hand){
   }
   drop(false,piece);return;
  }
+ if(aimTerminal()){openShop();return;}
  const grip=!held.length&&gripAimed();
  if(grip){useGrip(grip);return;}
  const target=handFocus();
@@ -2645,7 +2686,7 @@ function interact(mouse=false){
  if(crane.working){useCrane();return;}
  if(utility.driving){toggleDrive();return;}
  if(cart.pushing){unloadCart();return;}
- if(tabletHeld){openShop();return;}
+ if(tabletHeld||aimTerminal()){openShop();return;}
  if(petAimed()){
   if(held.length||mag.length){msg('Leg die Ladung ab, bevor du das Tier aufnimmst.');return;}
   if(!pets.carrying){
@@ -3064,17 +3105,17 @@ const offerings=[
  {title:()=> 'Lebendfalle am Gully', key:'trap',cost:[11],text:['Rettet Schrott am Gully. Für jedes gerettete Teil bekommst du sofort $5 zusätzlich.']},
  {title:()=> 'Automatik der Metallpresse', key:'auto',cost:[35],text:['Die Presse startet selbst, sobald du Schrott einwirfst']},
  {title:()=> 'Karton-Automatik', key:'cartonAuto',cost:[58],text:['Startet das Kartonband nur bei voller Box. Am blauen Schalter neben der Box ein- oder ausschalten.']},
- {title:()=> 'Anlieferhof erweitern', key:'yard',cost:[45],text:['A · Handbetrieb ×1. Metall, Papier und Mischgut. Je 2 Teile pro Start. Hinter dem grünen Tor links.']},
+ {title:()=> 'Anlieferhof erweitern', key:'yard',cost:[stage(save,works,'yard').price],text:['A · Handbetrieb ×1. Metall, Papier und Mischgut. Je 2 Teile pro Start. Hinter dem grünen Tor links.']},
  {title:()=> 'Upgrade-Tablet kaufen', key:'tablet',cost:[32],text:['Nach dem Anlieferhof verfügbar. Liegt nach dem Kauf neben dem großen Bildschirm. Zum Benutzen zuerst aufheben.']},
  {title:()=> 'Elektrotransporter', key:'utility',cost:[68],text:['Fahrbarer Elektrotransporter mit 19 Volumen. Benötigt den Anlieferhof.']},
  {title:()=> 'Pickup freischalten', key:'pickup',cost:[48],text:['12 Volumen. Mit Lagerpresse bringt jede Pickup-Kurztour $24 Bonus. Wechsel mit leerem Fahrzeug am türkisen Platz im Anlieferhof. Kein Sperrgut.']},
  {title:()=> 'Großes Ladebett', key:'utilityBed',cost:[79],text:['Breitere 3D-Ladefläche, 30 statt 19 Volumen. Benötigt Elektrotransporter und Umschlaglager.']},
- {title:()=> 'Umschlaglager erschließen', key:'depot',cost:[120],text:['B · Chargenautomatik ×1,5. Bis zu 3 Teile pro Takt. Du bestellst die Lieferung. Hinter dem zweiten Tor rechts.']},
+ {title:()=> 'Umschlaglager erschließen', key:'depot',get cost(){return [stage(save,works,'depot').price]},text:['B · Chargenautomatik ×1,5. Bis zu 3 Teile pro Takt. Du bestellst die Lieferung. Hinter dem zweiten Tor rechts.']},
  {title:()=> 'Lagerpresse bauen', key:'depotPress',cost:[55],text:['Eigener Metall-Entladeplatz im Umschlaglager. 19 Volumen, automatische Verarbeitung. Karton bleibt im Fahrzeug.']},
  {title:()=> 'Lagerpresse XL', key:'depotPressXL',cost:[68],text:['Verstärkter Rahmen, 30 statt 19 Volumen. Läuft 1,65 statt 2,4 Sekunden. Nimmt eine volle Metallladung des großen Ladebetts an.']},
  {title:()=> 'Dachtrichter ausbauen', key:'chuteUpgrade',cost:[42],text:['Breiterer Dachtrichter: sichtbar mehr fallende Teile zugleich und 5 statt 7 Sekunden bis zur nächsten Lieferung. Die Lieferung bleibt bei 500.']},
  {title:()=> 'Trichter-Automatik', key:'chuteAuto',cost:[64],text:['Am grünen Schalter neben dem Anlieferpult einschalten. Unter 250 Teilen in der Halle kommt eine volle Lieferung mit 500 Teilen. Manuelle Bestellungen bleiben möglich.']},
- {title:()=> 'Industriehof erschließen', key:'industry',cost:[175],text:['C · Vollautomatik ×2. Eine Linie übernimmt Nachschub und Verkauf. Bis zu 4 Teile pro Takt. Hinter dem Magnetkran geradeaus.']},
+ {title:()=> 'Industriehof erschließen', key:'industry',get cost(){return [stage(save,works,'industry').price]},text:['C · Vollautomatik ×2. Eine Linie übernimmt Nachschub und Verkauf. Bis zu 4 Teile pro Takt. Hinter dem Magnetkran geradeaus.']},
  {title:()=> 'Kfz-Presse bauen', key:'carPress',cost:[95],text:['Nach der Kranprobe im Industriehof. Wrack anfordern, mit dem Magnetkran einlegen und die Presse selbst starten.']},
  {title:()=> 'Krallenkräne für Sperrgut', key:'bulkLicense',cost:[110],text:['Ladekran im Industriehof, Entladekran am Umschlaglager. Benötigt Industriehof und das große Transporter-Ladebett.']},
  {title:()=> 'Hofhelfer anstellen', key:'helper',cost:[76],text:['Trägt leichte Teile vom Anlieferhof zum Sortierband. Aufgabe am gelben Helferpult wählen. Voller Erlös. Sperrgut bleibt Handarbeit.']},
@@ -3086,6 +3127,28 @@ const offerings=[
  {title:()=> 'Sortierband', key:'belt',cost:[48],text:['Eine Annahme für Metall und Karton, getrennte Ausgänge. Benötigt Automatikpresse und eine erste Sortierschicht: mindestens 8 Metallteile und 6 Kartons verarbeiten.']}
 ] as const;
 type UpgradeKey=(typeof offerings)[number]['key'];
+let localStation:Terminal|undefined;
+const screenRay=new T.Raycaster();
+function aimTerminal(){
+ if(tabletHeld||pets.carrying||buildingBelt||utility.driving||cart.pushing||clawActive||crane.working)return;
+ let best:Terminal|undefined;
+ screenRay.set(camera.position,forward());screenRay.far=3.1;
+ for(const t of terminals){
+  if(!t.parent.visible||camera.position.distanceToSquared(t.center)>12)continue;
+  const hit=screenRay.intersectObject(t.face,false)[0];
+  if(hit){best=t;screenRay.far=hit.distance;}
+ }
+ if(best&&handMode()&&(aimHand()?.distance??Infinity)<screenRay.far)return;
+ return best;
+}
+const highlight=selection(scene,fullHall);
+function updateSelection(){
+ const enabled=running&&!paused()&&handMode()&&held.length<2&&!pets.carrying&&!petAimed()&&
+  (held.length||!gripAimed())&&!aimTerminal();
+ if(!enabled){highlight();return;}
+ const {hit,item,bay}=handFocus();
+ highlight(hit?.pile?bulkPile.visiblePiece(hit.pile):hit?.scrap?.mesh??(!bay?.busy?item?.mesh:undefined));
+}
 function purchaseTip(key:UpgradeKey){
  const tips:Record<UpgradeKey,string>={
   magnet:'Mit leeren Händen den Magneten wählen. Mit '+(touch?'Aktion':'E')+' einschalten.',
@@ -3119,6 +3182,13 @@ function purchaseTip(key:UpgradeKey){
 }
 const sortTargets={metal:8,paper:6};
 function upgradeRequirements(key:UpgradeKey):string[]{
+ if(key==='yard'||key==='depot'||key==='industry'){
+  const p=stage(save,works,key);
+  const missing=key==='depot'&&!save.utility?['Elektrotransporter kaufen']:key==='industry'&&!save.depotPressXL?['Lagerpresse XL bauen']:[];
+  if(!p.ready)missing.push(key==='yard'?p.goals.filter(g=>g.done<g.target).map(g=>g.name+' '+g.done+'/'+g.target).join(' · '):
+    'Ausbauziele '+p.completed+'/'+p.required+' · Öffne „Werk“');
+  return missing;
+ }
  switch(key){
   case 'belt':return [
    ...(!save.auto?['Automatikpresse kaufen']:[]),
@@ -3126,10 +3196,8 @@ function upgradeRequirements(key:UpgradeKey):string[]{
    ...(save.earnedPaper<sortTargets.paper?['Karton '+save.earnedPaper+'/'+sortTargets.paper]:[])
   ];
   case 'utility':case 'tablet':return save.yard?[]:['Anlieferhof öffnen'];
-  case 'depot':return save.utility?[]:['Elektrotransporter kaufen'];
   case 'pickup':case 'depotPress':return save.depot?[]:['Umschlaglager öffnen'];
   case 'depotPressXL':return save.depotPress?[]:['Lagerpresse bauen'];
-  case 'industry':return save.depotPressXL?[]:['Lagerpresse XL bauen'];
   case 'carPress':return !save.industry?['Industriehof öffnen']:save.craneDone?[]:['Kranprobe: Drei Stahlteile ins grüne Feld legen'];
   case 'bulkLicense':return [...(!save.industry?['Industriehof öffnen']:[]),...(!save.utilityBed?['Großes Ladebett montieren']:[])];
   case 'chuteAuto':return [...(!save.chuteUpgrade?['Dachtrichter ausbauen']:[]),...(!save.belt?['Sortierband kaufen']:[])];
@@ -3166,7 +3234,7 @@ function renderRoadmap(id:string){
   label.textContent=title;detail.textContent=value;line.append(label,detail);root.append(line);
  }
 }
-const canOperateShop=()=>running&&!reveal.active&&!crane.working&&!clawActive&&!utility.driving&&!cart.pushing&&(tabletHeld||upgradeAimed());
+const canOperateShop=()=>running&&!reveal.active&&!crane.working&&!clawActive&&!utility.driving&&!cart.pushing&&(tabletHeld||upgradeAimed()||!!aimTerminal());
 const shopMachines=[
  {name:'Roof',unlock:'chuteAuto',state:'chuteAutoOn',toggle:toggleRoofAuto,
   detail:()=>chutePending?'Laufende Lieferung fällt noch in die Halle.':'Liefert automatisch, wenn weniger als 250 Teile in der Halle liegen.'},
@@ -3300,16 +3368,17 @@ function renderShop(){
   };
   nav.append(tab);
  });
+ drawStage(q('shopStage'),save,works);
  const area=q('upgrades');area.replaceChildren();renderRoadmap('shopRoadmap');renderShopMachines();
  for(const o of offerings){
   const tier=save[o.key], price=(o.cost as readonly number[])[tier];
   const missing=price==null?[]:upgradeRequirements(o.key);
   const b=document.createElement('button');b.className='upgrade';b.disabled=price==null||save.cash<price||missing.length>0;
   const group=categories.findIndex(cat=>cat.keys.includes(o.key));
-  b.hidden=shopFilter!==0&&shopFilter!==group+1;
+  b.hidden=localStation?!localStation.labels[o.key]:shopFilter!==0&&shopFilter!==group+1;
   b.setAttribute('data-group',String(group));
   b.setAttribute('data-state',price==null?'done':b.disabled?'locked':'ready');
-  const name=document.createElement('strong');name.textContent=o.title();
+  const name=document.createElement('strong');name.textContent=localStation?.labels[o.key]??o.title();
   const descr=document.createElement('span');descr.textContent=(o.text as readonly string[])[tier]??o.text[o.text.length-1];
   b.append(name,descr);
   if(price!=null){
@@ -3322,7 +3391,7 @@ function renderShop(){
   const score=document.createElement('span');score.className='shopPrice';score.textContent=price==null?'✓ Ausgebaut':money(price);
   descr.className='shopInfo';b.append(art,meta,score);
   b.onclick=()=>{
-   if(b.hidden||!shop.open||save[o.key]!==tier||reveal.active||price==null||save.cash<price||upgradeRequirements(o.key).length)return;
+   if(b.hidden||!shop.open||save[o.key]!==tier||reveal.active||price==null||o.cost[tier]!==price||save.cash<price||upgradeRequirements(o.key).length)return;
    save.cash-=price;save[o.key]++;
    if(o.key==='bandbau')save.beltKits=Math.min(MAX_KITS,save.beltKits+firstBeltPlan.reduce((n,cell)=>n+beltCost(cell),0));
    syncFleet();fitObstacles();if(o.key==='industry')seedIndustry();
@@ -3339,10 +3408,13 @@ function renderShop(){
 }
 function openShop(){
  if(!running||paused()||crane.working||clawActive)return;
- if(!canOperateShop()){msg('Upgrades gibt es am großen Bildschirm in der Halle oder am Tablet in deiner Hand.');return;}
+ if(!canOperateShop()){msg('Sieh auf einen Upgrade-Bildschirm oder nimm das Tablet in die Hand.');return;}
+ localStation=aimTerminal();
+ if(localStation?.recipe!==undefined){openWorks(localStation.recipe);return;}
+ shop.setAttribute('data-view',!localStation?'all':localStation.labels.yard||localStation.labels.depot||localStation.labels.industry?'gate':'local');
  q('planResult').textContent='';
  q('purchaseTip').hidden=q('quickSetup').hidden=true;
- q('shopTitle').textContent=tabletHeld?'Upgrade-Tablet':'Upgrade-Bildschirm';
+ q('shopTitle').textContent=localStation?localStation.name:tabletHeld?'Upgrade-Tablet':'Upgrade-Bildschirm';
  q('shopHelp').textContent=tabletHeld?'Das Tablet bleibt in deiner Hand, bis du es ablegst.':'Der feste Bildschirm für alle Betriebs-Upgrades.';
  clearInput();renderShop();shop.showModal();shop.scrollTop=0;document.exitPointerLock?.();
 }
@@ -3598,10 +3670,10 @@ function hud(){
  q('pileHud').textContent=chutePending?'Trichter · noch '+chutePending+(chutePending===1?' Teil':' Teile'):'Teile am Boden · '+floorCount.toLocaleString('de-DE')+' / 10.000';
  const goal=works.order,work=q('workGoal');
  const working=works.left.findIndex(t=>t>0);
- const task=!save.yard?(save.cash>=45?'Hof A am Bildschirm öffnen':'Hof A · '+money(save.cash)+' / $45'):
+ const task=!save.yard?(save.earnedMetal<8||save.earnedPaper<6?'Hof A · Metall '+Math.min(8,save.earnedMetal)+'/8 · Karton '+Math.min(6,save.earnedPaper)+'/6':save.cash>=45?'Hof A am Bildschirm öffnen':'Hof A · '+money(save.cash)+' / $45'):
   works.canBuild(save)?'Windrad '+(works.turbines+1)+' bauen':
   working>=0?goods[working+3]+' · '+Math.ceil(works.left[working]/works.speed)+' s':
-  works.stock[goal.index+3]>0?'Export · '+goods[goal.index+3]+' +$'+recipes[goal.index].price:
+  works.stock[goal.index+3]>0?'Export · '+goods[goal.index+3]+' +$'+works.price(save,goal.index):
   !works.unlocked(save,goal.index)?(goal.index===2?'Lager B ausbauen':'Industrie C ausbauen'):
   works.ready(save,goal.index)?goods[goal.index+3]+' fertigen':
   recipes[goal.index].needs.filter(([j,n])=>works.stock[j]<n).map(([j,n])=>goods[j]+' '+works.stock[j]+'/'+n).join(' · ');
@@ -3756,6 +3828,11 @@ function hud(){
   q('tool').hidden=q('drop').hidden=pets.carrying;
   if(pets.carrying)q('action').textContent=petAimed()?'Abgeben':'Suchen';
   else if(free&&petAimed()&&!held.length&&!mag.length)q('action').textContent='Aufnehmen';
+ }
+ const screen=aimTerminal();
+ if(screen){
+  marker.hidden=true;q('action').textContent='Upgrades';
+  q('hint').textContent=(touch?'': 'E/U · ')+screen.name+' · Upgrades';
  }
 }
 function drawSigns(){
@@ -3994,6 +4071,7 @@ function frame(t:number){
  builtBelts.preview(cursor,!!cursor&&validBuild(cursor)&&save.beltKits>=beltCost(cursor)&&!builtBelts.has(cursor));
  shadeLoose?.(items,types);
  bulkPile.sync(reveal.active?exitCam.position:camera.position,paused()?0:dt);
+ updateSelection();
  if(crane.working||clawActive){
   const machine=clawActive??crane;
   craneCam.aspect=camera.aspect;craneCam.fov=79;craneCam.updateProjectionMatrix();

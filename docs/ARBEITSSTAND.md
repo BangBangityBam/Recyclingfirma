@@ -1,3 +1,35 @@
+# Recyclinghalle · v98
+
+## Bedienung
+
+Sieh auf den Bildschirm an der Maschine. Öffne ihn mit E, U oder der Touch-Taste „Upgrades“. An der Metallpresse kannst du Volumen, Tempo und Automatik kaufen. Der große Bildschirm und das Tablet zeigen weiterhin alle 26 Angebote. Die Preise und die gekauften Stufen sind überall gleich. Die vier Werkstätten zeigen jeweils ihre eigene Fertigung und Automatik. Das Motorenwerk bietet zusätzlich den Auto-Export an. Am Ostzaun von Hof C kannst du den Windpark ausbauen.
+
+Das Ziel der freien Hand leuchtet gelb. Die Auswahl folgt dem Fadenkreuz und berücksichtigt die Reichweite. Auch ein zu schweres Teil kann markiert sein. Der Hinweis am Fadenkreuz erklärt die Einschränkung.
+
+## Spielfortschritt
+
+- Verarbeite 8 Metallteile und 6 Kartons. Öffne Hof A für $45.
+- Kaufe den Transporter. Erfülle zwei von drei Zielen für Lager B. Das dritte Ziel senkt den Preis von $520 auf $400.
+- Baue die Lagerpresse XL. Erfülle drei von fünf Zielen für Hof C. Jedes weitere Ziel spart $300. Der Preis fällt von $1.650 auf bis zu $1.050.
+- Baue drei Windräder und erfülle zwei von vier Zielen. Als Meisterbetrieb erhältst du $160 statt $128 pro Generator. Du kannst weiterspielen.
+
+Bereits geöffnete Gebiete bleiben offen. Die Ziele verwenden die gespeicherten Zähler.
+
+## Zeitmessung ab einem leeren Spielstand
+
+| Automatischer Lauf | Hof A | Lager B | Hof C | Meisterbetrieb |
+| --- | ---: | ---: | ---: | ---: |
+| v97, direkter Stationszugriff | 0:48 | 1:43 | 2:25 | – |
+| v98, direkter Stationszugriff | 1:06 | 3:45 | 10:34 | 13:28 |
+| v98, zusätzlich drei Hofaufträge | 1:06 | 3:20 | 9:41 | 12:35 |
+| v98, mit Laufwegen bis Hof C | 1:50 | 5:56 | 13:07 | – |
+
+Alle Angaben sind simulierte Minuten und Sekunden. Die direkten Läufe rechnen Sammelzeit pauschal ein. Der letzte Lauf verwendet Laufsteuerung und Interaktionen an den Stationen. Die Tests messen keine menschliche Spielzeit. Suche, Einarbeitung und persönliche Spielweise verändern die Dauer.
+
+Der Funktionstest `python tests/terminals.py` prüft die 23 Bildschirme, die Zuordnung der 26 Angebote, den Kauf von Volumen und die Auswahl einzelner Teile. Er prüft die Szenendaten und das Menü in Chromium mit WebGL sowie mit Touch im Canvas-Modus. Er prüft keine Bildpunkte.
+
+Die Befehle für die drei v98-Läufe sind `node tests/game.test.cjs --campaign`, `node tests/game.test.cjs --campaign --jobs` und `node tests/game.test.cjs --campaign --walk --gates`. Der erste Lauf prüft auch den Verkauf nach dem Endziel und das Neuladen.
+
 # Recyclinghalle · v97
 
 ## Spieltempo
