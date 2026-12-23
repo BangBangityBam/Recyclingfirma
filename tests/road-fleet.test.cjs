@@ -54,3 +54,11 @@ assert(f.select('flatbed',all,{x:0,z:0,yaw:0}));assert(f.enter({x:-1.5,z:-2.4}))
 const yaw0=f.pose.yaw;for(let i=0;i<10;i++)f.update(.1,1,1,all);assert(f.pose.yaw>yaw0&&f.pose.x<0&&f.pose.z<0);
 for(let i=0;i<30;i++)f.update(.1,-1,0,all);assert(f.speed<0);
 console.log('PASS: all four road vehicles, swept collision, stopped exit, size/cab, staged ramp and winch cargo, job matching, one cargo, stable snapshots, drive/steer/reverse');
+const rock=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});
+assert(!rock.startLoad({jobId:'rock',kind:'rubble',vehicle:'van'},all));
+assert(rock.select('truck',all,{x:0,z:0,yaw:0}));
+const rockLoad={jobId:'rock',kind:'rubble',vehicle:'truck'};assert(rock.startLoad(rockLoad,all));
+for(let i=0;i<80;i++)rock.advanceCargo(.1);
+assert.equal(rock.cargo.kind,'rubble');const rockBounds=new T.Box3().setFromObject(rock.model);assert(rockBounds.max.x-rockBounds.min.x<=rock.spec.width+.1);assert(rockBounds.max.z-rockBounds.min.z<=rock.spec.depth+.1);
+const rockCopy=new RoadFleet(new T.Scene(),{x:0,z:0,yaw:0});assert(rockCopy.restore(rock.serialize(),all));assert.equal(rockCopy.cargo.kind,'rubble');assert(rockCopy.startUnload('rock',all));for(let i=0;i<80;i++)rockCopy.advanceCargo(.1);assert.equal(rockCopy.cargo,null);
+console.log('PASS truck-only mineral container geometry and stable cargo restore/unload');

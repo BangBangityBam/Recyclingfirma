@@ -1,6 +1,6 @@
 import * as T from 'three';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
-export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk';
+export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
 export type RoadPose={x:number;z:number;yaw:number};
 export type RoadAvailable=(x:number,z:number,width:number,depth:number,yaw:number,old:RoadPose)=>boolean;
@@ -13,13 +13,13 @@ export const ROAD_VEHICLES={
  truck:{width:2.42,depth:7.45,maxSpeed:7.0,seatY:2.07,seatZ:-2.75,bedY:1.13,bedZ:.53,deckDepth:5.95,reach:2.1,color:0x6c884b}
 } as const;
 const keys=Object.keys(ROAD_VEHICLES) as RoadVehicle[];
-const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk'];
+const kinds:RoadCargoKind[]=['wreck','car','boxes','bulk','rubble'];
 const validType=(value:unknown):value is RoadVehicle=>keys.includes(value as RoadVehicle);
 const validCargo=(v:unknown):v is RoadCargo=>{
  if(!v||typeof v!=='object')return false;
  const c=v as RoadCargo;
  return typeof c.jobId==='string'&&c.jobId.length>0&&c.jobId.length<=100&&validType(c.vehicle)&&kinds.includes(c.kind)&&
-  (c.kind==='wreck'?c.vehicle==='tow':c.kind==='car'?c.vehicle==='flatbed':c.kind==='bulk'?c.vehicle==='truck':c.vehicle==='van'||c.vehicle==='truck');
+  (c.kind==='wreck'?c.vehicle==='tow':c.kind==='car'?c.vehicle==='flatbed':(c.kind==='bulk'||c.kind==='rubble')?c.vehicle==='truck':c.vehicle==='van'||c.vehicle==='truck');
 };
 const clamp=(v:number,l:number,h:number)=>Math.min(h,Math.max(l,v));
 const normYaw=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
@@ -110,6 +110,12 @@ function cargoArt(kind:RoadCargoKind){
   for(let i=0;i<6;i++){const x=(i%2-.5)*.65,z=(Math.floor(i/2)-1)*.74;
    box(group,x,.28,z,.61,.56,.69,0xb69568);
    box(group,x,.568,z,.10,.02,.69,0x7c694e);}
+ }else if(kind==='rubble'){
+  // A heavy covered-sided bulk bin rides on the existing truck deck.
+  // The deterministic mineral shapes stay within its walls and load envelope.
+  box(group,0,.12,0,1.94,.24,2.48,0x6a7475);
+  for(const side of [-1,1]){box(group,side*.93,.54,0,.12,.84,2.48,0x687678);box(group,0,.54,side*1.18,1.82,.84,.12,0x687678);}
+  for(let n=0;n<18;n++){const x=(n%3-1)*.52,z=(Math.floor(n/3)%3-1)*.66,y=.35+Math.floor(n/9)*.29;box(group,x,y,z,.46,.26,.53,n%3===0?0xa69886:0x878782).rotation.y=(n%5-.2)*.11;}
  }else{
   box(group,0,.39,0,1.72,.70,2.27,0x92725a);
   box(group,0,.88,-.83,1.72,.94,.55,0xa1866c);

@@ -10,7 +10,7 @@ export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Re
 const definitions:readonly [string,string,ParkStatus][]=[
  ['Verwaltung / Zentrale','Verwaltung','office'],['Forschung / Entwicklung','Service','reserved'],['Fuhrpark / Werkstatt','Logistik','fleet'],['Fahrzeugparkplatz','Logistik','parking'],['Warenannahme / Waage','Logistik','receipt'],['Zwischenlager / Container','Logistik','storage'],['Sortierzentrum','Verarbeitung','sorting'],
  ['Metallverarbeitung','Verarbeitung','metal'],['Kunststoffverarbeitung','Verarbeitung','plastic'],['Papier- und Kartonfabrik','Verarbeitung','paper'],['Glasrecycling','Verarbeitung','glass'],['Autoverwertung','Verarbeitung','dismantle'],['Elektroschrott / Batterien','Verarbeitung','electronics'],['Holzverarbeitung','Verarbeitung','wood'],
- ['Bauschuttrecycling','Verarbeitung','reserved'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
+ ['Bauschuttrecycling','Verarbeitung','rubble'],['Reifen / Gummi','Verarbeitung','reserved'],['Sondermüll / Gefahrstoffe','Verarbeitung','reserved'],['Biomüll / Kompost / Biogas','Verarbeitung','reserved'],['Wiederaufbereitung / Montage','Produktion','assembly'],['Rohstoff- und Ersatzteillager','Logistik','reserved'],['Produktion / Verpackung / Versand','Produktion','motors']
 ];
 export const PARK={x:238,z:-460,cols:7,rows:3,dx:70,dz:76,roadWidth:12} as const;
 const roadX=(i:number)=>PARK.x+i*PARK.dx,roadZ=(i:number)=>PARK.z+i*PARK.dz;
@@ -282,6 +282,10 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
    for(const side of [-1,1])box(machine,m.x+side*1.35,2.1,m.z,.24,1.8,3.8,0x46746a);
    box(machine,m.x,3.1,m.z,3.2,.55,3.9,m.index?0xa67a48:0x497e70);
    const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);
+   if(material==='rubble'&&!m.index){
+    // Visible sloped hopper walls on the mineral crusher.
+    for(const side of [-1,1]){const wall=box(machine,m.x+side*1.5,2.15,m.z,.16,1.25,3.5,0x737d79);wall.rotation.z=side*-.35;}
+   }
    const product=new T.Group();machine.add(product);
    for(let k=0;k<6;k++)box(product,(k%3-1)*.39,.28,Math.floor(k/3)*.45-.22,.30,.44,.33,m.index?c.productColor:c.inputColor);
    motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;};
@@ -297,7 +301,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
     const g=new T.Group();r.add(g);g.position.set(rack.x-1.15+(j%2)*2.3,.35,rack.z-1.85+Math.floor(j/2)*1.85);
     for(const s of [-1,1])box(g,s*.83,.32,0,.14,.65,1.35,0x526b6b);
     box(g,0,.14,0,1.8,.27,1.35,0x526b6b);
-    for(let k=0;k<12;k++)box(g,(k%4-1.5)*.36,.43,(Math.floor(k/4)-1)*.37,.27,.34,.29,rack.index?c.productColor:c.inputColor);
+    for(let k=0;k<12;k++)box(g,(k%4-1.5)*.36,.43,(Math.floor(k/4)-1)*.37,.27,.34,.29,rack.index?c.productColor:c.inputColor).rotation.y=material==='rubble'&&!rack.index?(k%4-.7)*.17:0;
     g.visible=false;list.push(g);
    }
    stocks[rack.index]=list;sign(r,rack.index?c.product.toUpperCase():c.input.toUpperCase(),rack.x,2.3,rack.z+2.91,4.5,.38,0);
@@ -305,7 +309,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign){
   const sealed:T.Group[]=[];
   if(plant.residue){const r=plant.residue;box(root,r.x,.16,r.z,r.w,.32,r.d,0x596365);box(root,r.x,1.2,r.z-r.d/2+.12,r.w,2,.2,0x49585a);
    for(const side of [-1,1])box(root,r.x+side*(r.w/2-.12),1.2,r.z,.2,2,r.d,0x49585a);
-   sign(root,'VERSIEGELTE RESTSTOFFE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
+   sign(root,material==='electronics'?'VERSIEGELTE RESTSTOFFE':'MINERALISCHE RESTSTOFFE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
    for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.32,r.z+(Math.floor(i/2)-1)*1.07);
     box(g,0,.45,0,1.26,.9,.92,0xb88a37);box(g,0,.94,0,1.32,.12,.98,0x5c6262);box(g,0,.5,.47,.66,.29,.02,0xe5ce79);g.visible=false;sealed.push(g);}
   }

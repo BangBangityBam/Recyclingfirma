@@ -154,3 +154,16 @@ assert(electronics.startPlantFirst('glass'));assert(electronics.receive(r(403,'e
 assert(electronics.tickPlants(7));assert.equal(electronics.plant('glass').firstLeft,0);assert.equal(electronics.plant('electronics').firstLeft,1);
 electronics=new ParkWarehouse(electronics.snapshot());assert(electronics.tickPlants(1));assert.equal(electronics.plant('electronics').firstLeft,0);
 console.log('PASS independent parallel glass and electronics cycles through reload');
+const old8=electronics.snapshot();for(const k of ['inbound','stored','released','total','sorting'])old8[k]=old8[k].slice(0,8);delete old8.plants.rubble;
+let rubble=new ParkWarehouse(old8);assert.deepEqual(rubble.plant('glass'),electronics.plant('glass'));assert.deepEqual(rubble.plant('electronics'),electronics.plant('electronics'));
+assert(rubble.receive(r(500,'rubble',12),'driver'));assert.equal(rubble.transferAmount('rubble','van','receipt-rubble'),0);
+const rockCargo=rubble.reserveTransfer('rubble','truck','receipt-rubble');assert.equal(rockCargo.kind,'rubble');assert.equal(rubble.shipment.amount,6);
+assert.equal(new ParkWarehouse(rubble.snapshot()).balance('rubble').inbound,12);
+assert(!rubble.completeLoading({...rockCargo,kind:'boxes'}));assert(rubble.completeLoading(rockCargo));rubble=new ParkWarehouse(rubble.snapshot());assert(rubble.completeUnloading(rockCargo));assert(!rubble.completeUnloading(rockCargo));
+assert(rubble.stagePlant('rubble',6));assert.equal(rubble.plantFree('rubble'),0);
+assert(rubble.startPlantFirst('rubble'));assert(!rubble.tickPlants(10));rubble=new ParkWarehouse(rubble.snapshot());assert(rubble.tickPlants(1));
+assert.equal(rubble.plant('rubble').raw,3);assert(rubble.startPlantSecond('rubble'));assert(rubble.tickPlants(7));assert.equal(rubble.sellPlant('rubble'),42);assert.equal(rubble.sellPlant('rubble'),0);
+assert.equal(rubble.residueHeld('rubble'),1);assert(rubble.startResiduePickup('rubble'));assert(rubble.tickPlants(6));assert.equal(rubble.plant('rubble').residueSent,1);
+assert.equal(rubble.balance('rubble').total,rubble.plant('rubble').queue+rubble.balance('rubble').released);
+assert.deepEqual(new ParkWarehouse(rubble.snapshot()).snapshot(),rubble.snapshot());
+console.log('PASS specialized truck-only rubble custody, 8-column migration, actual processing mass/stock and separate residue');

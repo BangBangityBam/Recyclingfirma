@@ -6,8 +6,8 @@ import type {Works} from './works';
 import type {RoadCargo,RoadVehicle} from './road-fleet';
 import {PLANTS,plantMaterials,isPlant,blankPlant,validPlant,RESIDUE_PICKUP_SECONDS,type PlantMaterial,type PlantState} from './park-plants';
 export const MATERIALS:readonly CustomerMaterial[]=['metal','cardboard','plastic','mixed','wreck','bulk',...plantMaterials];
-export const MATERIAL_NAMES:Record<CustomerMaterial,string>={metal:'Metallschrott',cardboard:'Karton',plastic:'Kunststoff',mixed:'Mischschrott',wreck:'Altfahrzeuge',bulk:'Sperrgut',glass:'Altglas',electronics:'Elektroschrott'};
-export const UNIT_KG:Record<CustomerMaterial,number>={metal:30,cardboard:8,plastic:12,mixed:22,wreck:1200,bulk:75,glass:30,electronics:40};
+export const MATERIAL_NAMES:Record<CustomerMaterial,string>={metal:'Metallschrott',cardboard:'Karton',plastic:'Kunststoff',mixed:'Mischschrott',wreck:'Altfahrzeuge',bulk:'Sperrgut',glass:'Altglas',electronics:'Elektroschrott',rubble:'Bauschutt'};
+export const UNIT_KG:Record<CustomerMaterial,number>={metal:30,cardboard:8,plastic:12,mixed:22,wreck:1200,bulk:75,glass:30,electronics:40,rubble:100};
 export const warehouseCapacity=120, sortingCapacity=48, sortingBatch=12;
 export const PARK_TRANSFER_ID='park-internal-sort';
 export const transferCapacity=(vehicle:RoadVehicle)=>vehicle==='van'?6:vehicle==='truck'?12:0;
@@ -19,9 +19,9 @@ const isWood=(route:TransferRoute)=>route.endsWith('-wood');
 export const woodCapacity=12,woodRawCapacity=24,woodBoardCapacity=12,woodDismantleSeconds=8,woodBoardSeconds=6,woodBoardPrice=24;
 export const routePlant=(route:TransferRoute|undefined):PlantMaterial|undefined=>{const m=route?.split('-')[1];return isPlant(m)?m:undefined;};
 const validRoutes:readonly TransferRoute[]=['receipt-storage','storage-sort','receipt-dismantle','storage-dismantle','receipt-wood','storage-wood',...plantMaterials.flatMap(m=>[`receipt-${m}`,`storage-${m}`] as TransferRoute[])];
-const transferLimit=(vehicle:RoadVehicle,route:TransferRoute)=>isDismantle(route)?(vehicle==='tow'||vehicle==='flatbed'?1:0):isWood(route)?(vehicle==='truck'?8:0):transferCapacity(vehicle);
+const transferLimit=(vehicle:RoadVehicle,route:TransferRoute)=>isDismantle(route)?(vehicle==='tow'||vehicle==='flatbed'?1:0):isWood(route)?(vehicle==='truck'?8:0):routePlant(route)==='rubble'?(vehicle==='truck'?6:0):transferCapacity(vehicle);
 type Shipment={material:CustomerMaterial;amount:number;vehicle:RoadVehicle;route:TransferRoute;loaded:boolean};
-const shipmentKind=(s:Shipment)=>isDismantle(s.route)?(s.vehicle==='tow'?'wreck':'car'):isWood(s.route)?'bulk':'boxes';
+const shipmentKind=(s:Shipment)=>isDismantle(s.route)?(s.vehicle==='tow'?'wreck':'car'):isWood(s.route)?'bulk':routePlant(s.route)==='rubble'?'rubble':'boxes';
 const shipmentCargo=(s:Shipment):RoadCargo=>({jobId:PARK_TRANSFER_ID,kind:shipmentKind(s),vehicle:s.vehicle});
 
 type SortCycle={material:CustomerMaterial;amount:number;remaining:number};
@@ -214,7 +214,7 @@ export function renderWarehouse(root:HTMLElement,ledger:ParkWarehouse,mode:'rece
     const route:TransferRoute=material==='wreck'?(mode==='receipt'?'receipt-dismantle':'storage-dismantle'):material==='bulk'?(mode==='receipt'?'receipt-wood':'storage-wood'):isPlant(material)?`${mode==='receipt'?'receipt':'storage'}-${material}`:(mode==='receipt'?'receipt-storage':'storage-sort');
     const plan=document.createElement('button');plan.type='button';
     const amount=transport.vehicle?ledger.transferAmount(material,transport.vehicle,route):0;
-    plan.textContent=transport.selected===material?'Auswahl abbrechen':'Transport vorbereiten · '+amount+' Einheiten'+(material==='wreck'?' → 12':material==='bulk'?' → 14 · Lkw':isPlant(material)?' → '+PLANTS[material].plot:'');
+    plan.textContent=transport.selected===material?'Auswahl abbrechen':'Transport vorbereiten · '+amount+' Einheiten'+(material==='wreck'?' → 12':material==='bulk'?' → 14 · Lkw':isPlant(material)?' → '+PLANTS[material].plot+(material==='rubble'?' · Lkw':''):'');
     plan.disabled=!amount&&transport.selected!==material;plan.onclick=()=>{const choice=transport.selected===material?null:material;transport.choose(choice,route);transport.selected=choice;draw();};row.append(plan);
    }
    if(mode==='storage'&&b.stored){
@@ -261,6 +261,6 @@ export function renderPlant(root:HTMLElement,ledger:ParkWarehouse,m:PlantMateria
    btn(c.second,!!s.secondLeft||s.raw<c.recipe||s.products>=c.productCapacity,()=>ledger.startPlantSecond(m)),
    n('p',c.product+' '+s.products+' / '+c.productCapacity+' · verkauft '+s.sold),
    btn('1 '+c.product+' verkaufen · $'+c.price,!s.products,()=>{const p=ledger.sellPlant(m);if(!p)return false;pay(p);return true;}));
-  if(c.residueCapacity){const mass=c.inputKg-c.yield*c.rawKg;root.append(n('p','Versiegeltes Batterie-/Reststofflager: '+ledger.residueHeld(m)+' / '+c.residueCapacity+' Chargen ('+ledger.residueHeld(m)*mass+' kg). Abgegeben: '+(s.residueSent??0)*mass+' kg. '+(s.residueJob?'Abholung läuft · '+s.residueJob.left.toFixed(1)+' s; Menü schließen.':'Getrennte Abholung ohne Erlös.')),btn('Versiegelte Reststoffbehälter abgeben',!ledger.residueHeld(m)||!!s.residueJob,()=>ledger.startResiduePickup(m)));}
+  if(c.residueCapacity){const mass=c.inputKg-c.yield*c.rawKg;root.append(n('p',c.residueLabel+': '+ledger.residueHeld(m)+' / '+c.residueCapacity+' Chargen ('+ledger.residueHeld(m)*mass+' kg). Abgegeben: '+(s.residueSent??0)*mass+' kg. '+(s.residueJob?'Abholung läuft · '+s.residueJob.left.toFixed(1)+' s; Menü schließen.':'Getrennte Abholung ohne Erlös.')),btn(m==='electronics'?'Versiegelte Reststoffbehälter abgeben':'Mineralische Reststoffe abgeben',!ledger.residueHeld(m)||!!s.residueJob,()=>ledger.startResiduePickup(m)));}
  };draw();
 }

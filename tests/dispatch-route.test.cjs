@@ -45,3 +45,8 @@ for(const [site,[x,z]] of Object.entries(sites)){
  }
 }
 console.log('PASS five customer sites, four vehicles, actual paved OBB, separate berths, 4 phases, smooth turn, cargo/status and blocked progress',{samples,maxJump,maxYaw});
+const rd=driverTripDuration('construction','truck');
+const debrisJob={id:'customer-rubble',site:'construction',vehicle:'truck',material:'rubble',amount:6,duration:rd,remaining:rd/3};
+while(driverPhaseAt(debrisJob.site,debrisJob.vehicle,debrisJob.remaining,debrisJob.duration)!=='returning'&&debrisJob.remaining>0)debrisJob.remaining-=.1;
+assert(debrisJob.remaining>0);route.align(debrisJob);assert(route.model.userData.cargo);assert.equal(route.fleet.cargo.kind,'rubble');route.align(null);
+console.log('PASS construction driver uses dedicated mineral cargo on return');
