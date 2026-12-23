@@ -29,7 +29,7 @@ import {Works,goods,recipes} from './works';
 import {worksScreen} from './works-ui';
 import {drawPlan} from './yard-plan';
 import {LOGISTICS_BAYS,logisticsSlot,inLogisticsBay,logisticsStockNear} from './yard-logistics';
-import {DEPOT_PRODUCTION,DEPOT_LEGACY,BULK_PRODUCTION,BULK_LEGACY,depotConflict,bulkConflict} from './production-yards';
+import {DEPOT_PRODUCTION,DEPOT_LEGACY,BULK_PRODUCTION,BULK_LEGACY,C_METAL,C_RESIDUE,C_BULK,C_SERVICES,INDUSTRY_NEW,INDUSTRY_OLD,depotConflict,bulkConflict,industryConflict} from './production-yards';
 import {depotRampWait,industryRampWait,lines,lineFor,stages,insidePad,type Line} from './yard-lines';
 import {siteMap} from './site-map';
 import {roadArt} from './road-art';
@@ -49,14 +49,14 @@ import {districts,docks,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
 import {wayfindingSign,laneDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
-import {SortMini, MINI_PANEL, MINI_NAMES} from './sort-mini';
+import {SortMini, MINI_NAMES} from './sort-mini';
 import {plaque} from './machine-plaques';
 import {ConveyorBuild,bufferPose,BELT_SURFACE,WORKBENCH,GRID,MAX_MODULES,MAX_KITS,directions,beltDirection,beltCost,BUFFER,BUFFER_SIZE,isBranch,type BeltCell,type BeltVariant} from './conveyor-build';
 import {SmallCollector,COLLECTOR_CONTROL,COLLECTOR_PRICES,type Goal,type RobotTraffic} from './small-collector';
 import {cannonBoxes,localHitbox,meshHitbox,meshTriangles,penetration,touchesTriangles,worldBounds,type HitBox} from './claw-hitboxes';
-import {ClawStation,BULK_LOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
-import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT} from './residue-line';
-import {IndustrialCrane,STEEL_BAY,CAR_BAY,CAR_PANEL,CAR_ARRIVAL,isFerrous,isWreck} from './industrial-crane';
+import {ClawStation,SOFA_KIND,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} from './bulk-haul';
+import {ResidueLine,INDUSTRY_SUPPLY_WAIT} from './residue-line';
+import {IndustrialCrane,isFerrous,isWreck} from './industrial-crane';
 import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bulk-pile';
 import {HALL,CHUTE,CHUTE_MOUTH,CHUTE_CEILING,clearRoofSpan,roofLightZ,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
 import {RoofFeedArt} from './roof-feed-art';
@@ -99,7 +99,8 @@ const SAVE=saveBase+(layoutPreview?'-v102-layout':isolatedPreview?'-v100-preview
 let save={...defaultSave,...(PLAYTEST?{cash:1000,beltKits:12,...testUnlocks}:{})};
 let works=new Works(PLAYTEST?{stock:[12,12,9,0,0,0,0],owned:31}:undefined);
 let previousShift:Shift|null=null;
-let priorProduction:{depot:boolean,bulk:boolean}|undefined;
+let priorProduction:{depot:boolean,bulk:boolean,industry?:boolean}|undefined;
+let industryBackupPending:string|null=null;
 let productionBackupPending:string|null=null;
 let empire=new Endgame(undefined,PLAYTEST);
 let warehouse=new ParkWarehouse();
@@ -133,13 +134,17 @@ try{
   previousShift=shiftFrom(read.shift);
   if(read.productionLayout&&typeof read.productionLayout.depot==='boolean'&&typeof read.productionLayout.bulk==='boolean')priorProduction=read.productionLayout;
   else if(original&&!localStorage.getItem(SAVE+'-v102.5-production-backup'))productionBackupPending=original;
+  if(typeof priorProduction?.industry!=='boolean'&&original&&!localStorage.getItem(SAVE+'-v102.6-industry-backup'))industryBackupPending=original;
   if(read.serviceGalleryZ===null||[-18.4,-20.4,-16.4,-22].includes(read.serviceGalleryZ))previousServiceRow=read.serviceGalleryZ;
   empire=new Endgame(save.industry||PLAYTEST?read.endgame:undefined,PLAYTEST);previousRoadFleet=read.roadFleet;warehouse=new ParkWarehouse(read.parkWarehouse);parkPlastic=new ParkPlastic(read.parkPlastic);fleetService=new FleetService(read.fleetService);
   dayClock=Number.isFinite(read.dayClock)?Math.max(0,read.dayClock)%(DAY_SECONDS*8):0;
   previousInventory=read.toolInventory;previousTrap=read.placedTrap;trackedAchievement=validTrackedAchievement(read.trackedAchievement);
  }
 }catch{}
-const productionLayout=priorProduction??{depot:!depotConflict(previousShift),bulk:!bulkConflict(previousShift)};
+const productionLayout={depot:priorProduction?.depot??!depotConflict(previousShift),bulk:priorProduction?.bulk??!bulkConflict(previousShift),industry:priorProduction?.industry??!industryConflict(previousShift)};
+const cSite=productionLayout.industry?INDUSTRY_NEW:INDUSTRY_OLD;
+const STEEL_BAY={...cSite.steel,minX:cSite.steel.x-1.5,maxX:cSite.steel.x+1.5,minZ:cSite.steel.z-1.6,maxZ:cSite.steel.z+1.6};
+const CAR_BAY=cSite.car,CAR_PANEL=cSite.carPanel,CAR_ARRIVAL=cSite.wreck,FIBER_DOCK=cSite.fiber,PLASTIC_DOCK=cSite.plastic,INDUSTRY_SUPPLY=cSite.supply,SOFA_ORDER=cSite.sofaOrder,SOFA_SOURCE=cSite.sofa,MINI_PANEL=cSite.mini;
 const depotSite=productionLayout.depot?DEPOT_PRODUCTION:DEPOT_LEGACY;
 const bulkSite=productionLayout.bulk?BULK_PRODUCTION:BULK_LEGACY;
 const toolInventory=new ToolInventory(toolOwnership(save),previousInventory);
@@ -149,6 +154,7 @@ function persist(){
  try{
   if(legacyBackupPending){localStorage.setItem(SAVE+'-v100.26-backup',legacyBackupPending);legacyBackupPending=null;}
   if(layoutBackupPending){localStorage.setItem(SAVE+'-v101-layout-backup',layoutBackupPending);layoutBackupPending=null;}
+  if(industryBackupPending){localStorage.setItem(SAVE+'-v102.6-industry-backup',industryBackupPending);industryBackupPending=null;}
   if(productionBackupPending){localStorage.setItem(SAVE+'-v102.5-production-backup',productionBackupPending);productionBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
   localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,productionLayout,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
@@ -400,16 +406,17 @@ box(yardScene,XL_PAD.x,1.08,XL_PAD.z-.165,.31,.17,.046,0xd5a659);
 let xlReadyAt=0;
 const xlUnlocked=()=>!!save.utilityBed&&!!save.depotPressXL;
 const industryScene=new T.Group();industryScene.userData.exterior=true;scene.add(industryScene);
+if(productionLayout.industry)for(const [zone,paint] of [[C_METAL,0x788582],[C_RESIDUE,0x7f8e85],[C_BULK,0x748887],[C_SERVICES,0x85928b]] as const){const r=zone.rect;box(industryScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,paint).name=zone.name;}
 const industryFloor=solid(60.55,-.2,7.66,25.13,.40,10.98,0x747e78);industryScene.add(industryFloor.mesh);
 const industryGate=solid(INDUSTRY_GATE_X,2.65,GATE_Z,.30,5.3,5.2,0x596155);
 depotScene.add(industryGate.mesh);gateSigns(depotScene,INDUSTRY_GATE_X,'INDUSTRIEHOF','UMSCHLAGLAGER');
-laneDashes(industryScene,box,GATE_Z,[[48.4,53.10,0],[58.17,64.02,0]]);
+laneDashes(industryScene,box,GATE_Z,productionLayout.industry?[[48.4,72.55,0]]:[[48.4,53.10,0],[58.17,64.02,0]]);
 for(const z of [3.14,10.96])box(depotScene,INDUSTRY_GATE_X,2.65,z,.27,5.25,1.94,0x4b5957);
 for(const z of [2.23,13.09])box(industryScene,60.55,.79,z,24.86,.12,.13,0x4d5b56);
 for(const z of [2.23,13.09])for(let x=49;x<=73;x+=4)box(industryScene,x,.5,z,.14,1,.14,0x4d5b56);
 
-box(industryScene,STEEL_BAY.x,-.001,STEEL_BAY.z,3,.006,3.2,0x637f56);
-for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ])box(industryScene,STEEL_BAY.x,.007,z,3,.006,.098,0xa6d28d);
+box(industryScene,STEEL_BAY.x,productionLayout.industry?.015:-.001,STEEL_BAY.z,3,.006,3.2,0x637f56);
+for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ])box(industryScene,STEEL_BAY.x,productionLayout.industry?.020:.007,z,3,.006,.098,0xa6d28d);
 const fiberLine=new ResidueLine<Scrap>(industryScene,box,'paper',FIBER_DOCK.x,FIBER_DOCK.z,0x4d789d);
 const plasticLine=new ResidueLine<Scrap>(industryScene,box,'plastic',PLASTIC_DOCK.x,PLASTIC_DOCK.z,0x5e894b);
 plaque(fiberLine.root,box,'PAPIER',0,.44,.724,.028);
@@ -418,13 +425,14 @@ const industrySupply=V(INDUSTRY_SUPPLY.x,1.02,INDUSTRY_SUPPLY.z);
 box(industryScene,INDUSTRY_SUPPLY.x,.48,INDUSTRY_SUPPLY.z,.22,.96,.24,0x53645d);
 box(industryScene,INDUSTRY_SUPPLY.x,1.02,INDUSTRY_SUPPLY.z,.47,.23,.45,0xd4b268);
 let industryReady=0;
-const industrialJobs=V(51.6,1.16,10.85);
-box(industryScene,51.6,.56,10.85,.13,1.12,.14,0x4b5f57);
-box(industryScene,51.6,1.17,10.85,1.22,.66,.20,0x365854);
-for(const x of [51.29,51.6,51.91])box(industryScene,x,1.04,10.737,.20,.19,.027,0xc4b783);
+const industrialJobs=V(cSite.jobs.x,1.16,cSite.jobs.z);
+box(industryScene,cSite.jobs.x,.56,cSite.jobs.z,.13,1.12,.14,0x4b5f57);
+box(industryScene,cSite.jobs.x,1.17,cSite.jobs.z,1.22,.66,.20,0x365854);
+for(const dx of [-.31,0,.31])box(industryScene,cSite.jobs.x+dx,1.04,cSite.jobs.z-.113,.20,.19,.027,0xc4b783);
 const industrialJobsAimed=()=>!!save.industry&&aimed(industrialJobs,2.75);
-box(industryScene,55.6,-.001,6.85,4.65,.006,4.30,0x776c54);
-for(const z of [4.71,8.99])box(industryScene,55.6,.006,z,4.67,.006,.09,0xe5b968);
+box(industryScene,cSite.mix.x,productionLayout.industry?.015:-.001,cSite.mix.z,4.65,.006,4.30,0x776c54);
+for(const dz of [-2.14,2.14])box(industryScene,cSite.mix.x,productionLayout.industry?.020:.006,cSite.mix.z+dz,4.67,.006,.09,0xe5b968);
+if(productionLayout.industry){box(industryScene,CAR_ARRIVAL.x,.015,CAR_ARRIVAL.z,2.4,.004,2.4,0x8f805d);for(const z of [CAR_ARRIVAL.z-1.2,CAR_ARRIVAL.z+1.2])box(industryScene,CAR_ARRIVAL.x,.020,z,2.4,.004,.09,0xe5b968);fixedNameplate(industryScene,'WRACK',CAR_ARRIVAL.x,.025,CAR_ARRIVAL.z+1.02,1.5,.28,0,true);}
 const carPressModel=new T.Group();industryScene.add(carPressModel);
 const carPanel=V(CAR_PANEL.x,1.05,CAR_PANEL.z);
 carPressModel.position.set(CAR_BAY.x,0,CAR_BAY.z);
@@ -451,7 +459,7 @@ let carLoad:Scrap|null=null,carTime=0;
 const CAR_CYCLE=3.40;
 const craneCam=new T.PerspectiveCamera(62,1,.09,100);
 const vehicleCameras=new VehicleCameras();
-const crane=new IndustrialCrane<Scrap>(industryScene,box);
+const crane=new IndustrialCrane<Scrap>(industryScene,box,cSite.crane);
 const cranePanel=crane.panel;
 factoryModel(crane.head,'crane-magnet',0,-.19,0,.78,.29,.78,0,0x466c7e);
 
@@ -470,11 +478,11 @@ const industryArt=new T.Group();industryArt.name='Industriehof · Markierungen';
 // Color the two work areas differently without drawing over either clear
 // lane. All lines are above the terrain and below any material/vehicle.
 for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ]){
- box(industryArt,STEEL_BAY.x,.012,z,2.96,.006,.045,0x95dfba).userData.shell=true;
+ box(industryArt,STEEL_BAY.x,productionLayout.industry?.026:.012,z,2.96,.006,.045,0x95dfba).userData.shell=true;
 }
-box(industryArt,STEEL_BAY.minX,.007,STEEL_BAY.z,.081,.006,3.12,0x82cfab).userData.shell=true;
+box(industryArt,STEEL_BAY.minX,productionLayout.industry?.020:.007,STEEL_BAY.z,.081,.006,3.12,0x82cfab).userData.shell=true;
 for(const z of [CAR_BAY.z-1.65,CAR_BAY.z+1.65]){
- for(const x of [67.22,67.82,68.42,69.02])box(industryArt,x,.016,z,.36,.023,.105,0xf5ad4e).userData.shell=true;
+ for(const dx of [-.93,-.33,.27,.87])box(industryArt,CAR_BAY.x+dx,productionLayout.industry?.025:.016,z,.36,.023,.105,0xf5ad4e).userData.shell=true;
 }
 for(const z of [1.75,13.62]){
  const near=z<7;
@@ -514,7 +522,7 @@ const freightHubs=LOGISTICS_BAYS.map((b,i)=>{
  const panel=control(b.panel,i===0?'ANNAHME':'LADERAMPE'),xl=b.xl?control(b.xl,'XL-LIEFERUNG'):null;
  return {b,bay,root,panel,xl,park:V(b.park.x,0,b.park.z)};
 });
-const bulkLoader=new ClawStation<Scrap>(industryScene,box,BULK_LOAD);
+const bulkLoader=new ClawStation<Scrap>(industryScene,box,{homeX:cSite.sofa.x,homeZ:cSite.sofa.z,parkX:cSite.bulkPark.x,parkZ:cSite.bulkPark.z},!productionLayout.industry);
 const bulkReceiver=new ClawStation<Scrap>(depotScene,box,{homeX:bulkSite.home.x,homeZ:bulkSite.home.z,parkX:bulkSite.park.x,parkZ:bulkSite.park.z},!productionLayout.bulk);
 let clawActive:ClawStation<Scrap>|null=null;
 const bulkOrder=V(SOFA_ORDER.x,.84,SOFA_ORDER.z);
@@ -527,6 +535,13 @@ if(productionLayout.bulk){
  for(const x of [bulkSite.park.x-1.30,bulkSite.park.x+1.30])box(bulkPad,x,.018,bulkSite.park.z,.10,.005,3.6,0xe9c263);
  for(const z of [bulkSite.park.z-1.8,bulkSite.park.z+1.8])box(bulkPad,bulkSite.park.x,.018,z,2.6,.005,.10,0xe9c263);
  fixedNameplate(bulkPad,'ENTLADEN',bulkSite.park.x,.024,bulkSite.park.z+1.42,1.7,.32,0,true);
+}
+if(productionLayout.industry){
+ for(const x of [cSite.bulkPark.x-1.3,cSite.bulkPark.x+1.3])box(bulkDecor,x,.018,cSite.bulkPark.z,.10,.005,3.6,0xe9c263);
+ for(const z of [cSite.bulkPark.z-1.8,cSite.bulkPark.z+1.8])box(bulkDecor,cSite.bulkPark.x,.018,z,2.6,.005,.10,0xe9c263);
+ fixedNameplate(bulkDecor,'BELADEN',cSite.bulkPark.x,.024,cSite.bulkPark.z+1.42,1.7,.32,0,true);
+ box(bulkDecor,SOFA_SOURCE.x,.015,SOFA_SOURCE.z,2.8,.004,2.2,0x667d80);
+ fixedNameplate(bulkDecor,'SPERRGUT',SOFA_SOURCE.x,.022,SOFA_SOURCE.z+1.02,1.7,.30,0,true);
 }
 box(bulkDecor,SOFA_ORDER.x,.42,SOFA_ORDER.z,.20,.84,.23,0x566b63);
 box(bulkDecor,SOFA_ORDER.x,.91,SOFA_ORDER.z,.41,.20,.37,0xcaba73);
@@ -1093,10 +1108,10 @@ if(serviceZ!==null){
 }
 stationScreen(yardScene,16.72,10,back,'Fuhrpark',{utility:'Transporter',pickup:'Pickup',utilityBed:'Ladefläche'});
 stationScreen(yardScene,13.46,10,back,'Hofhelfer',{helper:'Einstellen',helperRack:'Doppelgriff',helperBoots:'Arbeitsausrüstung',helperHandling:'Schnellgriff',helperDispatch:'Nachschubplanung'});
-stationScreen(depotScene,33.55,9.55,back,'Lagerpresse',{depotPress:'Bauen',depotPressXL:'XL'});
-stationScreen(industryScene,71.18,8.54,back,'Kfz-Presse',{carPress:'Bauen'});
-stationScreen(industryScene,60.86,3.47,0,'Sortierspiel',{miniUpgrade:'Tempo'});
-stationScreen(industryScene,56.12,11.71,back,'Sperrgut',{bulkLicense:'Krallenkräne'});
+stationScreen(depotScene,productionLayout.depot?depotMachine.x+1.7:33.55,productionLayout.depot?depotMachine.z-.2:9.55,back,'Lagerpresse',{depotPress:'Bauen',depotPressXL:'XL'});
+stationScreen(industryScene,productionLayout.industry?CAR_PANEL.x+1.3:71.18,CAR_PANEL.z,back,'Kfz-Presse',{carPress:'Bauen'});
+stationScreen(industryScene,productionLayout.industry?MINI_PANEL.x+1.15:60.86,MINI_PANEL.z,0,'Sortierspiel',{miniUpgrade:'Tempo'});
+stationScreen(industryScene,productionLayout.industry?SOFA_ORDER.x+1.2:56.12,SOFA_ORDER.z,back,'Sperrgut',{bulkLicense:'Krallenkräne'});
 stationScreen(scene,GATE_X-.58,3.45,west,'Hof A · Anlieferhof',{yard:'Hof A öffnen'});
 stationScreen(yardScene,DEPOT_GATE_X-.5,3.45,west,'Umschlaglager',{depot:'Öffnen'});
 stationScreen(depotScene,INDUSTRY_GATE_X-.5,3.45,west,'Industriehof',{industry:'Öffnen'});
@@ -1135,10 +1150,10 @@ fixedNameplate(depotScene,'LIEFERUNG',DEPOT_PANEL.x,.91,DEPOT_PANEL.z-.154,.36,.
 fixedNameplate(yardScene,'ANLIEFERUNG',yReceive.x,1.03,yReceive.z+.215,.58,.19,0);
 fixedNameplate(yardScene,'XL-LIEFERUNG',XL_PAD.x,1.19,XL_PAD.z-.150,.42,.13,Math.PI);
 fixedNameplate(industryScene,'LIEFERUNG',INDUSTRY_SUPPLY.x,1.02,INDUSTRY_SUPPLY.z+.229,.43,.15);
-fixedNameplate(industryScene,'AUFTRÄGE',51.6,1.28,10.736,1.06,.22,Math.PI);
+fixedNameplate(industryScene,'AUFTRÄGE',cSite.jobs.x,1.28,cSite.jobs.z-.114,1.06,.22,Math.PI);
 fixedNameplate(industryScene,'SORTIEREN',MINI_PANEL.x,1.24,MINI_PANEL.z+.299,.77,.25);
 fixedNameplate(bulkDecor,'SPERRGUT',SOFA_ORDER.x,.91,SOFA_ORDER.z+.19,.38,.15);
-fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,.005,STEEL_BAY.z,1.07,.40,0,true);
+fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,productionLayout.industry?.027:.005,STEEL_BAY.z,1.07,.40,0,true);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x+.406,1.37,ROAD_DISPATCH.z,.49,.18,Math.PI/2);
 box(customersWorld,DRIVER_DEPOT.x+11,1.30,DRIVER_DEPOT.z+12,.22,2.6,.22,0x52616a);fixedNameplate(customersWorld,'FAHRER-DEPOT',DRIVER_DEPOT.x+11,2.5,DRIVER_DEPOT.z+12,5.3,.9,Math.PI);
 for(const site of CUSTOMER_SITES){
@@ -1446,7 +1461,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.6-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.7-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -3007,7 +3022,16 @@ function carry(c:Rig){
 }
 function moveRig(c:Rig,dt:number,dx:number,dz:number,engaged:boolean,heightGoal?:()=>number,motionGuard?:(stage:'travel'|'height')=>boolean){
  const oldX=c.panel.x,oldZ=c.panel.z,oldHeading=c.heading,oldHead=c.head.position.clone();
- obstacles.sync();c.move(dt,dx,dz,rigClear(c),engaged,heightGoal,motionGuard);
+ obstacles.sync();
+ // A loaded wreck lowered over the actual press must stop above its
+ // raised steel bed, not at the ordinary ground-drop height. Otherwise
+ // releasing it can start inside the solid base and launch the wreck.
+ if(!heightGoal&&c===crane&&c.low&&c.load&&save.carPress&&isWreck(c.load.kind)
+    &&Math.hypot(c.x+c.offset.x-CAR_BAY.x,c.z+c.offset.z-CAR_BAY.z)<.92){
+  const bounds=new T.Box3().setFromObject(c.load.mesh,true),bottom=bounds.min.y-c.load.mesh.position.y;
+  heightGoal=()=>CAR_BED_SURFACE-bottom+.035-c.offset.y;
+ }
+ c.move(dt,dx,dz,rigClear(c),engaged,heightGoal,motionGuard);
  if(!c.claw&&engaged&&!c.load)grip(c);
  carry(c);pos.copy(c.panel).setY(0);
  // The accepted carrier displacement, actual head displacement and rotation
@@ -3024,7 +3048,7 @@ function moveRig(c:Rig,dt:number,dx:number,dz:number,engaged:boolean,heightGoal?
 function seedIndustry(){
  const pieces=[[3,55.3,6.85],[4,55.1,5.17],[3,57.05,7.7],[4,55.75,8.22],
   [6,54.15,6.42],[7,55.46,6.30],[5,54.7,7.84],[6,56.86,6.11],[1,56.43,5.28],[5,57.03,8.22]];
- for(const [kind,x,z] of pieces){const s=spawn(kind,x,z,.45);scatterPose(s,x*.34+z,.48);}
+ for(const [kind,x,z] of pieces){const s=spawn(kind,x+cSite.mix.x-INDUSTRY_OLD.mix.x,z+cSite.mix.z-INDUSTRY_OLD.mix.z,.45);scatterPose(s,x*.34+z,.48);}
 }
 function lowerCraneLoad(){
  if(!crane.load)return;
@@ -3137,14 +3161,14 @@ function tickResidues(dt:number){
 function orderIndustrialMix(){
  const batch=[6,7,4,6,5,3,6,1,7,4,5,6] as const;
  if(now<industryReady){msg('Die nächste Mischanlieferung kommt gleich.');return;}
- const parked=items.filter(s=>!s.gone&&s.mode==='loose'&&s.body.position.x>53&&s.body.position.x<60&&s.body.position.z>4.2&&s.body.position.z<9.6).length;
+ const parked=items.filter(s=>!s.gone&&s.mode==='loose'&&s.body.position.x>cSite.mix.x-2.6&&s.body.position.x<cSite.mix.x+4.4&&s.body.position.z>cSite.mix.z-2.65&&s.body.position.z<cSite.mix.z+2.75).length;
  if(parked>11||liveStock()>MAX_LIVE_STOCK-batch.length||remainingFloor()<batch.length){msg('Räum zuerst etwas Platz im gelben Mischfeld frei.');return;}
  industryReady=now+INDUSTRY_SUPPLY_WAIT;deliveryVisualTotal[2]=INDUSTRY_SUPPLY_WAIT;
  for(const [i,kind] of batch.entries()){
-  const s=spawn(kind,54+(i%4)*.97,5.11+Math.floor(i/4)*1.11,.46+.08*(i%4));
+  const s=spawn(kind,cSite.mix.x-1.6+(i%4)*.97,cSite.mix.z-1.74+Math.floor(i/4)*1.11,.46+.08*(i%4));
   scatterPose(s,i+now*.057,.83);
  }
- emit('bin_heavy',V(55.2,.36,6.7),.80,.92);
+ emit('bin_heavy',V(cSite.mix.x-.4,.36,cSite.mix.z-.15),.80,.92);
  persist();msg('Mischanlieferung: Stahl zum Kran, Papier/Karton und Kunststoff getrennt einwerfen.');
 }
 function aimedClaw(){
@@ -4993,6 +5017,7 @@ function transportTarget(){
  if(utility.cargo.some(s=>isBulky(s.kind)))return {name:'Sperrgut-Entladekran',x:bulkReceiver.park.x,z:bulkReceiver.park.z,ready:vanDock(bulkReceiver.park,1.45),action:'Abstellen'};
  const metal=utility.cargo.some(s=>s.material==='metal'), paper=utility.cargo.some(s=>s.material==='paper');
  const area=sectorAt(pos.x,pos.z);
+ if(!metal&&!paper&&save.bulkLicense&&items.some(s=>!s.gone&&s.mode==='loose'&&isBulky(s.kind)&&Math.hypot(s.body.position.x-SOFA_SOURCE.x,s.body.position.z-SOFA_SOURCE.z)<5))return {name:'Sperrgut-Beladekran',x:bulkLoader.park.x,z:bulkLoader.park.z,ready:vanDock(bulkLoader.park,1.45),action:'Abstellen'};
  if(!metal&&!paper){
   const hub=freightHubs.filter(h=>save[h.b.sector]&&items.some(s=>!s.gone&&s.mode==='loose'&&ordinaryFreight(s)&&logisticsStockNear(h.b,s.body.position.x,s.body.position.z))).sort((a,b)=>a.park.distanceToSquared(pos)-b.park.distanceToSquared(pos))[0];
   if(hub)return {name:hub.b.name,x:hub.park.x,z:hub.park.z,ready:hubLoad()===hub,action:'Laden'};
@@ -5014,6 +5039,7 @@ function transportTarget(){
 function freightFeedback(){
  const travel=()=>({text:'Zur Haltezone fahren',state:'approach',bay:null,label:'Zur Haltezone',disabled:true});
  if(utility.cargo.some(s=>isBulky(s.kind)))return {text:'Sperrgut mit dem Entladekran abladen',state:'waiting',bay:null,label:'Kran nötig',disabled:true};
+ if(save.bulkLicense&&vanDock(bulkLoader.park,1.45)&&items.some(s=>!s.gone&&s.mode==='loose'&&isBulky(s.kind)&&Math.hypot(s.body.position.x-SOFA_SOURCE.x,s.body.position.z-SOFA_SOURCE.z)<5))return {text:'Abstellen und den Beladekran bedienen',state:'waiting',bay:null,label:'Kran nötig',disabled:true};
  const loadSite=vanLoadSite();
  const bay=loadSite==='hub'?hubLoad()?.bay??null:loadSite==='yard'?yardBay:!loadSite&&save.depotPress&&vanDock(depotDock,1.9)?pressBay:null;
  const stop=(action:string)=>({text:'Anhalten zum '+action,state:'stop',bay,label:'Anhalten',disabled:true});
@@ -5643,6 +5669,11 @@ function captureShift():Shift{
 function resumeShift(data:Shift){
  if(data.rigs)[crane,bulkLoader,bulkReceiver].forEach((rig,i)=>{
   const p=data.rigs![i];
+  if(i<2&&productionLayout.industry&&typeof priorProduction?.industry!=='boolean'){
+   const before=i===0?INDUSTRY_OLD.crane:{x:INDUSTRY_OLD.sofa.x-3.2,z:INDUSTRY_OLD.sofa.z};
+   const after=i===0?INDUSTRY_NEW.crane:{x:INDUSTRY_NEW.sofa.x-3.2,z:INDUSTRY_NEW.sofa.z};
+   if(Math.hypot(p[0]-before.x,p[1]-before.z)<1.5){rig.restore([p[0]+after.x-before.x,p[1]+after.z-before.z,p[2],p[3],p[4]],craneClear);return;}
+  }
   if(i===2&&productionLayout.bulk&&!priorProduction&&Math.hypot(p[0]-(BULK_LEGACY.home.x-3.2),p[1]-BULK_LEGACY.home.z)<1.5)rig.restore([p[0]+BULK_PRODUCTION.home.x-BULK_LEGACY.home.x,p[1]+BULK_PRODUCTION.home.z-BULK_LEGACY.home.z,p[2],p[3],p[4]],craneClear);
   else rig.restore(p,craneClear);
  });
@@ -5667,6 +5698,7 @@ function resumeShift(data:Shift){
  const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]);
  for(const [i,row] of data.items.entries()){
   let [owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]=row;
+  if(productionLayout.industry&&typeof priorProduction?.industry!=='boolean'&&owner==='loose'&&isWreck(type)&&Math.hypot(x-INDUSTRY_OLD.car.x,z-INDUSTRY_OLD.car.z)<.92){x+=INDUSTRY_NEW.car.x-INDUSTRY_OLD.car.x;z+=INDUSTRY_NEW.car.z-INDUSTRY_OLD.car.z;}
   if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
   const s=spawn(type,safe?x:1.5,safe?z:3.7,Math.max(.28,Math.min(HALL.height-.45,y)));

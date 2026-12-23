@@ -1,8 +1,8 @@
 import {DEPOT_GATE_X,INDUSTRY_GATE_X,GATE_X,GATE_Z} from './yard';
 import {sectorAt,approach,contains,type Point} from './campus';
 import {LOGISTICS_BAYS} from './yard-logistics';
-import {DEPOT_PRODUCTION,BULK_PRODUCTION} from './production-yards';
-const areas=[...LOGISTICS_BAYS,DEPOT_PRODUCTION,BULK_PRODUCTION];
+import {DEPOT_PRODUCTION,BULK_PRODUCTION,C_METAL,C_RESIDUE,C_BULK,C_SERVICES} from './production-yards';
+const areas=[...LOGISTICS_BAYS,DEPOT_PRODUCTION,BULK_PRODUCTION,C_METAL,C_RESIDUE,C_BULK,C_SERVICES];
 const zoneAt=(p:Point)=>areas.find(b=>contains(b.rect,p.x,p.z));
 
 export function routeTo(from:Point,dest:Point,heading:number){
@@ -15,15 +15,17 @@ export function routeTo(from:Point,dest:Point,heading:number){
  // crossing a gate, rather than asking the driver to cross a fence.
  if(leaving&&leaving!==hub&&Math.abs(from.z-leaving.approach.z)>2.2)points.push(leaving.approach);
  if(hub){
-  const exit=target!.exit,entry={x:exit.x,z:hub.approach.z};
+  const exit=target!.exit,industry=target!.key==='industry',entry={x:industry?119.08:exit.x,z:hub.approach.z};
   if(area!==target){
-   if(area){if(points.length===0&&contains(area.lot,from.x,from.z))points.push(approach(area));points.push(area.exit);}
+   if(area){if(leaving&&area.key==='industry'){points.push({x:119.08,z:leaving.approach.z},{x:119.08,z:7.5});}else if(points.length===0&&contains(area.lot,from.x,from.z))points.push(approach(area));points.push(area.exit);}
    const road=area?.exit??from,east=exit.x>road.x;
    for(const x of (east?[GATE_X,DEPOT_GATE_X,INDUSTRY_GATE_X]:[INDUSTRY_GATE_X,DEPOT_GATE_X,GATE_X]))
     if(east?(road.x<=x&&x<exit.x):(exit.x<x&&x<=road.x))points.push({x:x+(east?.8:-.8),z:GATE_Z});
    if(Math.hypot(from.x-exit.x,from.z-exit.z)>2.4)points.push(exit);
+   if(industry)points.push({x:119.08,z:7.5});
    points.push(entry);
-  }else if(!leaving&&Math.abs(from.z-entry.z)>2.2&&Math.abs(from.x-entry.x)<4.5)points.push(entry);
+  }else if(!leaving&&industry&&from.x<117.5&&Math.abs(from.z-7.5)<4)points.push({x:119.08,z:7.5},entry);
+  else if(!leaving&&Math.abs(from.z-entry.z)>2.2&&Math.abs(from.x-entry.x)<4.5)points.push(entry);
   if(!leaving&&Math.hypot(from.x-hub.approach.x,from.z-hub.approach.z)>2.3)points.push(hub.approach);
   return routeResult(from,dest,heading,points);
  }
@@ -34,7 +36,7 @@ export function routeTo(from:Point,dest:Point,heading:number){
    const mouth=approach(area);
    if(Math.hypot(mouth.x-from.x,mouth.z-from.z)>2.4)points.push(mouth);
   }
-  if(leaving)points.push({x:area.exit.x,z:leaving.approach.z});
+  if(leaving){if(area.key==='industry')points.push({x:119.08,z:leaving.approach.z},{x:119.08,z:7.5});else points.push({x:area.exit.x,z:leaving.approach.z});}
   points.push(area.exit);road=area.exit;
  }
  const east=dest.x>road.x, step=east?.8:-.8;
@@ -45,6 +47,7 @@ export function routeTo(from:Point,dest:Point,heading:number){
  return routeResult(from,dest,heading,points);
 }
 function routeResult(from:Point,dest:Point,heading:number,points:Point[]){
+ while(points.length&&Math.hypot(points[0].x-from.x,points[0].z-from.z)<1.8)points.shift();
  const next=points[0]??dest;
  const distance=[...points,dest].reduce(({metres,previous},current)=>
   ({metres:metres+Math.hypot(current.x-previous.x,current.z-previous.z),previous:current}),{metres:0,previous:from}).metres;

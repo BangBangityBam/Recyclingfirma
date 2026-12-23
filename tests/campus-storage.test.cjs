@@ -6,7 +6,7 @@ const api={exports:{}},code=esbuild.buildSync({stdin:{contents:`
 const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});global.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 new Function('module','require',code)(api,require);
 const {buildCampusStorage,storageFootprints,storageZones,districts,sectors,T}=api.exports;
-assert.equal(storageZones.length,36);
+assert.equal(storageZones.length,35);
 const isOverlap=(a,b,margin=0)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+margin&&Math.abs(a.z-b.z)<(a.d+b.d)/2+margin;
 const geometryBoxes=[];
 for(const webgl of [false,true]){
@@ -16,8 +16,8 @@ for(const webgl of [false,true]){
   const parent=new T.Group();scene.add(parent);
   const root=buildCampusStorage(parent,s,webgl);
   const zones=storageZones.filter(z=>z.sector===s);
-  assert.equal(zones.length,12);
-  assert(root.children.filter(o=>o.name.includes(s.code+'-S')).length===12);
+  assert.equal(zones.length,s.key==='industry'?11:12);
+  assert(root.children.filter(o=>o.name.includes(s.code+'-S')).length===zones.length);
   const inst=[];root.traverse(o=>{if(o.isInstancedMesh)inst.push(o);});
   if(webgl)assert(inst.length>=5&&inst.length<120,'static details batched by district');
   else assert.equal(inst.length,0,'fallback cannot render instance geometry');
@@ -45,4 +45,4 @@ for(const webgl of [false,true]){
  if(webgl)assert.deepEqual(snapshot,geometryBoxes,'fallback and WebGL collision geometry must match');
  else geometryBoxes.push(...snapshot);
 }
-console.log('PASS: 36 organized service strips, exact separate collision footprints, clear 7.1 m roads, protected docks/turns, building and perimeter clearance, identical WebGL/Canvas geometry, batched static meshes');
+console.log('PASS: 35 organized service strips, exact separate collision footprints, clear 7.1 m roads, protected docks/turns, building and perimeter clearance, identical WebGL/Canvas geometry, batched static meshes');

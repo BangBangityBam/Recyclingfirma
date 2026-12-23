@@ -1,11 +1,11 @@
 import {districts,type Point,type Sector} from './campus';
 import {routeTo} from './transport-route';
-import {DEPOT_PRODUCTION,BULK_PRODUCTION} from './production-yards';
+import {DEPOT_PRODUCTION,BULK_PRODUCTION,C_METAL,C_RESIDUE,C_BULK,C_SERVICES} from './production-yards';
 import {LOGISTICS_BAYS} from './yard-logistics';
 import {storageZones} from './campus-storage';
 
 let last='';
-export function siteMap(s:Sector|undefined,p:Point,yaw:number,goal?:(Point&{label:string}),production={depot:true,bulk:true}){
+export function siteMap(s:Sector|undefined,p:Point,yaw:number,goal?:(Point&{label:string}),production={depot:true,bulk:true,industry:true}){
  const map=document.getElementById('siteMap') as HTMLCanvasElement;
  map.hidden=!s;
  if(!s)return;
@@ -28,6 +28,7 @@ export function siteMap(s:Sector|undefined,p:Point,yaw:number,goal?:(Point&{labe
  g.fillStyle='#526970';for(const a of storageZones.filter(z=>z.sector===s))g.fillRect(X(a.x-a.w/2),Z(a.z-a.d/2),a.w*scale,a.d*scale);
  for(const hub of LOGISTICS_BAYS.filter(b=>b.sector===s.key)){g.fillStyle='#85c4a6';g.fillRect(X(hub.rect.x),Z(hub.rect.z),hub.rect.w*scale,hub.rect.d*scale);g.fillStyle='#13252a';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('LADEN',X(hub.park.x),Z(hub.park.z));}
  if(s.key==='depot')for(const [present,p,title] of [[production.depot,DEPOT_PRODUCTION,'PRESSE'],[production.bulk,BULK_PRODUCTION,'SPERRGUT']] as const)if(present){g.fillStyle='#c5a56d';g.fillRect(X(p.rect.x),Z(p.rect.z),p.rect.w*scale,p.rect.d*scale);g.fillStyle='#13252a';g.font='bold 8px sans-serif';g.fillText(title,X(p.rect.x+p.rect.w/2),Z(p.rect.z+p.rect.d/2));}
+ if(s.key==='industry'&&production.industry)for(const [p,title] of [[C_METAL,'METALL'],[C_RESIDUE,'PAPIER'],[C_BULK,'SPERRGUT'],[C_SERVICES,'LEITSTAND']] as const){g.fillStyle='#c5a56d';g.fillRect(X(p.rect.x),Z(p.rect.z),p.rect.w*scale,p.rect.d*scale);g.fillStyle='#13252a';g.font='bold 7px sans-serif';g.fillText(title,X(p.rect.x+p.rect.w/2),Z(p.rect.z+p.rect.d/2));}
  g.strokeStyle=paint;g.lineWidth=5;g.strokeRect(28,28,264,264);
  g.font='bold 27px sans-serif';g.textAlign='center';
  for(const d of docks){

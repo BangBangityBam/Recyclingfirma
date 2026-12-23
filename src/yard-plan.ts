@@ -1,11 +1,11 @@
 import {districts,type Point,type Rect} from './campus';
-import {DEPOT_PRODUCTION,BULK_PRODUCTION} from './production-yards';
+import {DEPOT_PRODUCTION,BULK_PRODUCTION,C_METAL,C_RESIDUE,C_BULK,C_SERVICES} from './production-yards';
 import {LOGISTICS_BAYS} from './yard-logistics';
 import {HALL} from './hall';
 import {storageZones} from './campus-storage';
 import {lines,stages,type Line} from './yard-lines';
 
-export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],selected:number,enabled:(l:Line)=>boolean,production={depot:true,bulk:true}){
+export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],selected:number,enabled:(l:Line)=>boolean,production={depot:true,bulk:true,industry:true}){
  const g=canvas.getContext('2d')!;
  g.setTransform(1,0,0,1,0,0);
  g.fillStyle='#102532';g.fillRect(0,0,canvas.width,canvas.height);
@@ -39,6 +39,7 @@ export function drawPlan(canvas:HTMLCanvasElement,player:Point,access:boolean[],
   }
   for(const hub of LOGISTICS_BAYS.filter(b=>b.sector===s.key)){rect(hub.rect,'#719d8b',color);label('Ladehof',hub.rect.x+hub.rect.w/2,hub.rect.z+hub.rect.d/2+1.5,4.0,'#102431');}
   if(s.key==='depot')for(const [present,p,title] of [[production.depot,DEPOT_PRODUCTION,'Presse'],[production.bulk,BULK_PRODUCTION,'Sperrgut']] as const)if(present){rect(p.rect,'#bb9d64',color);label(title,p.rect.x+p.rect.w/2,p.rect.z+p.rect.d/2+1.5,4,'#102431');}
+  if(s.key==='industry'&&production.industry)for(const [p,title] of [[C_METAL,'Metall/Kfz'],[C_RESIDUE,'Papier'],[C_BULK,'Sperrgut'],[C_SERVICES,'Leitstand']] as const){rect(p.rect,'#b9a773',color);label(title,p.rect.x+p.rect.w/2,p.rect.z+p.rect.d/2+1.5,3.4,'#102431');}
   for(const [j,p] of docks.entries()){
    const l=lines[i*3+j];
    rect({x:p.x-6,z:p.z-4.5,w:12,d:9},selected===l.id?'#ffdd70':enabled(l)?'#66f6ac':color);
