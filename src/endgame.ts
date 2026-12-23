@@ -15,7 +15,7 @@ export const ENDGAME_UPGRADES:Readonly<Record<EndgameUpgrade,{label:string,cost:
  tow:{label:'Abschleppwagen',cost:185,detail:'Ein Autowrack pro Tour.'},
  flatbed:{label:'Tieflader',cost:280,detail:'Ein großes Fahrzeug auf der Pkw-Rampe pro Tour.'},
  truck:{label:'Lkw',cost:360,detail:'Schwere und umfangreiche Gewerbeladungen.'},
- satellite:{label:'Außenlager',cost:400,detail:'Nach vier manuellen Rücklieferungen. Zusätzlicher Standort und Voraussetzung für die automatische Route.'},
+ satellite:{label:'Außenlager',cost:400,detail:'Nach vier manuellen Rücklieferungen. Eigener Annahmestandort mit 72 Lagerplätzen; Material selbst zur Waage 05 transportieren. Voraussetzung für die automatische Route.'},
  driver:{label:'Vertragsfahrer',cost:220,detail:'Nach drei manuellen Rücklieferungen. Kann einzelne Kundenaufträge übernehmen (60 % Nettoerlös).'},
  autoRoute:{label:'Geplante Abholroute',cost:200,detail:'Nach fünf manuellen Rücklieferungen, Außenlager, Fahrer und Lkw. Separat beauftragte Lkw-Route mit festem Nettoerlös erst nach vollständiger Fahrt; wartet vor Hindernissen.'}
 };

@@ -11,6 +11,9 @@ export const ROAD_DISPATCH={x:234.5,z:23,w:.8,d:.64,h:1.58} as const;
 export const ROAD_DEPOT_LOT:Rect={x:232,z:13.5,w:26,d:20.5};
 export const DRIVER_DEPOT_LOT:Rect={x:263,z:13.5,w:32,d:31.5};
 export const DRIVER_DEPOT={x:279,z:30} as const;
+export const SATELLITE_PANEL={x:1313,z:92,w:.8,d:.64,h:1.58} as const;
+// Along the eastern apron, clear of the central manual bay and western route.
+export const SATELLITE_RACKS=[{x:1320,z:87,w:6,d:2.4,h:2.2},{x:1320,z:92,w:6,d:2.4,h:2.2}] as const;
 type Footprint={x:number;z:number;w:number;d:number;h:number;color:number};
 type SiteSpec={id:CustomerSiteId;name:string;x:number;z:number;buildColor:number;lotColor:number};
 export type CustomerSite=SiteSpec&{lot:Rect;access:Rect|null;km:number;buildings:readonly Footprint[]};
@@ -46,7 +49,7 @@ const roadRects:Rect[]=[
 const lots=CUSTOMER_SITES.map(s=>s.lot);
 const surfaces=[...roadRects,...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT];
 export const CUSTOMER_FOOTPRINTS=CUSTOMER_SITES.flatMap(s=>s.buildings);
-const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH];
+const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS];
 function contains(r:Rect,x:number,z:number){return x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d;}
 export function customerSiteAt(x:number,z:number){return CUSTOMER_SITES.find(s=>contains(s.lot,x,z));}
 function onSurface(x:number,z:number){
@@ -105,6 +108,9 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid){
  box(root,ROAD_DISPATCH.x,.70,ROAD_DISPATCH.z,.56,1.40,.56,0x536d73);
  box(root,ROAD_DISPATCH.x,1.36,ROAD_DISPATCH.z,.78,.44,.64,0x344b53);
  box(root,ROAD_DISPATCH.x+.391,1.36,ROAD_DISPATCH.z,.022,.29,.49,0x75aaac);
+ // Satellite receiving desk and marked physical storage racks.
+ const desk=SATELLITE_PANEL;box(root,desk.x,.79,desk.z,desk.w,desk.h,desk.d,0x536d73);box(root,desk.x,1.37,desk.z-.325,.63,.29,.02,0x75aaac);
+ for(const r of SATELLITE_RACKS){box(root,r.x,.22,r.z,r.w,.44,r.d,0x544b36);box(root,r.x,1.32,r.z,r.w,1.76,r.d,0x687f80);for(const x of [-2.85,0,2.85])box(root,r.x+x,1.32,r.z,r.w*.035,1.76,r.d+.02,0xb9a070);}
  // Sparse dashed centreline, no per-frame animated art.
  for(let x=229;x<1302;x+=12){if(x>logistics.x-5&&x<logistics.x+logistics.w+5)continue;
   box(root,x,.007,FACTORY_EXIT.z,4,.014,.12,0xd7d5c4);

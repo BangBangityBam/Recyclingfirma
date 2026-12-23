@@ -230,3 +230,24 @@ assert(lab.setPlantAuto(1,'glass',false));const fill=12-lab.plant('glass').produ
 assert.equal(lab.plant('glass').products,12);assert(lab.startPlantFirst('glass'));assert(lab.tickPlants(7));assert(lab.setPlantAuto(1,'glass',true));lab.tickPlants(1);assert.equal(lab.plant('glass').secondLeft,0);
 assert.equal(lab.sellPlant('glass'),22);assert(lab.tickPlants(1));assert.equal(lab.plant('glass').secondLeft,9);assert(lab.tickPlants(9));assert.equal(lab.plant('glass').products,12);assert.equal(lab.plant('glass').sold,1);
 console.log('PASS auto production waits for output capacity and resumes only after manual removal');
+
+// Satellite returns must reserve and physically transfer actual custody.
+{
+let remote=new ParkWarehouse();
+for(let i=300;i<303;i++)assert(remote.receive(r(i,'metal',24),'manual','satellite'));
+assert.equal(remote.satelliteUsed,72);assert.equal(remote.satelliteFree,0);assert.equal(remote.balance('metal').inbound,0);
+assert(!remote.receive(r(303,'metal',1),'manual','satellite'));assert(!remote.receive(r(304,'hazardous',1),'manual','satellite'));
+assert.equal(remote.transferAmount('metal','tow','satellite-receipt'),0);
+let c=remote.reserveTransfer('metal','truck','satellite-receipt');assert(c);assert.equal(remote.satelliteStock('metal'),60);assert.equal(remote.satelliteFree,0);
+let rr=new ParkWarehouse(remote.snapshot());assert.equal(rr.satelliteStock('metal'),72);assert.equal(rr.shipment,null);
+assert(remote.cancelLoading());assert.equal(remote.satelliteStock('metal'),72);
+c=remote.reserveTransfer('metal','truck','satellite-receipt');assert(remote.completeLoading(c));assert.equal(remote.satelliteFree,0);
+rr=new ParkWarehouse(remote.snapshot());assert.equal(rr.satelliteStock('metal'),60);assert.equal(rr.balance('metal').transit,12);
+assert(rr.completeUnloading(c));assert(!rr.completeUnloading(c));assert.equal(rr.balance('metal').inbound,12);assert.equal(rr.satelliteStock('metal'),60);assert.equal(rr.satelliteFree,12);
+assert.equal(rr.balance('metal').total,rr.balance('metal').inbound+rr.satelliteStock('metal'));assert(!rr.receive(r(300,'metal',24),'manual','satellite'));
+assert(rr.receive(r(305,'wreck',1),'manual','satellite'));assert.equal(rr.transferAmount('wreck','van','satellite-receipt'),0);c=rr.reserveTransfer('wreck','tow','satellite-receipt');assert.equal(c.kind,'wreck');assert(rr.completeLoading(c));assert(rr.recoverShipment());assert.equal(rr.satelliteStock('wreck'),1);
+assert(rr.receive(r(306,'bulk',8),'manual','satellite'));assert.equal(rr.transferAmount('bulk','van','satellite-receipt'),0);c=rr.reserveTransfer('bulk','truck','satellite-receipt');assert.equal(c.kind,'bulk');assert(rr.completeLoading(c));assert(rr.completeUnloading(c));assert.equal(rr.balance('bulk').inbound,8);
+const legacy=new ParkWarehouse();assert(legacy.receive(r(400,'plastic',6),'driver'));const old=legacy.snapshot();delete old.satellite;assert.equal(new ParkWarehouse(old).balance('plastic').inbound,6);
+const bad=rr.snapshot();bad.satellite[0]+=1;assert.equal(new ParkWarehouse(bad).balance('metal').total,0);
+console.log('PASS satellite capacity, correct vehicles and cargo, no double receipt, reserve/cancel/reload/recover, real custody at receiving, legacy ledger and invalid snapshot');
+}

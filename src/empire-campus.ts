@@ -1,7 +1,7 @@
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
 import type {Rect,Point} from './campus';
-import {routePlant,isResidueRoute,type TransferRoute} from './park-warehouse';
+import {routePlant,isResidueRoute,isSatelliteRoute,type TransferRoute} from './park-warehouse';
 import {PLANTS,plantMaterials,type PlantMaterial} from './park-plants';
 import * as T from 'three';
 import {goods} from './works';
@@ -401,7 +401,7 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
   }else rect(p.building,p.status==='reserved'?'#657570':'#3e7583');
   g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';g.fillText(String(p.id),X(p.entry.x),Z(p.building.z+15));
  }
- if(stockPlan){const aPlot=stockSourcePlot(stockPlan),bPlot=stockTargetPlot(stockPlan),a=STOCK_BAYS[aPlot],b=STOCK_BAYS[bPlot];const az=roadZ(Math.ceil(aPlot/PARK.cols)),bz=roadZ(Math.ceil(bPlot/PARK.cols)),cross=roadX(5);g.strokeStyle='#ffd36a';g.lineWidth=4;g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(az));if(az!==bz){g.lineTo(X(cross),Z(az));g.lineTo(X(cross),Z(bz));}g.lineTo(X(b.x),Z(bz));g.lineTo(X(b.x),Z(b.z));g.stroke();for(const p of [a,b]){g.beginPath();g.arc(X(p.x),Z(p.z),6,0,Math.PI*2);g.fillStyle='#ffd36a';g.fill();}}else if(route){
+ if(stockPlan){const aPlot=stockSourcePlot(stockPlan),bPlot=stockTargetPlot(stockPlan),a=STOCK_BAYS[aPlot],b=STOCK_BAYS[bPlot];const az=roadZ(Math.ceil(aPlot/PARK.cols)),bz=roadZ(Math.ceil(bPlot/PARK.cols)),cross=roadX(5);g.strokeStyle='#ffd36a';g.lineWidth=4;g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(az));if(az!==bz){g.lineTo(X(cross),Z(az));g.lineTo(X(cross),Z(bz));}g.lineTo(X(b.x),Z(bz));g.lineTo(X(b.x),Z(b.z));g.stroke();for(const p of [a,b]){g.beginPath();g.arc(X(p.x),Z(p.z),6,0,Math.PI*2);g.fillStyle='#ffd36a';g.fill();}}else if(isSatelliteRoute(route)){const b=PARK_DROP;g.beginPath();g.arc(X(b.x),Z(b.z),9,0,Math.PI*2);g.fillStyle='#ffd36a';g.fill();}else if(route){
   const a=isResidueRoute(route)?PARK_PLANTS.electronics.bay:route.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY,b=routePlant(route)?PARK_PLANTS[routePlant(route)!].bay:route.endsWith('-wood')?PARK_WOOD_BAY:route.endsWith('-dismantle')?PARK_WRECK_BAY:route==='receipt-storage'?PARK_STORAGE_BAY:PARK_SORT_BAY;
   // Route follows the centre of the existing frontage street, never a
   // straight line through a hall. Both endpoints are the real truck bays.
@@ -415,6 +415,6 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
  if(parkSurface(player.x,player.z)&&player.z<-220){g.beginPath();g.arc(X(player.x),Z(player.z),7,0,2*Math.PI);g.fillStyle='#ffd36a';g.fill();}
  const legend=document.createElement('div');legend.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.3rem;font-size:.79rem';
  for(const p of PARK_PLOTS){const label=document.createElement('span');label.textContent=p.id+' · '+p.name+(p.status==='reserved'?' (Ausbau)':' (aktiv)');legend.append(label);}
- const note=document.createElement('p');note.textContent=(stockPlan?'Gelb: '+goods[stockPlan.good]+' · '+stockSourcePlot(stockPlan)+' → '+stockTargetPlot(stockPlan)+'. ':route?'Gelb: '+(route==='receipt-storage'?'Waage 05 → Zwischenlager 06':route==='storage-sort'?'Zwischenlager 06 → Sortierzentrum 07':(isResidueRoute(route)?'Elektroschrott 13':route.startsWith('receipt-')?'Waage 05':'Zwischenlager 06')+(routePlant(route)?' → '+PLANTS[routePlant(route)!].name+' '+PLANTS[routePlant(route)!].plot:route.endsWith('-wood')?' → Holzverwertung 14':' → Autoverwertung 12'))+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. '+PARK_PLOTS.filter(p=>p.status!=='reserved').length+' von '+PARK_PLOTS.length+' Grundstücken aktiv.';
+ const note=document.createElement('p');note.textContent=(stockPlan?'Gelb: '+goods[stockPlan.good]+' · '+stockSourcePlot(stockPlan)+' → '+stockTargetPlot(stockPlan)+'. ':route?'Gelb: '+(isSatelliteRoute(route)?'Außenlager (Kundenregion) → Waage 05':route==='receipt-storage'?'Waage 05 → Zwischenlager 06':route==='storage-sort'?'Zwischenlager 06 → Sortierzentrum 07':(isResidueRoute(route)?'Elektroschrott 13':route.startsWith('receipt-')?'Waage 05':'Zwischenlager 06')+(routePlant(route)?' → '+PLANTS[routePlant(route)!].name+' '+PLANTS[routePlant(route)!].plot:route.endsWith('-wood')?' → Holzverwertung 14':' → Autoverwertung 12'))+'. ':'')+'Zufahrt über die Landstraße nördlich des Fuhrparks. '+PARK_PLOTS.filter(p=>p.status!=='reserved').length+' von '+PARK_PLOTS.length+' Grundstücken aktiv.';
  container.replaceChildren(title,canvas,note,legend);
 }
