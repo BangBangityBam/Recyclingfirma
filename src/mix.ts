@@ -13,7 +13,11 @@ export class Mix {
   cartLoop?:AudioBufferSourceNode;
   cartGain?:GainNode;
   cartSpeed=-1;
-  names=[...Array.from({length:4},(_,i)=>'gravel_'+i),...Array.from({length:8},(_,i)=>'step_'+i),...Array.from({length:4},(_,i)=>'tick_'+i),'belt','cart','cardboard','bin_light','bin_heavy','lever','press_manual','press_auto',
+  private cartCreak?:AudioBufferSourceNode;
+  private cartMeters=0;
+  private nextCreak=5.3;
+  private creakCount=0;
+  names=[...Array.from({length:4},(_,i)=>'gravel_'+i),...Array.from({length:8},(_,i)=>'step_'+i),...Array.from({length:4},(_,i)=>'tick_'+i),'belt','cart','cart_squeak','cardboard','bin_light','bin_heavy','lever','press_manual','press_auto',
     'electric','pickup','plastic','granulator','press_manual_1','press_manual_2','press_auto_1','press_auto_2'];
   private downloads?:Map<string,Promise<ArrayBuffer|null>>;
   prefetch(){
@@ -82,19 +86,40 @@ export class Mix {
       if(next)loop.source.playbackRate.setTargetAtTime(pickup?.72+.67*next:.54+.83*next,c.currentTime,.085);
     }
   }
-  wheels(speed:number){
+  wheels(speed:number,dt=0){
     const c=this.context, clip=this.buffers.get('cart');
     if(!c||!clip||c.state!=='running')return;
-    const target=speed>.28?Math.min(speed/2.75,1):0;
+    const target=speed>.18?Math.min(speed/2.75,1):0;
     if(!this.cartLoop){
       if(!target)return;
       this.cartLoop=c.createBufferSource();this.cartGain=c.createGain();
       this.cartLoop.buffer=clip;this.cartLoop.loop=true;this.cartGain.gain.value=0;
       this.cartLoop.connect(this.cartGain);this.cartGain.connect(this.master!);this.cartLoop.start();
     }
-    if(Math.abs(target-this.cartSpeed)<.025)return;
-    this.cartSpeed=target;this.cartGain!.gain.setTargetAtTime(target*.27,c.currentTime,.045);
-    if(target)this.cartLoop.playbackRate.setTargetAtTime(.80+target*.28,c.currentTime,.1);
+    if(!target){
+      // No tail of a squeak after hitting a wall, parking or pausing.
+      if(this.cartCreak){const node=this.cartCreak;this.cartCreak=undefined;node.stop?.();}
+      if(this.cartSpeed!==0){this.cartSpeed=0;this.cartGain!.gain.setTargetAtTime(0,c.currentTime,.012);}
+      return;
+    }
+    if(this.cartSpeed<=0||Math.abs(target-this.cartSpeed)>=.025){
+      this.cartSpeed=target;
+      this.cartGain!.gain.setTargetAtTime(target*.25,c.currentTime,.045);
+      this.cartLoop.playbackRate.setTargetAtTime(.68+target*.42,c.currentTime,.1);
+    }
+    // Schedule creaks by actual distance (not time or held movement keys).
+    this.cartMeters+=speed*Math.max(0,Math.min(.05,dt));
+    const squeak=this.buffers.get('cart_squeak');
+    if(this.cartMeters>=this.nextCreak&&squeak&&!this.cartCreak&&!this.muted){
+      this.cartMeters=0;
+      const sequence=[10.4,8.8,14.1,9.3,12.2];
+      this.nextCreak=sequence[this.creakCount++%sequence.length];
+      const source=c.createBufferSource(),level=c.createGain();
+      source.buffer=squeak;source.playbackRate.value=.87+target*.18;level.gain.value=.65;
+      source.connect(level);level.connect(this.cartGain!);this.cartCreak=source;
+      source.onended=()=>{source.disconnect();level.disconnect();if(this.cartCreak===source)this.cartCreak=undefined;};
+      source.start();
+    }
   }
   beltLoop?:GainNode;
   previousBelt=-1;

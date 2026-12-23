@@ -356,3 +356,5 @@ body.touch .ti-bar .ti-open{width:32px}
 .ti-dialog .ti-edit-slot{min-height:126px}
 body.touch .ti-bar .ti-icon .ti-portrait{width:26px;height:26px}
 @media(max-height:420px){.ti-dialog .ti-edit-slot{min-height:92px}.ti-edit-slot .ti-icon .ti-portrait{width:44px;height:44px}}
+
+.music-credit{font-size:.78rem;color:#bdd0d8;line-height:1.4;margin:.8rem 0}.music-credit a{color:#9ddfd2}

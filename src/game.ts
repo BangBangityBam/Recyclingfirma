@@ -41,6 +41,7 @@ import {BADGES,BADGE_MASK,PRODUCTION_BADGE, descriptions, hasBadge, money, redee
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {Mix} from './mix';
+import {Soundtrack} from './soundtrack';
 import {RatSystem} from './rats';
 import {Utility} from './utility';
 import {Cart} from './cart';
@@ -89,15 +90,17 @@ function persist(){
   q('saveError').hidden=false;
  }
 }
-const prefs={volume:70,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
+const prefs={volume:70,music:20,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
 try{
  const stored=JSON.parse(localStorage.getItem('recyclinghalle-settings-01')||'null');
  if(stored&&Number.isFinite(stored.volume)&&Number.isFinite(stored.sensitivity)&&typeof stored.bob==='boolean'){
   prefs.volume=Math.max(0,Math.min(100,stored.volume));prefs.sensitivity=Math.max(35,Math.min(185,stored.sensitivity));prefs.bob=stored.bob;
+  prefs.music=Number.isFinite(stored.music)?Math.max(0,Math.min(100,stored.music)):20;
   prefs.lowRes=stored.lowRes===true;prefs.toggleSprint=stored.toggleSprint===true;
  }
 }catch{}
 const sound=new Mix();sound.setVolume(prefs.volume/100);
+const soundtrack=new Soundtrack();soundtrack.setVolume(prefs.music/100);
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(71,1,.035,155);
 const regularSky=new T.Color(0x7bbcd3),yardSky=new T.Color(0x83b9d1),industrySky=new T.Color(0x93bccf);
 scene.background=regularSky.clone();
@@ -1117,7 +1120,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.1';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.2';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1292,16 +1295,17 @@ function openShiftReport(){
 q('reportHome').onclick=q('reportPause').onclick=openShiftReport;
 q('reportBack').onclick=()=>shiftReport.close();
 q('settingsBack').onclick=()=>settings.close();q('helpBack').onclick=()=>help.close();
-const volumeInput=q<HTMLInputElement>('volumeSetting'), lookInput=q<HTMLInputElement>('lookSetting'), bobInput=q<HTMLInputElement>('bobSetting'),lowResInput=q<HTMLInputElement>('lowResSetting');
+const volumeInput=q<HTMLInputElement>('volumeSetting'), musicInput=q<HTMLInputElement>('musicSetting'), lookInput=q<HTMLInputElement>('lookSetting'), bobInput=q<HTMLInputElement>('bobSetting'),lowResInput=q<HTMLInputElement>('lowResSetting');
 const toggleSprint=q<HTMLInputElement>('toggleSprint');
 toggleSprint.onchange=()=>{sprint.reset();prefs.toggleSprint=toggleSprint.checked;refreshPrefs(true);};
 function refreshPrefs(write=false){
  toggleSprint.checked=prefs.toggleSprint;
- volumeInput.value=String(prefs.volume);lookInput.value=String(prefs.sensitivity);bobInput.checked=prefs.bob;lowResInput.checked=prefs.lowRes;
- q('volumeNumber').textContent=prefs.volume+' %';q('lookNumber').textContent=prefs.sensitivity+' %';sound.setVolume(prefs.volume/100);
+ volumeInput.value=String(prefs.volume);musicInput.value=String(prefs.music);lookInput.value=String(prefs.sensitivity);bobInput.checked=prefs.bob;lowResInput.checked=prefs.lowRes;
+ q('volumeNumber').textContent=prefs.volume+' %';q('musicNumber').textContent=prefs.music+' %';q('lookNumber').textContent=prefs.sensitivity+' %';sound.setVolume(prefs.volume/100);soundtrack.setVolume(prefs.music/100);
  if(write)try{localStorage.setItem('recyclinghalle-settings-01',JSON.stringify(prefs));}catch{}
 }
 volumeInput.oninput=()=>{prefs.volume=Number(volumeInput.value);refreshPrefs(true);};
+musicInput.oninput=()=>{prefs.music=Number(musicInput.value);refreshPrefs(true);};
 lookInput.oninput=()=>{prefs.sensitivity=Number(lookInput.value);refreshPrefs(true);};
 bobInput.onchange=()=>{prefs.bob=bobInput.checked;refreshPrefs(true);};
 lowResInput.onchange=()=>{prefs.lowRes=lowResInput.checked;resize();refreshPrefs(true);};refreshPrefs();
@@ -3556,7 +3560,7 @@ function openShop(){
  clearInput();renderShop();shop.showModal();shop.scrollTop=0;document.exitPointerLock?.();
 }
 q('close').onclick=()=>shop.close();
-q('mute').onclick=()=>{q('mute').textContent=sound.mute()?'Ton aus':'Ton an';};
+q('mute').onclick=()=>{const muted=sound.mute();soundtrack.setMuted(muted);q('mute').textContent=muted?'Ton aus':'Ton an';};
 q('start').onclick=async()=>{
  if(!worldReady||starting)return;
  starting=true;
@@ -3571,6 +3575,7 @@ q('start').onclick=async()=>{
   let timeout:ReturnType<typeof setTimeout>|undefined;
   try{
    const firstSounds=sound.start(count=>{if(starting)progress.value=count;});
+   soundtrack.setVisible(!document.hidden);soundtrack.start(sound.context);
    // Enter once the sound effects needed in the starter hall are ready.
    // Delayed downloads continue without blocking movement or the scene.
    void sound.decoding?.then(()=>{if(sound.buffers.size<sound.names.length)msg('Einige Spielgeräusche sind nicht verfügbar.');});
@@ -3651,9 +3656,10 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyH')openAchievements();
 });
 addEventListener('keyup',e=>{keys.delete(e.code);sprint.release(e.code);});
-addEventListener('blur',()=>{clearInput();});
-document.addEventListener('visibilitychange',()=>{prev=performance.now();if(document.hidden){clearInput();persist();}});
-addEventListener('pagehide',()=>persist());
+addEventListener('blur',()=>{clearInput();sound.wheels(0);});
+document.addEventListener('visibilitychange',()=>{prev=performance.now();soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();sound.wheels(0);persist();}});
+addEventListener('pagehide',()=>{soundtrack.setVisible(false);sound.wheels(0);persist();});
+addEventListener('pageshow',()=>soundtrack.setVisible(!document.hidden));
 let airborne=false,verticalSpeed=0;
 function jump(){
  if(!running||paused()||airborne||reveal.active||utility.driving||cart.pushing||activeRig()||buildingBelt)return;
@@ -4067,9 +4073,13 @@ function frame(t:number){
    }
   }else{pos.y=0;airborne=false;verticalSpeed=0;}
   let dist=Math.hypot(old.x-pos.x,old.z-pos.z);
+  const oldCartX=cart.root.position.x,oldCartZ=cart.root.position.z;
   if(!cart.update(pos,yaw,dist,cartSpace)){pos.copy(old);dist=0;}
   kinetic=dist/Math.max(dt,.001);
-  sound.wheels(cart.pushing?kinetic:0);
+  // Only sound wheels after both player motion and the cart's accepted change
+  // of position. A held key at a wall, or rotating the view in place, is silent.
+  const cartKinetic=cart.pushing?Math.min(kinetic,Math.hypot(cart.root.position.x-oldCartX,cart.root.position.z-oldCartZ)/Math.max(dt,.001)):0;
+  sound.wheels(cartKinetic,dt);
   sound.drive(utility.driving?Math.abs(utility.speed):0,utility.isPickup);
   if(!airborne&&!utility.driving&&!activeRig()&&kinetic>.28){
    walkDistance+=dist;

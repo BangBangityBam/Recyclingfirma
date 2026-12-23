@@ -65,3 +65,6 @@ popup. Automatic feeds still sort correctly. The labels on the machine are the c
 After building, run `python tests/hands.py` with Python Playwright and Chromium
 installed. It serves an instrumented copy on a temporary loopback port and
 checks mouse and emulated touch controls. The release bundle stays unchanged.
+
+### Musik
+Der optionale Hintergrundtrack „Backed Vibes“ von Kevin MacLeod ist [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) lizenziert. [Originalquelle](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1100422); nur MP3-Kompression, keine musikalischen Änderungen. Separate Musiklautstärke in den Einstellungen, Ton aus schaltet Musik und Effekte ab.

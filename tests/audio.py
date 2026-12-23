@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     result=page.evaluate("""async()=>{
       const m=new AudioTest.Mix();
       await m.start();await m.decoding;
-      if(m.buffers.size!==32||m.buffers.size!==m.names.length)throw Error('Missing audio');
+      if(m.buffers.size!==33||m.buffers.size!==m.names.length)throw Error('Missing audio');
       const lengths={};
       for(const [key,b] of m.buffers){
         const data=b.getChannelData(0);
