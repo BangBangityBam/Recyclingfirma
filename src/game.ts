@@ -20,7 +20,8 @@ import {roadArt} from './road-art';
 import {horizon} from './horizon';
 import {Obstacles,BELT_CARGO} from './obstacles';
 import type {MobileCrane} from './mobile-crane';
-import {buildCampus,workMotion,campusAmbient} from './campus-art';
+import {buildCampus,workMotion,campusAmbient,dockControlArt} from './campus-art';
+import {dockStatus} from './dock-status';
 import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
 import {districts,docks,sectorAt,type Dock} from './campus';
@@ -35,7 +36,7 @@ import {ClawStation,BULK_LOAD,BULK_UNLOAD,SOFA_KIND,SOFA_ORDER,SOFA_SOURCE,BULK_
 import {ResidueLine,FIBER_DOCK,PLASTIC_DOCK,INDUSTRY_SUPPLY,INDUSTRY_SUPPLY_WAIT} from './residue-line';
 import {IndustrialCrane,STEEL_BAY,CAR_BAY,CAR_PANEL,CAR_ARRIVAL,isFerrous,isWreck} from './industrial-crane';
 import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bulk-pile';
-import {HALL,CHUTE,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
+import {HALL,CHUTE,CHUTE_MOUTH,CHUTE_CEILING,clearRoofSpan,roofLightZ,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
 import {RoofFeedArt} from './roof-feed-art';
 import {routeTo} from './transport-route';
 import {DepotPress} from './depot-press';
@@ -470,10 +471,31 @@ function syncYard(){
  depotPress.setExpanded(!!save.depotPressXL);
 }
 syncYard();
-box(scene,floorX,HALL.height+.11,floorZ,hallWidth+.32,.24,hallLength+.32,0x8faec2).userData.shell=true;
+// Four ceiling slabs around a real opening. The interior sleeve goes
+// upward through the opening and keeps roof paint and lights out of the
+// material exit; the original ceiling never had a physics collider.
+const ceilMinX=HALL.minX-.16,ceilMaxX=HALL.maxX+.16,ceilMinZ=HALL.minZ-.16,ceilMaxZ=HALL.maxZ+.16;
+const holeMinX=CHUTE.x-CHUTE_CEILING.halfX,holeMaxX=CHUTE.x+CHUTE_CEILING.halfX;
+const holeMinZ=CHUTE.z-CHUTE_CEILING.halfZ,holeMaxZ=CHUTE.z+CHUTE_CEILING.halfZ;
+for(const [x0,x1,z0,z1] of [[ceilMinX,holeMinX,ceilMinZ,ceilMaxZ],[holeMaxX,ceilMaxX,ceilMinZ,ceilMaxZ],
+ [holeMinX,holeMaxX,ceilMinZ,holeMinZ],[holeMinX,holeMaxX,holeMaxZ,ceilMaxZ]]){
+ const slab=box(scene,(x0+x1)/2,HALL.height+.11,(z0+z1)/2,x1-x0,.24,z1-z0,0x8faec2);
+ slab.userData.shell=true;slab.name='Hallendecke · Ausschnitt';
+}
+const chuteSleeve=new T.Group();chuteSleeve.name='Dachtrichter · oberer Materialschacht';scene.add(chuteSleeve);
+for(const side of [-1,1]){
+ box(chuteSleeve,CHUTE.x+side*(CHUTE_CEILING.halfX+.035),HALL.height+.32,CHUTE.z,.07,.66,CHUTE_CEILING.halfZ*2,0x253744);
+ box(chuteSleeve,CHUTE.x,HALL.height+.32,CHUTE.z+side*(CHUTE_CEILING.halfZ+.035),CHUTE_CEILING.halfX*2,.66,.07,0x293c48);
+}
+box(chuteSleeve,CHUTE.x,HALL.height+.67,CHUTE.z,CHUTE_CEILING.halfX*2,.06,CHUTE_CEILING.halfZ*2,0x142934);
 for(let z=-20;z<=20;z+=8){
- box(scene,floorX,7.0,z,hallWidth,.29,.31,0x3c6971);
- for(const x of [-28,-17,-5,6])box(scene,x,6.80,z,.31,.11,2.45,0xffebc5);
+ for(const [lo,hi] of clearRoofSpan(HALL.minX,HALL.maxX,z))box(scene,(lo+hi)/2,7.0,z,hi-lo,.29,.31,0x3c6971).name='Dachträger · Freispannung';
+ if(Math.abs(z-CHUTE.z)<CHUTE_CEILING.clearZ)for(const side of [-1,1]){
+  // Bridge the visible cut-beam end to the outer ceiling flange, outside
+  // the opening and above the moving release. No dangling beam ends.
+  box(scene,CHUTE.x+side*2.18,7.12,z,.59,.13,.28,0x395966).name='Dachträger · Anschluss';
+ }
+ for(const x of [-28,-17,-5,6])box(scene,x,6.80,roofLightZ(x,z),.31,.11,2.45,0xffebc5).name='Deckenleuchte';
 }
 for(const z of [-18,-8,3,14,22])for(const x of [-33.17,10.04]){
  box(scene,x,3.61,z,.34,7.10,.36,0x427783);
@@ -1224,6 +1246,20 @@ function starterStock(){
   }
  }
 }
+// Align the real rotated physical hull with the visible gate opening.
+ // Parts must not materialize inside the tapered walls or in the empty space
+ // far underneath the apparatus. A small clearance permits angular motion.
+function alignRoofMouth(s:Scrap,dropOffset=0){
+ const b=s.body;b.aabbNeedsUpdate=true;b.updateAABB();
+ b.position.y+=CHUTE_MOUTH.y-.085-dropOffset-b.aabb.upperBound.y;
+ b.aabbNeedsUpdate=true;b.updateAABB();
+}
+function fitsRoofMouth(s:Scrap){
+ const b=s.body;if(b.aabbNeedsUpdate)b.updateAABB();
+ const lo=b.aabb.lowerBound,hi=b.aabb.upperBound;
+ return lo.x>=CHUTE.x-CHUTE_MOUTH.halfX+.015&&hi.x<=CHUTE.x+CHUTE_MOUTH.halfX-.015&&
+  lo.z>=CHUTE.z-CHUTE_MOUTH.halfZ+.015&&hi.z<=CHUTE.z+CHUTE_MOUTH.halfZ-.015;
+}
 function deliverFromRoof(batch:readonly number[]){
  roofFeedArt.pulse();
  const phase=Math.random()*Math.PI*2;
@@ -1231,6 +1267,10 @@ function deliverFromRoof(batch:readonly number[]){
   const p=chuteLaunch(i,batch.length,phase,Math.random);
   const scrap=spawn(kind,p.x,p.z,p.y);
   scatterPose(scrap,i+phase,.90);
+  // Bonus bursts are staggered downwards through the same real mouth.
+  alignRoofMouth(scrap,(i%5)*.18);
+  for(let retry=0;!clearOutlet(scrap,items)&&retry<8;retry++)alignRoofMouth(scrap,(i%5)*.18+(retry+1)*.12);
+  scrap.mesh.position.copy(scrap.body.position as any);
   scrap.body.velocity.set(p.vx,p.vy,p.vz);scrap.body.angularVelocity.set(p.rx,p.ry,p.rz);
  }
  emit('bin_heavy',V(CHUTE.x,CHUTE.y,CHUTE.z),.79,.85);
@@ -1250,7 +1290,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.18';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.19';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2078,6 +2118,8 @@ function panelAimed(d:Dock,side:number){
 const dockAimed=()=>docks.find(d=>panelAimed(d,1));
 const lineAimed=()=>lines.find(l=>panelAimed(l.dock,-1));
 const lineEnabled=(l:Line)=>!!(save.yardLines&(1<<l.id));
+const arrivalVisualUntil=lines.map(()=>0),deliveryVisualTotal=[YARD_WAIT,20,INDUSTRY_SUPPLY_WAIT];
+let nextDockVisualCheck=0;
 const cycles=lines.map(()=>({batch:[] as Scrap[],start:0,reversed:false,audio:undefined as AudioBufferSourceNode|undefined}));
 function resetCycle(l:Line){
  const cycle=cycles[l.id];sound.stopVoice(cycle.audio);cycle.audio=undefined;cycle.batch.length=0;
@@ -2108,6 +2150,25 @@ function supplyBlock(l:Line){
  return '';
 }
 const lineWait=(l:Line)=>l.tier===0?yardArrival.remaining(now):Math.max(0,(l.tier===1?depotReady:industryReady)-now);
+// UI-only: project actual supply and work state at a low fixed rate.
+ // This runs even when every line is off, and never starts any delivery.
+function updateDockVisuals(){
+ if(now<nextDockVisualCheck)return;
+ nextDockVisualCheck=now+.1;
+ for(const l of lines){
+  if(!save[l.dock.sector.key]||Math.hypot(pos.x-l.dock.x,pos.z-l.dock.z)>32)continue;
+  const visual=dockControlArt.get(l.dock);if(!visual)continue;
+  const stock=padStock(l),accepted=stock.filter(s=>l.accepts(s.kind));
+  const wait=lineWait(l),active=lineEnabled(l),cycle=cycles[l.id];
+  const processing=active&&cycle.batch.length>0&&cycle.batch.every(s=>eligible(l,s));
+  const state=dockStatus({stock:stock.length,accepted:accepted.length,active,processing,
+   progress:processing?(now-cycle.start)/l.seconds:0,wait,
+   waitTotal:deliveryVisualTotal[l.tier],
+   blocked:!stock.length&&!wait&&!!supplyBlock(l),
+   arrivalRemaining:Math.max(0,arrivalVisualUntil[l.id]-now)});
+  visual.delivery(state.delivery,now);visual.work(state.work,now);
+ }
+}
 const lineRate=(l:Line)=>'×'+String(l.rate).replace('.',',');
 function lineStatus(l:Line){
  const stock=padStock(l),ok=stock.filter(s=>l.accepts(s.kind));
@@ -2135,6 +2196,8 @@ function supplyLine(l:Line,automatic=false){
  else if(l.tier===1)depotReady=now+depotRampWait;
  else industryReady=now+industryRampWait(works.turbines);
  l.mix.forEach((kind,i)=>spawn(kind,d.x+(i%4-1.5)*.93,d.z+(i<4?-.56:.56),.78+i*.04));
+ arrivalVisualUntil[l.id]=now+1.1;
+ deliveryVisualTotal[l.tier]=l.tier===0?YARD_WAIT:l.tier===1?depotRampWait:industryRampWait(works.turbines);
  persist();
  if(Math.hypot(pos.x-d.x,pos.z-d.z)<14){
   emit('bin_heavy',V(d.x,.5,d.z),.69);
@@ -2247,7 +2310,7 @@ function orderDepot(){
  const local=inDepot(),wait=depotReady-now;
  if(wait>0){msg('Nächste Lieferung in '+Math.ceil(wait)+' s.');return;}
  if(remainingFloor()<DEPOT_MIX.length||local>46-DEPOT_MIX.length||liveStock()>MAX_LIVE_STOCK-DEPOT_MIX.length){msg('Die Rampe braucht Platz oder eine kurze Pause.');return;}
- depotReady=now+20;
+ depotReady=now+20;deliveryVisualTotal[1]=20;
  for(const [i,kind] of DEPOT_MIX.entries())spawn(kind,42.8+(i%4)*.72,5.7+Math.floor(i/4)*.70,.49+i*.026);
  persist();emit('bin_heavy',depotControl,.77,.90);msg('Umschlaglager'+' · '+DEPOT_MIX.length+' Teile · Am besten mit dem Transporter laden.');
 }
@@ -2288,17 +2351,29 @@ function tickBulkDelivery(){
   const dx=Math.cos(angle),dz=Math.sin(angle),speed=2.1+Math.random()*6.6;
   const s=spawn(kind,CHUTE.x+r*dx,CHUTE.z+r*dz,CHUTE.y+.03);
   s.body.quaternion.setFromEuler(angle,.8*angle,angle*.27);
-  s.body.aabbNeedsUpdate=true;
-  for(let lane=0;!clearOutlet(s,items);lane++){
-   // The extension can queue a part higher inside the funnel when the lip is busy.
+  alignRoofMouth(s);
+  for(let lane=0;!fitsRoofMouth(s)||!clearOutlet(s,items);lane++){
+   // Try additional horizontal lanes, never spawn above the real lip.
    if(lane===(save.chuteUpgrade?36:12)){
     s.gone=true;scene.remove(s.mesh);phys.removeBody(s.body);
     if(items.at(-1)===s)items.pop();else retiredSlots.push(items.indexOf(s));
     nextPileWave=now+.008;return;
    }
    const a=angle+(lane+1)*2.39996323;
-   const tier=Math.floor(lane/12),radius=tier?.30:.49;
-   s.body.position.set(CHUTE.x+radius*Math.cos(a),CHUTE.y+.03+tier*.46,CHUTE.z+radius*Math.sin(a));
+   if(save.chuteUpgrade){
+    // Search the entire square mouth, including the corners that the old
+    // circular search never used. Respect this rotated part's actual hull.
+    const b=s.body,lo=b.aabb.lowerBound,hi=b.aabb.upperBound;
+    const maxX=CHUTE_MOUTH.halfX-.022-Math.max(b.position.x-lo.x,hi.x-b.position.x);
+    const maxZ=CHUTE_MOUTH.halfZ-.022-Math.max(b.position.z-lo.z,hi.z-b.position.z);
+    const u=Math.cos(a),v=Math.sin(a),ratio=Math.max(Math.abs(u),Math.abs(v));
+    const band=[.96,.64,.29][Math.floor(lane/12)];
+    b.position.x=CHUTE.x+u/ratio*maxX*band;
+    b.position.z=CHUTE.z+v/ratio*maxZ*band;
+   }else{
+    s.body.position.x=CHUTE.x+.49*Math.cos(a);
+    s.body.position.z=CHUTE.z+.49*Math.sin(a);
+   }
    s.body.aabbNeedsUpdate=true;
   }
   s.mesh.position.copy(s.body.position as any);
@@ -2528,7 +2603,7 @@ function orderIndustrialMix(){
  if(now<industryReady){msg('Die nächste Mischanlieferung kommt gleich.');return;}
  const parked=items.filter(s=>!s.gone&&s.mode==='loose'&&s.body.position.x>53&&s.body.position.x<60&&s.body.position.z>4.2&&s.body.position.z<9.6).length;
  if(parked>11||liveStock()>MAX_LIVE_STOCK-batch.length||remainingFloor()<batch.length){msg('Räum zuerst etwas Platz im gelben Mischfeld frei.');return;}
- industryReady=now+INDUSTRY_SUPPLY_WAIT;
+ industryReady=now+INDUSTRY_SUPPLY_WAIT;deliveryVisualTotal[2]=INDUSTRY_SUPPLY_WAIT;
  for(const [i,kind] of batch.entries()){
   const s=spawn(kind,54+(i%4)*.97,5.11+Math.floor(i/4)*1.11,.46+.08*(i%4));
   scatterPose(s,i+now*.057,.83);
@@ -4334,7 +4409,7 @@ function frame(t:number){
  reveal.tick(dt);
  if(running&&!inReveal&&!paused()){
   if(sprintBlocked())sprint.reset();
-  now+=dt;if(save.yard)tickLines();utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();roofFeedArt.update(dt,chutePending,now<intake.cooldownUntil);tickCarPress(dt);if(save.industry)tickResidues(dt);
+  now+=dt;if(save.yard){tickLines();updateDockVisuals();}utility.settleBed(dt);tickBulkDelivery();tickRoofAuto();roofFeedArt.update(dt,chutePending,now<intake.cooldownUntil);tickCarPress(dt);if(save.industry)tickResidues(dt);
   let x=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
   let z=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y;
   const movement=V(x,0,z);if(movement.lengthSq()>1)movement.normalize();
@@ -4617,7 +4692,14 @@ function resumeShift(data:Shift){
    }
   }
   if(owner==='loose'){
-   s.body.aabbNeedsUpdate=true;clearSurfaces(s);s.mesh.position.copy(s.body.position as any);
+   s.body.aabbNeedsUpdate=true;
+   // Legacy flights saved inside the former high outlet emerge below the
+   // new visible lip, preserving item identity and its saved velocity.
+   if(s.roof&&Math.hypot(s.body.position.x-CHUTE.x,s.body.position.z-CHUTE.z)<2.2){
+    s.body.updateAABB();
+    if(s.body.aabb.upperBound.y>CHUTE_MOUTH.y-.085)alignRoofMouth(s,(i%5)*.08);
+   }
+   clearSurfaces(s);s.mesh.position.copy(s.body.position as any);
   }
   if(owner==='hand'&&canGrab()&&s.mass<=2&&s.volume<=(held.length?1:2)){
    takeInHand(s,true,vx===0||vx===1?vx:held.length?0:1);

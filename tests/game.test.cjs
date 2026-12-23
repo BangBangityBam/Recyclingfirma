@@ -144,27 +144,71 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   g.save.chuteAutoOn=0;g.save.collectorOn=0;
   const bounds=o=>new g.T.Box3().setFromObject(o,true);
   assert.equal(art.shutters.length,4);assert.equal(art.extension.visible,true);
-  assert(art.shutters.every(s=>Math.abs(s.rotation.x)<1e-6));
-  assert(bounds(art.root).min.y<5.85,'closed feeder has no lower chute');
+  assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.closedX)<1e-6));
+  const staticEnvelope=bounds(art.root);
+  assert(staticEnvelope.min.y>=5.53&&staticEnvelope.min.y<5.63,'visible lip is not at the actual release height');
+  const center=art.root.position;
+  g.scene.updateMatrixWorld(true);
+  const overlap=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c)>1e-3;
+  g.scene.traverse(o=>{
+   if(!['Hallendecke · Ausschnitt','Dachträger · Freispannung','Deckenleuchte'].includes(o.name))return;
+   const b=bounds(o);
+   if(o.name==='Hallendecke · Ausschnitt'){
+    assert(!(overlap(b.min.x,b.max.x,center.x-1.88,center.x+1.88)&&overlap(b.min.z,b.max.z,center.z-1.62,center.z+1.62)),'ceiling slab blocks shaft');
+   }else assert(!(overlap(b.min.x,b.max.x,center.x-2.3,center.x+2.3)&&overlap(b.min.z,b.max.z,center.z-1.65,center.z+1.65)),'ceiling beam or light intersects feeder');
+  });
   assert(bounds(art.root).max.y<=7.251,'hopper goes through ceiling');
-  const upper=new g.T.Box3();art.root.traverse(o=>{if(o.name.includes('Kenney Factory Kit / hopper'))upper.union(bounds(o));});
-  assert(upper.min.y>6.80,'hopper geometry overlaps original release area');
+  const walls=[];art.root.traverse(o=>{if(o.name==='Fester Trichter · Stahlwand')walls.push(o);});
+  assert.equal(walls.length,4,'fixed tapered body has four walls');
+  assert(walls.every(o=>bounds(o).min.y>5.54&&bounds(o).max.y<=7.25),'fixed hopper is above actual release');
   const before=g.state().chutePending,cash=g.save.cash;
   g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
   assert.equal(before,0);assert.equal(g.state().chutePending,499,'manual button no longer releases first item');
+  const first=g.items.filter(s=>s.roof&&!s.gone).at(-1);assert(first);
+  first.body.updateAABB();
+  assert(Math.abs(first.body.aabb.upperBound.y-(5.54-.085))<.02,'first part should emerge directly below the mouth');
+  assert(first.body.aabb.lowerBound.x>=center.x-1.27&&first.body.aabb.upperBound.x<=center.x+1.27);
   run.tick(10);assert(g.state().chutePending<499);assert.equal(g.save.cash,cash);
-  assert(art.shutters.every(s=>s.rotation.x< -2.1),'radial feeder not open during actual delivery');
-  assert(bounds(art.root).min.y>6.80,'moving shutters intrude into max original 6.77 m release envelope');
+  assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5),'feeder not fully open during real delivery');
+  const openEnvelope=bounds(art.root);
+  assert(openEnvelope.min.y>=5.53,'moving shutters intrude into release envelope');
+  assert(openEnvelope.min.x>=staticEnvelope.min.x-.001&&openEnvelope.max.x<=staticEnvelope.max.x+.001&&openEnvelope.min.z>=staticEnvelope.min.z-.001&&openEnvelope.max.z<=staticEnvelope.max.z+.001,'opening expands the external silhouette');
+  for(const shutter of art.shutters){
+   const b=bounds(shutter.group),cx=art.root.position.x;
+   assert(b.min.x>cx+1.27||b.max.x<cx-1.27,'gate leaf remains in material aperture');
+   assert(Math.abs(shutter.group.rotation.x)<1e-6,'shutters must remain horizontal');
+  }
   const drive=art.drives[0],q=drive.quaternion.clone();run.tick(8);assert(Math.abs(q.dot(drive.quaternion))<.999,'drive does not turn while material is flowing');
   const count=g.state().chutePending;art.update(.25,count,true);const idle=drive.quaternion.clone();art.update(.25,count,true);
   assert(Math.abs(idle.dot(drive.quaternion))>.999999,'motor turns against back pressure');
-  assert.equal(art.lamps[0].material.color.getHex(),0xf18a42);assert(art.shutters.every(s=>s.rotation.x< -2.1));
+  assert.equal(art.lamps[0].material.color.getHex(),0xf18a42);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5));
   art.update(.01,0,true);for(let i=0;i<16;i++)art.update(.052,0,true);art.update(.15,0,true);
-  assert(art.shutters.every(s=>s.rotation.x> -2.1&&s.rotation.x<0),'shutters have no eased close pose');
-  art.update(.75,0,false);assert(art.shutters.every(s=>Math.abs(s.rotation.x)<1e-6));
+  assert(art.shutters.every(s=>Math.abs(s.group.position.x)>Math.abs(s.closedX)&&Math.abs(s.group.position.x)<Math.abs(s.openX)),'shutters have no eased close pose');
+  assert(bounds(art.root).min.y>=5.53,'intermediate close intrudes in release envelope');
+  art.update(.75,0,false);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.closedX)<1e-6));
   assert.equal(art.lamps[0].material.color.getHex(),0x69dd9a);
-  art.pulse();art.update(.03,0,true);assert(art.shutters.every(s=>s.rotation.x< -2.1),'bonus delivery not visible');
-  console.log('PASS: real crosshair delivery, 500-part order unchanged, 4 roof shutters clear of release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
+  art.pulse();art.update(.03,0,true);
+  assert(art.shutters.every(s=>Math.abs(s.group.position.x)>Math.abs(s.closedX)&&Math.abs(s.group.position.x)<Math.abs(s.openX)),'opening must animate');
+  assert(bounds(art.root).min.y>=5.53,'intermediate opening intrudes in release envelope');
+  art.update(.08,0,true);assert(art.shutters.every(s=>Math.abs(s.group.position.x-s.openX)<1e-5),'bonus delivery not visible');
+  console.log('PASS: real crosshair delivery, 500-part order unchanged, compact fixed tapered hopper, horizontal telescoping shutters within fixed silhouette and clear of release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
+ }
+ if(process.argv[2]==='--roof-mouth-batch'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;
+  g.save.chuteAutoOn=0;g.save.collectorOn=0;g.save.helper=0;g.rats.timer=1e6;
+  const before=g.remainingFloor();
+  g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
+  assert.equal(g.state().chutePending,499);assert.equal(g.remainingFloor(),before-500);
+  run.tick(30);
+  assert(g.state().chutePending<=475,'expanded chute must retain its short-term throughput, pending '+g.state().chutePending);
+  let elapsed=30;
+  while(g.state().chutePending&&elapsed<4200){run.tick(30);elapsed+=30;}
+  assert.equal(g.state().chutePending,0,'all 500 pieces must leave the new real mouth within 70 seconds');
+  assert.equal(g.remainingFloor(),before-500,'delivery size and cap conserved');
+  g.persist();const restored=await boot(store,()=>.43,'?playtest=1'),r=restored.runtime;
+  assert.equal(r.state().chutePending,0);assert.equal(r.remainingFloor(),before-500);
+  console.log('PASS: complete 500-part delivery using new mouth and horizontal clearance lanes in '+(elapsed/60).toFixed(1)+' seconds, conserved stock/cap and reload');return;
  }
  if(process.argv[2]==='--vehicle-motion-art'){
   releaseAudio();releaseLateSound();
@@ -417,6 +461,27 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const pos=m.vehicleView().position.clone();m.look(100,80);mobile.tick(2);
   assert.equal(m.vehicleCameras.mode,'orbit');assert(m.vehicleView().position.distanceTo(pos)>.2);assert(m.utility.driving);assert.equal(mobile.lockCalls.length,0);
   console.log('PASS: PC cab/chase/orbit and zoom, active full cab model, camera follows movement, no accidental exit, real crane camera projection, collision clip, mobile orbit control');
+  return;
+ }
+ if(process.argv[2]==='--dock-status'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.42,'?playtest=1'),g=run.runtime;
+  const move=(l,side)=>{const {x,z}=l.dock;g.pos.set(x+side*2.5,0,z+2);run.face(x+side*2.5,1.1,z);};
+  const consoleAt=(l,delivery)=>{const {x,z}=l.dock;let panel;g.scene.traverse(obj=>{if(obj.name===(delivery?'LIEFERUNG':'START / STOPP')+' · Statuspult'&&Math.abs(obj.position.x-(x+(delivery?2.5:-2.5)))<.001&&Math.abs(obj.position.z-z)<.001)panel=obj;});assert(panel);return panel.userData;};
+  const a=g.lines[0],a2=g.lines[1],c=g.lines[8];
+  move(a,1);run.tick(14);assert.equal(consoleAt(a,true).status,'BEREIT');
+  g.pos.set(a.dock.x,0,a.dock.z);run.tick(14);assert.equal(consoleAt(a,true).status,'GESPERRT');
+  move(a,1);run.tick(10);assert.equal(consoleAt(a,true).status,'BEREIT');
+  const cash=g.save.cash;run.byId('action').onclick();run.tick(10);
+  assert.equal(g.padStock(a).length,8);assert.equal(consoleAt(a,true).status,'LIEFERUNG');
+  move(a2,1);run.tick(10);assert.equal(consoleAt(a2,true).status,'WARTEN');assert(/^[0-9]+ s$/.test(consoleAt(a2,true).detail));
+  move(a,-1);run.tick(84);assert.equal(consoleAt(a,true).status,'GESPERRT');
+  assert.equal(consoleAt(a,false).status,'START');
+  run.byId('action').onclick();run.tick(25);assert.equal(consoleAt(a,false).status,'LÄUFT');
+  run.tick(190);assert.equal(g.padStock(a).length,6);assert(g.save.cash>cash);assert.equal(consoleAt(a,false).status,'START');
+  move(c,1);run.tick(12);assert.equal(consoleAt(c,true).status,'BEREIT');
+  g.spawn(0,c.dock.x,c.dock.z,.32);run.tick(10);assert.equal(consoleAt(c,false).status,'GESTÖRT');
+  console.log('PASS: actual A1 delivery/processing controls, real obstruction and A2 shared cooldown, C3 wrong material status, unchanged sales');
   return;
  }
  if(process.argv[2]==='--late-economy'){

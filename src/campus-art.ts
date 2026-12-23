@@ -1,6 +1,7 @@
 import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
+import {buildDockIndicator,type DockIndicator} from './dock-status';
 import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
 import {workshopProduct,workshopHead} from './work-product';
@@ -9,6 +10,7 @@ import * as T from 'three';
 import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
 
+export const dockControlArt=new Map<Dock,{delivery:(state:DockIndicator,time:number)=>void;work:(state:DockIndicator,time:number)=>void}>();
 export const workMotion:((progress:number,stock:number,active?:boolean)=>void)[]=[];
 export const campusAmbient:((time:number)=>void)[]=[];
 export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
@@ -541,12 +543,19 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     sign(pad.label+'  '+line.name.toUpperCase(),X,5.03,Z+side*.49,5.46,1.3,side===1?0:Math.PI);
     block(X,4.05,Z+side*.34,5.53,.69,.24,dark);
     sign(line.material.toUpperCase()+'  ×'+String(line.rate).replace('.',','),X,4.05,Z+side*.47,5.45,.67,side===1?0:Math.PI);
-    block(X+side*2.5,.57,Z,.46,1.14,.46,dark,true);
-    block(X+side*2.5,1.15,Z,.52,.46,.52,side===1?gold:0x1ee187,true);
-    for(const f of [-1,1]){
-     const yaw=f===1?0:Math.PI;
-     sign(side===1?'LIEFERUNG':'START / STOPP',X+side*2.5,1.61,Z+f*.29,1.18,.35,yaw);
-     block(X+side*2.5,1.61,Z+f*.23,1.2,.38,.09,dark);
+    // Compact anchored steel consoles at the original lever/control
+    // positions. Top body and grip keep the existing activation envelope.
+    const cx=X+side*2.5,panel=side===1?gold:0x25bc87;
+    block(cx,.07,Z,.52,.14,.52,steel,true);
+    block(cx,.56,Z,.40,.94,.40,dark,true);
+    block(cx,.58,Z,.16,.79,.43,0x5d7888);
+    block(cx,1.15,Z,.52,.46,.52,panel,true);
+    block(cx,1.37,Z,.49,.06,.49,steel,true);
+    if(side===1){
+     for(const f of [-1,1])detail('screen-panel-flat',cx,.97,Z+f*.265,.40,.28,.075,f===1?0:Math.PI);
+    }else{
+     // Leave the real north-side processing lever unobstructed.
+     detail('screen-panel-flat',cx,.97,Z-.265,.40,.28,.075,Math.PI);
     }
     block(X+side*2.9,3.4,Z,.31,.25,4.52,dark);
     block(X+side*2.9,3.56,Z,.32,.09,4.52,accent);
@@ -607,9 +616,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      block(X,Y-.91,Z,2.33,.77,1,0xf84327);
     }
    }
-   // Powered scanning traverse and signal lamps are separate from the static batch.
-   const lamp=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xe57146}));
-   lamp.position.set(X-2.5,1.96,Z);lamp.scale.set(.39,.19,.39);root.add(lamp);
+   // Each actual control has a mounted twin-sided screen and physical
+   // status lamp; the scan traverse still follows existing machine cycles.
+   dockControlArt.set(pad,{
+    delivery:buildDockIndicator(root,X+2.5,Z,'LIEFERUNG',webgl,-.18),
+    work:buildDockIndicator(root,X-2.5,Z,'START / STOPP',webgl,.18)
+   });
    const beam=new T.Mesh(cube,new T.MeshBasicMaterial({color:accent}));
    beam.position.set(X,3.42,Z-2.12);beam.scale.set(5.7,.16,.27);root.add(beam);
    const stripe=new T.Mesh(cube,beam.material);
@@ -622,7 +634,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     return shoe;
    });
    controls.set(pad,(active,progress)=>{
-    lamp.material.color.set(progress>0?0xffb32d:active?0x65ff74:0xe57146);
+    // Indicator state is projected from the real game rules separately.
     stripe.visible=progress>0;
     beam.position.z=stripe.position.z=Z-2.12+4.24*Math.sin(Math.PI*progress);
     for(const shoe of slides)shoe.position.z=beam.position.z;

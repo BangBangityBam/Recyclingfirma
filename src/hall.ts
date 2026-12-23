@@ -2,6 +2,17 @@
 // and the two outdoor areas remain compatible.
 export const HALL={minX:-33.5,maxX:10.35,minZ:-24.5,maxZ:24.5,height:7.25};
 export const CHUTE={x:-17.8,y:5.25,z:5.25};
+// Real graphical ceiling opening. The larger clear span reserves space for
+// the fixed gate guides, without modifying the physics or release point.
+export const CHUTE_MOUTH={y:5.54,halfX:1.27,halfZ:1.22};
+export const CHUTE_CEILING={halfX:1.88,halfZ:1.62,clearX:2.48,clearZ:1.92};
+export function clearRoofSpan(minX:number,maxX:number,z:number){
+ if(Math.abs(z-CHUTE.z)>=CHUTE_CEILING.clearZ)return [[minX,maxX]];
+ return [[minX,Math.min(maxX,CHUTE.x-CHUTE_CEILING.clearX)],[Math.max(minX,CHUTE.x+CHUTE_CEILING.clearX),maxX]].filter(([a,b])=>b>a);
+}
+export function roofLightZ(x:number,z:number){
+ return Math.abs(x-CHUTE.x)<CHUTE_CEILING.clearX+.20&&Math.abs(z-CHUTE.z)<CHUTE_CEILING.clearZ+1.30?z-2.8:z;
+}
 export const START_SPOTS=[
  [-2.6,3.0],[2.1,2.8],[-3.5,-1.6],[4.0,0.7],[-12.8,-7.5],[-27.5,-14.9],
  [-16.8,2.6],[-19.9,13.4],[-22.8,-2.4],[-7.3,13.1],[-24.1,21.0],[-29.3,7.9],

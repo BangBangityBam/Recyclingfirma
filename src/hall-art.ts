@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {HALL} from './hall';
+import {HALL,CHUTE,CHUTE_CEILING,clearRoofSpan,roofLightZ} from './hall';
 import {PAPER_BIN} from './intake';
 
 function surface(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
@@ -70,9 +70,13 @@ export function fitHall(scene:T.Scene){
   else {beams.push(m);colors.push(color);}
  }
  for(let z=-20;z<=20;z+=8){
-  beam(-11.5,6.18,z,43.5,.15,.19,steel);
-  for(let i=0;i<22;i++)beam(-32.25+i*1.97,6.57,z,2.13,.105,.11,trim,(i%2?-1:1)*.37);
-  for(const x of [-28,-17,-5,6])beam(x,6.72,z,.36,.08,2.55,0);
+  for(const [lo,hi] of clearRoofSpan(-33.25,10.25,z))beam((lo+hi)/2,6.18,z,hi-lo,.15,.19,steel);
+  for(let i=0;i<22;i++){
+   const x=-32.25+i*1.97;
+   if(Math.abs(z-CHUTE.z)<CHUTE_CEILING.clearZ&&Math.abs(x-CHUTE.x)<CHUTE_CEILING.clearX+1.2)continue;
+   beam(x,6.57,z,2.13,.105,.11,trim,(i%2?-1:1)*.37);
+  }
+  for(const x of [-28,-17,-5,6])beam(x,6.72,roofLightZ(x,z),.36,.08,2.55,0);
  }
  for(const x of [-31,-23,-15,-8,0,8])beam(x,7.05,0,.24,.28,48.5,steel);
  for(const x of [-9.2,7.7])beam(x,5.98,0,.16,.16,48.6,orange);
