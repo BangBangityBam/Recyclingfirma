@@ -39,3 +39,7 @@ Nach npm ci erzeugt der Befehl `node art/export-hall.mjs Starthalle.glb` eine Mo
 ## Kräne und Hofhelfer (V100.10)
 
 Die drei Fahrzeugkräne nutzen die wiederverwendeten CC0-Räder aus Kenneys Car Kit, transparente Sicht im Kabinenmodus (die Außenverglasung wird dann ausgeblendet), einen zweiteiligen Teleskopausleger, Seilrolle, Hubseil und rotierende Seiltrommel. Der Magnetkopf und der Krallenadapter kommen aus dem bereits gebündelten Factory Kit. Die Krallenfinger schließen und öffnen mit zwei sichtbaren Gelenken; Fahr-, Greif- und Hubparameter bleiben unverändert. Beim Hofhelfer sind Helm, Arbeitskleidung und Schuhe detaillierter; Knie-, Hüft- und Fußgelenke folgen einem gegenphasigen Gang mit bodennaher Standphase. Ladungspositionen und Routen bleiben unverändert.
+
+## Tiere (V100.11)
+
+Ratte, Katze und Hund verwenden echte Quaternius-Modelle und deren originale Lauf- und Ruheanimationen; die Ratte zusätzlich einen Run-Zyklus. Die Rig-Posen sind für den Browser vorgebacken und werden als interpolierte, gemeinsame Geometrie geladen. Die Ratten-Lebendfalle besitzt jetzt ein sichtbar schließendes und wieder öffnendes Gitter. Interaktionspositionen, Beute, Rettungsbelohnung und Spielstände bleiben unverändert. Herkunft und Lizenz: [ANIMAL-ASSETS.md](ANIMAL-ASSETS.md).

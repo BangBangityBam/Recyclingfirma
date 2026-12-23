@@ -1,6 +1,7 @@
 import * as T from 'three';
+import {AnimalArt} from './animal-art';
 type Loot={x:number,z:number,id:number};
-type Rat={root:T.Group,goal:Loot|null,carrying:number|null,path:number,age:number,from: number,tail:T.Mesh,frightened:boolean};
+type Rat={root:T.Group,goal:Loot|null,carrying:number|null,path:number,age:number,from: number,art:AnimalArt,animTime:number,frightened:boolean};
 export type RatTrapPlacement={x:number,z:number,yaw:number};
 const vents=[new T.Vector3(-7.9,0,8.67),new T.Vector3(10.07,0,-3.75),new T.Vector3(-28.5,0,12.4),new T.Vector3(-20.8,0,-18.4)];
 const defaultTrap={x:vents[0].x+.34,z:vents[0].z-.42,yaw:-.36};
@@ -11,6 +12,8 @@ export class RatSystem {
  steals=0;
  caught=0;
  private trapNode=new T.Group();
+ private trapGate=new T.Group();
+ private gateTime=0;
  private placement:RatTrapPlacement|null=null;
  constructor(private readonly scene:T.Scene){
   // Floor grates are flush with the concrete. The eastern wall opening is
@@ -33,8 +36,8 @@ export class RatSystem {
   hole.name='Rattenwandloch';hole.position.set(vents[1].x,.20,vents[1].z);scene.add(hole);
   // A real open-sided barred live trap rather than a triangulated wire box.
   const steel=new T.MeshLambertMaterial({color:0x82918b}),base=new T.MeshLambertMaterial({color:0x43544e}),latch=new T.MeshLambertMaterial({color:0xe0b16b});
-  const bar=(x:number,y:number,z:number,w:number,h:number,d:number,material=steel)=>{
-   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);this.trapNode.add(mesh);
+  const bar=(x:number,y:number,z:number,w:number,h:number,d:number,material=steel,parent:T.Group=this.trapNode)=>{
+   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);parent.add(mesh);
   };
   bar(0,.045,0,.65,.058,.89,base);
   for(const side of [-1,1]){
@@ -45,6 +48,12 @@ export class RatSystem {
   for(const z of [-.43,.43]){bar(0,.405,z,.65,.034,.034);bar(0,.085,z,.65,.026,.025);}
   for(let x=-.29;x<=.295;x+=.096)bar(x,.245,-.43,.021,.33,.021);
   bar(0,.086,.16,.26,.022,.23,steel);bar(0,.416,.40,.12,.036,.065,latch);
+  // The live trap has a visible sliding door. It closes on capture and
+  // resets visually; the existing one-time recovery and payout stay intact.
+  this.trapNode.add(this.trapGate);this.trapGate.name='Lebendfalle · Schiebetür';
+  for(let x=-.29;x<=.295;x+=.096)bar(x,.245,.43,.021,.33,.025,steel,this.trapGate);
+  for(const y of [.08,.405])bar(0,y,.43,.65,.025,.025,steel,this.trapGate);
+  this.trapGate.position.y=.35;
   this.trapNode.visible=false;scene.add(this.trapNode);
  }
  // Existing callers without a placement retain the old initial trap location.
@@ -62,7 +71,7 @@ export class RatSystem {
   if(!this.trap||![x,z,yaw].every(Number.isFinite))return false;
   this.placement={x,z,yaw};
   this.trapNode.position.set(x,0,z);this.trapNode.rotation.y=yaw;
-  this.trapNode.visible=true;return true;
+  this.trapNode.visible=true;this.gateTime=0;this.trapGate.position.y=.35;return true;
  }
  takeTrap(){
   const hadTrap=this.placement!==null;
@@ -95,17 +104,15 @@ export class RatSystem {
  }
  private spawn(path:number){
   const root=new T.Group();root.position.copy(vents[path]);root.position.y=.13;
-  const bodyMat=new T.MeshLambertMaterial({color:0x55463e}),earMat=new T.MeshLambertMaterial({color:0xa37773});
-  const body=new T.Mesh(new T.SphereGeometry(.145,7,5),bodyMat);body.scale.set(.77,.82,1.38);root.add(body);
-  const head=new T.Mesh(new T.SphereGeometry(.09,7,5),bodyMat);head.position.set(0,.004,.17);root.add(head);
-  for(const side of [-1,1]){
-   const ear=new T.Mesh(new T.SphereGeometry(.048,6,4),earMat);
-   ear.scale.set(1,1,.36);ear.position.set(side*.058,.067,.155);root.add(ear);
-  }
-  const tail=new T.Mesh(new T.BoxGeometry(.019,.018,.24),earMat);tail.position.set(0,-.05,-.245);root.add(tail);
-  this.scene.add(root);this.rats.push({root,goal:null,carrying:null,path,age:0,from:path,tail,frightened:false});
+  const art=new AnimalArt('rat');root.add(art.root);art.pose('idle',0);
+  this.scene.add(root);this.rats.push({root,goal:null,carrying:null,path,age:0,from:path,art,animTime:0,frightened:false});
  }
  update(dt:number,loot:Loot[],take:(id:number,x:number,z:number)=>boolean,escape:(id:number)=>void,follow:(id:number,x:number,z:number)=>void,recover:(id:number,x:number,z:number)=>void,note:(text:string)=>void){
+  if(this.gateTime>0){
+   this.gateTime=Math.max(0,this.gateTime-dt);
+   const elapsed=1.0-this.gateTime;
+   this.trapGate.position.y=.35*(elapsed<.16?1-elapsed/.16:elapsed>.68?Math.min(1,(elapsed-.68)/.32):0);
+  }
   this.timer-=dt;
   if(this.timer<=0&&loot.length>0&&this.rats.length<1){
    this.spawn(this.next++%vents.length);this.timer=32;
@@ -123,8 +130,15 @@ export class RatSystem {
     p.x+=x/d*step;p.z+=z/d*step;
     rat.root.rotation.y=Math.atan2(x,z);
    }
-   p.y=.129+Math.sin(rat.age*24)*.019;
-   rat.tail.rotation.y=Math.sin(rat.age*23)*.29;
+   p.y=.129;
+   const pace=rat.frightened?1.95:rat.carrying!==null?1.48:2.7;
+   rat.animTime+=dt*pace;
+   rat.art.pose(d<.006?'idle':rat.frightened||rat.carrying!==null?'run':'walk',rat.animTime);
+   // Ease the visible body out of/into the vent; gameplay root and loot
+   // anchor stay unchanged even while emerging.
+   const emergence=Math.min(1,rat.age/.20);
+   const retreat=rat.goal?1:T.MathUtils.clamp((Math.hypot(vent.x-p.x,vent.z-p.z)-.25)/.35,0,1);
+   rat.art.root.position.y=-.12*(1-Math.min(emergence,retreat));
    if(rat.goal&&d<.28&&take(rat.goal.id,p.x,p.z)){
     rat.carrying=rat.goal.id;rat.goal=null;
     note('Eine Ratte hat ein kleines Teil geschnappt!');
@@ -132,11 +146,11 @@ export class RatSystem {
    if(rat.carrying!=null){
     const mouth=this.mouth(rat);follow(rat.carrying,mouth.x,mouth.z);
     if(this.trapHit(x0,z0,p.x,p.z)){
-     this.caught++;
+     this.caught++;this.gateTime=1;this.trapGate.position.y=.35;
      const at=this.placement!;
      recover(rat.carrying,at.x+.30,at.z-.72);
      note('Lebendfalle: Ratte gefangen, Schrott gerettet. +$5 Bonus');
-     this.scene.remove(rat.root);this.rats=this.rats.filter(k=>k!==rat);
+     rat.art.dispose();this.scene.remove(rat.root);this.rats=this.rats.filter(k=>k!==rat);
      continue;
     }
    }
@@ -145,7 +159,7 @@ export class RatSystem {
      this.steals++;escape(rat.carrying);
      note(rat.path===1?'Die Ratte ist im Wandloch verschwunden.':'Die Ratte ist im Gully verschwunden.');
     }
-    this.scene.remove(rat.root);this.rats=this.rats.filter(k=>k!==rat);
+    rat.art.dispose();this.scene.remove(rat.root);this.rats=this.rats.filter(k=>k!==rat);
    }
   }
  }

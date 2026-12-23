@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {AnimalArt} from './animal-art';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 const spots=[
  {area:'in der Recyclinghalle',points:[[-8.5,-8.7],[-8.23,6.35],[8.25,-8.5],[6.36,9.95],[3.24,-.42],[-6.5,-2.25]]},
@@ -25,7 +26,7 @@ export class PetRescue {
  rescued=0;
  kind:typeof kinds[number]='Katze';
  private age=0;private home=0;private area=0;private last=-1;private lastArea=-1;
- private feet:T.Group[][]=[];
+ private readonly animals:AnimalArt[]=[];
  constructor(private scene:T.Scene,box:Shape,private camera:T.Object3D,private free:(x:number,z:number)=>boolean){
   const npc=this.owner,skin=0xc88c65,coat=0xe97732;
   scene.add(npc);npc.visible=false;
@@ -45,25 +46,9 @@ export class PetRescue {
    box(arm,0,-.16,0,.15,.41,.21,coat);box(arm,0,-.43,0,.13,.18,.16,skin);
   }
   scene.add(this.root);this.root.visible=false;
-  for(let i=0;i<2;i++){
-   const dog=i===1,skin=dog?0xa68252:0xc88e53,head=new T.Group(),model=new T.Group(),legs:T.Group[]=[];
-   head.position.set(0,.335,dog?.28:.21);model.add(head);
-   box(head,0,0,0,dog?.25:.20,.19,.20,skin);
-   box(head,0,-.034,.109,.122,.080,.083,0xd5b591);
-   box(head,0,-.02,.158,.047,.032,.025,0x493c37);
-   for(const side of [-1,1]){
-    const ear=box(head,side*(dog?.127:.071),dog?.005:.116,dog?-.044:-.017,.065,dog?.14:.083,.067,dog?0x735035:skin);
-    ear.rotation.z=dog?side*-.17:side*.25;
-    box(head,side*.053,.031,.103,.030,.023,.014,0x302724);
-    for(const z of [-.188,.155]){
-     const leg=new T.Group();leg.position.set(side*.078,.18,z);model.add(leg);
-     box(leg,0,-.074,0,.057,.16,.067,skin);legs.push(leg);
-    }
-   }
-   box(model,0,.245,-.025,dog?.237:.19,dog?.24:.18,dog?.47:.39,skin);
-   box(model,0,.268,.155,.19,.049,.066,0x63a9a8);
-   const tail=box(model,0,.282,-.30,.052,.055,dog?.22:.30,skin);tail.rotation.x=dog?.28:.81;
-   this.feet.push(legs);this.petModels.push(model);this.root.add(model);
+  for(const kind of ['cat','dog'] as const){
+   const art=new AnimalArt(kind);this.animals.push(art);
+   this.petModels.push(art.root);this.root.add(art.root);
   }
  }
  update(dt:number,notify:(title:string,body:string)=>void,expanded=false){
@@ -78,7 +63,7 @@ export class PetRescue {
   if(this.remaining<=0){
    this.close();notify('Tier weitergezogen','Die Suche ist vorbei. Es wird wieder eine Gelegenheit geben.');return;
   }
-  if(this.carrying)return;
+  if(this.carrying){this.animals[this.kind==='Katze'?0:1].pose('idle',this.age*.7);return;}
   this.pose();
  }
  private walk(dt:number){
@@ -133,7 +118,7 @@ export class PetRescue {
   this.root.position.set(x+dx,.006,z+dz);
   this.root.rotation.y=Math.atan2(Math.cos(t)*.74,-Math.sin(t*.82)*.395);
   const idx=this.kind==='Katze'?0:1;
-  this.feet[idx].forEach((leg,i)=>leg.rotation.x=Math.sin(this.age*8+(i%2===i%3?0:Math.PI))*.24);
+  this.animals[idx].pose('walk',this.age*1.65);
   this.target.copy(this.root.position).add(new T.Vector3(0,.29,0));
  }
  canRescue(position:T.Vector3,look:T.Vector3){
@@ -174,6 +159,7 @@ export class PetRescue {
  pickup(){
   if(!this.active||this.carrying)return;
   this.carrying=true;this.remaining=90;
+  this.animals[this.kind==='Katze'?0:1].pose('idle',0);
   this.camera.add(this.root);this.root.scale.setScalar(.68);
   this.root.position.set(.15,-.46,-.78);this.root.rotation.y=-.98;
   this.target.copy(this.owner.position);this.target.y=1.17;
@@ -187,6 +173,7 @@ export class PetRescue {
   this.carrying=false;this.owner.visible=false;
   this.scene.add(this.root);this.root.scale.setScalar(1);
   this.active=false;this.root.visible=false;this.remaining=0;
+  for(const animal of this.animals)animal.dispose();
   this.timer=115+Math.random()*105;
  }
 }
