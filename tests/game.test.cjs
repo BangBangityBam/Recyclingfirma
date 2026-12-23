@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -125,6 +125,27 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,mediaElements,byId,tick,advanceEvent:ms=>{eventTime+=ms;},face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--park-fleet'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;
+  const v=g.parkTest,parked=()=>v.parkedFleet.filter(e=>e.vehicle.model.visible);
+  assert.equal(parked().length,3);assert(!parked().some(e=>e.type==='van'));
+  for(const e of parked()){const p=e.vehicle.model.position;assert(!g.obstacles.allows(p.x,p.z,.1));}
+  const d=v.PARK_VEHICLE_PAD,p=v.PARK_FLEET_PANEL;
+  assert(v.roadFleet.restore({type:'van',x:d.x,z:d.z,yaw:0,cargo:null},v.roadStrict));g.fitObstacles();
+  g.pos.set(p.x,0,p.z+1.65);r.face(p.x,1.44,p.z);r.byId('action').onclick();assert(r.byId('jobMenu').open);
+  const flatten=e=>[e,...(e.children??[]).flatMap(flatten)];
+  const business=flatten(r.byId('customerJobs')).find(e=>e.tag==='button'&&e.textContent==='Unternehmen');assert(business);business.onclick();
+  const switchTruck=flatten(r.byId('customerJobs')).find(e=>e.tag==='button'&&e.textContent==='Lkw einsetzen');assert(switchTruck&&!switchTruck.disabled);switchTruck.onclick();
+  assert.equal(v.roadFleet.type,'truck');assert.equal(v.roadFleet.pose.x,d.x);assert.equal(v.roadFleet.pose.z,d.z);assert.equal(parked().length,3);assert(!parked().some(e=>e.type==='truck'));assert(parked().some(e=>e.type==='van'));
+  r.byId('jobBack').onclick();g.persist();
+  const rr=await boot(store,()=>.43,'?playtest=1',true),gg=rr.runtime,w=gg.parkTest;
+  assert.equal(w.roadFleet.type,'truck');assert.equal(w.roadFleet.pose.x,d.x);assert.equal(w.parkedFleet.filter(e=>e.vehicle.model.visible).length,3);
+  assert(!w.parkedFleet.find(e=>e.type==='truck').vehicle.model.visible);
+  gg.pos.set(0,0,4);assert(!w.roadSelect('van'));
+  const normal=await boot(new Map(),()=>.43,'',true);assert(!normal.runtime.parkTest.parkedFleet.some(e=>e.vehicle.model.visible));
+  console.log('PASS: actual new fleet selection UI, three physical inactive owned vehicles without duplicate active model, save/reload, no remote-switch exploit, lock in normal game');return;
+ }
  if(process.argv[2]==='--empire-campus'){
   releaseAudio();releaseLateSound();
   const storage=new Map(),r=await boot(storage,()=>.43,'?playtest=1',true),g=r.runtime;

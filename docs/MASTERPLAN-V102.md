@@ -19,6 +19,12 @@
 - Materialgewichte sind ausdrücklich Schätzwerte pro Spieleinheit. Auftragskarten zeigen Gewicht und untere Fahrtzeitschätzung. Keine doppelten Bestände oder Belohnungen und kein rückwirkend erfundener Altbestand.
 - Einzige gemeinsame Bestandsquelle für die vier vorhandenen Werkstätten; noch keine individuellen physischen Containertransporte zwischen den Hallen. Das ist nächster Ausbauschritt.
 
+## V102.2: zentraler Fuhrpark
+- Grundstücke 3 (Fuhrpark) und 4 (Parken) sind als weitere funktionale Standorte angebunden. Die vorhandenen vier Fahrzeugtypen werden als echte physische Modelle auf ihren Stellplätzen dargestellt; nur besessene, momentan nicht aktive Fahrzeuge sind dort sichtbar.
+- Der Fahrzeugwechsel am neuen Platz funktioniert nur bei anwesendem, leerem, geparktem Fahrzeug. Das alte Depot bleibt nutzbar. Nach dem Wechsel erscheint kein Duplikat des aktiven Fahrzeugs. Standort, ausgewählter Fahrzeugtyp, Ladung und Besitz bleiben gespeichert.
+- Fahrzeuge außerhalb des aktuellen Fuhrparks bleiben weiterhin durch das vorhandene RoadFleet-System gesteuert. Volle Flotten-Dispositionszustände, Sprit, Verschleiß und Reparatur sind noch offen, ebenso weitere Spezialfahrzeugtypen. Parkgebäude sind zunächst funktionale Außenpulte statt begehbare Innenwerkstätten.
+- Alle neuen Gebäudeflächen werden aus dem Grundstücksplan abgeleitet; Modelle abseits der Kamera sind nicht sichtbar und nicht gekaufte Fahrzeuge werden nicht erzeugt.
+
 ## Weiterentwicklung in festen Etappen (offen)
 1. Räumliche Abnahme des bestehenden Startbereichs und des modularen Parks, reale Fahr-/Fußwege und Ladeflächen, Spielstandmigration, FPS-Diagnose. Einheitliche Zonendaten für jede künftige Maschine (Fläche, Ein-/Ausgang, Zufahrt, Fußweg, Stellplätze). Keine zusätzlichen Maschinen an beliebigen Koordinaten.
 2. Warenannahme, LKW-Waage, Container- und Rohstofflager. Material-/Gewichtsledger vom Kundenauftrag bis zum Lager; getrennte physische und vereinfachte Fernsimulation. Freie Stellplätze, eindeutige Buchungen, kein Recyclingmaterial doppelt vergüten.

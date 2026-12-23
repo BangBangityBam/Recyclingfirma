@@ -18,7 +18,8 @@
     "test:graphics": "node tests/campus-buildings.test.cjs && node tests/game.test.cjs --sorter-grounding && node tests/game.test.cjs --vehicle-graphics && node tests/workshop-geometry.test.cjs && node tests/game.test.cjs --depot-console && node tests/game.test.cjs --helper-vehicle-clearance && node tests/game.test.cjs --helper-standard-parking",
     "test:animations": "node tests/game.test.cjs --vehicle-motion-art && node tests/game.test.cjs --round-machine-motion && node tests/warehouse-facades.test.cjs && node tests/workshop-geometry.test.cjs && node tests/crane-helper-animation.test.cjs && node tests/animal-animation.test.cjs && node tests/collector-owner-art.test.cjs && node tests/big-scrap-machines.test.cjs && node tests/outdoor-art.test.cjs && node tests/mini-sort-art.test.cjs && node tests/built-belt-art.test.cjs && node tests/game.test.cjs --built-belt-art && node tests/game.test.cjs --roof-feed-art && node tests/game.test.cjs --roof-mouth-batch && node tests/dock-status.test.cjs && node tests/game.test.cjs --dock-status && node tests/campus-storage.test.cjs && node tests/game.test.cjs --campus-storage",
     "test:layout": "node tests/empire-campus.test.cjs && node tests/campus-storage.test.cjs && node tests/campus-stability.test.cjs && node tests/game.test.cjs --empire-campus && node tests/game.test.cjs --campus-storage && node tests/game.test.cjs --station-approach",
-    "test:warehouse": "node tests/park-warehouse.test.cjs && node tests/park-warehouse-game.test.cjs && node tests/customer-dispatch-game.test.cjs"
+    "test:warehouse": "node tests/park-warehouse.test.cjs && node tests/park-warehouse-game.test.cjs && node tests/customer-dispatch-game.test.cjs",
+    "test:park-fleet": "node tests/game.test.cjs --park-fleet"
   },
   "keywords": [],
   "author": "",
