@@ -44,3 +44,58 @@ V100.23 collector robot effects: robot_drive is an original synthesized
 wheel/brushless-motor loop; robot_pickup and robot_drop combine original
 servo gestures with edits of the CC0 metal clicks already credited above.
 Deterministic generator: art/synthesize-robot-audio.py. Mono 24 kHz PCM.
+
+V100.24 additional soundtrack by Kevin MacLeod (incompetech.com).
+Source: artist-approved CC BY tracks from Free Music Archive. Each track was
+checked on its linked track page before download. Edits: background loudness
+normalization, 64 kb/s stereo MP3 (32 kHz), cue-based overlap crossfade.
+No compositions altered. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+Aces High — https://freemusicarchive.org/music/Kevin_MacLeod/Funk_Sampler/Aces_High/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Funk_Sampler/Kevin_MacLeod_-_01_-_Aces_High.mp3
+AcidJazz — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/AcidJazz_1430/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_AcidJazz.mp3
+As I Figure — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/As_I_Figure_1245/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_As_I_Figure.mp3
+Brightly Fancy — https://freemusicarchive.org/music/Kevin_MacLeod/Oddities/Brightly_Fancy/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Oddities/Kevin_MacLeod_-_Brightly_Fancy.mp3
+Cattails — https://freemusicarchive.org/music/Kevin_MacLeod/Contemporary_Sampler/Cattails/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Contemporary_Sampler/Kevin_MacLeod_-_Cattails.mp3
+DD Groove — https://freemusicarchive.org/music/Kevin_MacLeod/Blues_Sampler/DD_Groove/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Blues_Sampler/Kevin_MacLeod_-_04_-_DD_Groove.mp3
+Dances and Dames — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/Dances_and_Dames/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_Dances_and_Dames.mp3
+Dirt Rhodes — https://freemusicarchive.org/music/Kevin_MacLeod/Blues_Sampler/Dirt_Rhodes/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Blues_Sampler/Kevin_MacLeod_-_07_-_Dirt_Rhodes.mp3
+Eastminster — https://freemusicarchive.org/music/Kevin_MacLeod/Contemporary_Sampler/Eastminster/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Contemporary_Sampler/Kevin_MacLeod_-_Eastminster.mp3
+Faster Does It — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/Faster_Does_It_1271/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_Faster_Does_It.mp3
+Hustle — https://freemusicarchive.org/music/Kevin_MacLeod/Blues_Sampler/Hustle/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Blues_Sampler/Kevin_MacLeod_-_06_-_Hustle.mp3
+I Knew a Guy — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/I_Knew_a_Guy/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_I_Knew_a_Guy.mp3
+Night on the Docks - Sax — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/Night_on_the_Docks_-_Sax_1206/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_Night_on_the_Docks_-_Sax.mp3
+Off to Osaka — https://freemusicarchive.org/music/Kevin_MacLeod/Jazz_Sampler/Off_to_Osaka_1502/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Jazz_Sampler/Kevin_MacLeod_-_Off_to_Osaka.mp3
+Presenterator — https://freemusicarchive.org/music/Kevin_MacLeod/Funk_Sampler/Presenterator/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Funk_Sampler/Kevin_MacLeod_-_04_-_Presenterator.mp3
+Private Eye — https://freemusicarchive.org/music/Kevin_MacLeod/Funk_Sampler/Private_Eye/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Funk_Sampler/Kevin_MacLeod_-_02_-_Private_Eye.mp3
+Quasi Motion — https://freemusicarchive.org/music/Kevin_MacLeod/Global_Sampler/Quasi_Motion/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Global_Sampler/Kevin_MacLeod_-_Quasi_Motion.mp3
+Radio Martini — https://freemusicarchive.org/music/Kevin_MacLeod/Oddities/Radio_Martini/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Oddities/Kevin_MacLeod_-_Radio_Martini.mp3
+Rite of Passage — https://freemusicarchive.org/music/Kevin_MacLeod/Global_Sampler/Rite_of_Passage/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Global_Sampler/Kevin_MacLeod_-_Rite_of_Passage.mp3
+Slow Burn — https://freemusicarchive.org/music/Kevin_MacLeod/Blues_Sampler/Slow_Burn/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Kevin_MacLeod/Blues_Sampler/Kevin_MacLeod_-_08_-_Slow_Burn.mp3
+Soporific — https://freemusicarchive.org/music/Kevin_MacLeod/Contemporary_Sampler/Soporific/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Contemporary_Sampler/Kevin_MacLeod_-_Soporific.mp3
+Tikopia — https://freemusicarchive.org/music/Kevin_MacLeod/Global_Sampler/Tikopia/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Global_Sampler/Kevin_MacLeod_-_Tikopia.mp3
+Winner Winner — https://freemusicarchive.org/music/Kevin_MacLeod/Oddities/Winner_Winner/ (https://creativecommons.org/licenses/by/3.0/)
+Original MP3: https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Kevin_MacLeod/Oddities/Kevin_MacLeod_-_Winner_Winner.mp3
+
+V100.24 weather: rain and thunder are original deterministic synthesized
+ambient effects, no third-party recording used. See art/synthesize-weather.py.

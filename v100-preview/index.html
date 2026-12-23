@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Recyclinghalle</title><link rel="stylesheet" href="./game.css?v=451dde4bf79c11ee"><link rel="preload" href="./game.js?v=e50d70d9f2e547f6" as="script"></head>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Recyclinghalle</title><link rel="stylesheet" href="./game.css?v=490045e1308bad20"><link rel="preload" href="./game.js?v=68e997f73c7c6015" as="script"></head>
 <body><div id="startup">
  <section aria-labelledby="startupTitle"><small>RECYCLINGFIRMA</small><h1 id="startupTitle">Spiel wird geladen</h1>
  <p id="startupStatus" role="status">Spiel und 3D-Szene werden vorbereitet …</p>
@@ -37,7 +37,7 @@
 <div id="machineCarton" class="machineRow" hidden><div><strong id="machineCartonLabel">Karton-Automatik</strong><small id="machineCartonDetail"></small></div><button type="button" id="machineCartonSwitch" aria-labelledby="machineCartonLabel" aria-describedby="machineCartonDetail" aria-pressed="false">Aus</button></div>
 <div id="machineCollector" class="machineRow" hidden><div><strong id="machineCollectorLabel">Kleinteile-Sammler</strong><small id="machineCollectorDetail"></small></div><button type="button" id="machineCollectorSwitch" aria-labelledby="machineCollectorLabel" aria-describedby="machineCollectorDetail" aria-pressed="false">Aus</button></div>
 </details><div id="upgrades"></div></section></dialog>
-<dialog id="achievements"><section><h2>Erfolge</h2><p>Einmal „Abholen“ reicht für alle freigeschalteten Belohnungen.</p><div id="achievementGraph" hidden></div><div id="achievementList"></div><button id="achievementBack">Zurück</button></section></dialog><dialog id="rewardReceipt" aria-labelledby="rewardCount"><section><h2 id="rewardCount">Belohnungen erhalten</h2><p>Wähle eine Belohnung für Details.</p><div id="rewardCards"></div><div class="rewardDetails" aria-live="polite"><strong id="rewardDetailTitle"></strong><p id="rewardDetailBody"></p></div><button id="rewardReceiptClose">Schließen</button></section></dialog><dialog id="jobMenu"><section><h2>Recyclingaufträge</h2><p id="jobBoardStatus"></p><div id="jobs"></div><div id="jobConfirm" hidden><p>Nur der Auftragsfortschritt geht verloren. Geld und Material bleiben erhalten.</p><button id="jobKeep">Auftrag behalten</button> <button id="jobCancelConfirm">Abbruch bestätigen</button></div><button id="jobCancel" hidden>Auftrag abbrechen</button> <button id="jobBack">Zurück</button></section></dialog><dialog id="works" aria-labelledby="workTitle"><header><h2 id="workTitle">Fertigung</h2><b id="worksCash"></b><button id="workClose">Zurück</button></header>
+<dialog id="achievements"><section><h2>Erfolge</h2><p>Einmal „Abholen“ reicht für alle freigeschalteten Belohnungen.</p><div id="achievementGraph" hidden></div><div id="achievementList"></div><button id="achievementBack">Zurück</button></section></dialog><dialog id="rewardReceipt" aria-labelledby="rewardCount"><section><h2 id="rewardCount">Belohnungen erhalten</h2><p>Wähle eine Belohnung für Details.</p><div id="rewardCards"></div><div class="rewardDetails" aria-live="polite"><strong id="rewardDetailTitle"></strong><p id="rewardDetailBody"></p></div><button id="rewardReceiptClose">Schließen</button></section></dialog><dialog id="jobMenu"><section><h2>Recyclingaufträge</h2><p id="jobBoardStatus"></p><div id="jobs"></div><div id="jobConfirm" hidden><p>Nur der Auftragsfortschritt geht verloren. Geld und Material bleiben erhalten.</p><button id="jobKeep">Auftrag behalten</button> <button id="jobCancelConfirm">Abbruch bestätigen</button></div><button id="jobCancel" hidden>Auftrag abbrechen</button> <button id="jobBack">Zurück</button></section></dialog><dialog id="works" aria-labelledby="workTitle"><header><h2 id="workTitle">Fertigung</h2><b id="worksCash"></b><button id="workStationUpgrades" hidden>Standort-Upgrades</button><button id="workClose">Zurück</button></header>
 <div class="stageGoals" id="workStage"></div><div class="orderStrip"><div id="worksOrder"></div><button id="ship"></button></div><div id="worksStock"></div><div id="worksGrid"></div>
 <footer><strong id="worksSales"></strong><button id="dispatch"></button></footer>
 <div id="park"><svg viewBox="0 0 150 96" aria-hidden="true"><rect width="150" height="96" rx="12" fill="#70dcff"/><path d="M0 60L40 32 81 68 128 28 150 50V96H0" fill="#449ba9"/><path d="M0 76Q48 55 100 74L150 65V96H0" fill="#52cb84"/><g id="mills"></g></svg><div><h3 id="parkTitle"></h3><div id="parkCost"></div></div><button id="buildWind"></button></div>
@@ -65,13 +65,36 @@
 <label for="musicSetting">Musiklautstärke <output id="musicNumber">20 %</output></label><input id="musicSetting" type="range" min="0" max="100" value="20">
 <label for="musicTrackSetting">Hintergrundmusik</label>
 <select id="musicTrackSetting" aria-describedby="musicTrackInfo">
-<option value="backed-vibes">Backed Vibes · Jazz</option>
 <option value="bossa-antigua">Bossa Antigua · Bossa Nova</option>
+<option value="backed-vibes">Backed Vibes · Jazz</option>
 <option value="lobby-time">Lobby Time · Lounge-Jazz</option>
 <option value="funkorama">Funkorama · Funk</option>
-<option value="rotation">Alle Titel der Reihe nach</option>
+<option value="aces-high">Aces High · Funk</option>
+<option value="acidjazz">AcidJazz · Acid Jazz</option>
+<option value="as-i-figure">As I Figure · Latin</option>
+<option value="brightly-fancy">Brightly Fancy · Swing</option>
+<option value="cattails">Cattails · Acoustic</option>
+<option value="dd-groove">DD Groove · Groove</option>
+<option value="dances-and-dames">Dances and Dames · Jazz</option>
+<option value="dirt-rhodes">Dirt Rhodes · Blues</option>
+<option value="eastminster">Eastminster · Easy Listening</option>
+<option value="faster-does-it">Faster Does It · Jazz</option>
+<option value="hustle">Hustle · Funk</option>
+<option value="i-knew-a-guy">I Knew a Guy · Jazz</option>
+<option value="night-on-the-docks-sax">Night on the Docks - Sax · Lounge-Jazz</option>
+<option value="off-to-osaka">Off to Osaka · Jazz</option>
+<option value="presenterator">Presenterator · Funk</option>
+<option value="private-eye">Private Eye · Funk</option>
+<option value="quasi-motion">Quasi Motion · Latin</option>
+<option value="radio-martini">Radio Martini · Lounge</option>
+<option value="rite-of-passage">Rite of Passage · World</option>
+<option value="slow-burn">Slow Burn · Blues</option>
+<option value="soporific">Soporific · Easy Listening</option>
+<option value="tikopia">Tikopia · World</option>
+<option value="winner-winner">Winner Winner · Groove</option>
+<option value="rotation">Alle Titel · fortlaufend</option>
 </select>
-<div id="musicTrackInfo" class="musicTrackInfo">Titel: <span id="currentMusic">Backed Vibes</span><br>Musik: Kevin MacLeod · <a href="./audio/AUDIO-CREDITS.txt" target="_blank" rel="noopener">Quellen &amp; Lizenz (CC BY 4.0)</a></div>
+<div id="musicTrackInfo" class="musicTrackInfo">Titel: <span id="currentMusic">Bossa Antigua</span><br>Musik: Kevin MacLeod · automatische Reihenfolge mit Übergängen · <a href="./audio/AUDIO-CREDITS.txt" target="_blank" rel="noopener">Quellen &amp; Lizenzen (CC BY 3.0 / 4.0)</a></div>
 <label for="lookSetting">Blickempfindlichkeit <output id="lookNumber">100 %</output></label><input id="lookSetting" type="range" min="35" max="185" step="5" value="100">
 <label class="checkRow"><input id="toggleSprint" type="checkbox"> Sprint umschalten statt halten</label>
 <label class="checkRow"><input id="bobSetting" type="checkbox" checked> Kamerawippen beim Laufen</label>
@@ -101,7 +124,7 @@
  <div id="miniResult" hidden><strong id="miniResultTitle"></strong><p id="miniResultDetail"></p><div class="miniResultButtons"><button id="miniAgain">Nochmal</button><button id="miniFast" hidden>Schnelles Band</button></div></div>
  <div id="miniFooter"><button id="miniExit">Zurück zum Hof</button><span class="miniKey">1–6 sortieren · Esc zurück</span></div>
 </section><div id="toolHotbar" hidden></div>
-<dialog id="quickMenu" aria-label="Schnellmenü"><section><h2>Übersicht</h2><p>Dein Betrieb, Werkzeuge und Fortschritt.</p><nav class="menuButtons"><button id="quickAchievements">Erfolge</button><button id="quickInventory">Inventar</button><button id="quickClose">Zurück</button></nav></section></dialog>
-<dialog id="inventoryDialog" aria-label="Inventar"></dialog>
+<dialog id="quickMenu" aria-label="Schnellmenü"><section><h2>Übersicht</h2><p>Dein Betrieb, Werkzeuge und Fortschritt.</p><nav class="menuButtons"><button id="quickAchievements">Erfolge</button><button id="quickInventory">Inventar</button><button id="quickCraft">Crafting (C)</button><button id="quickClose">Zurück</button></nav></section></dialog>
+<dialog id="inventoryDialog" aria-label="Inventar"></dialog><dialog id="craftDialog" aria-label="Crafting"><section><h2>Crafting</h2><p>Rezepte, Material und Herstellungsort. An der Werkbank gesammelte Teile abgeben; Förderbandmodule im Bandbau setzen.</p><div id="craftRecipes"></div><button id="craftBack">Zurück</button></section></dialog>
 <dialog id="tabletOverview" aria-label="Maschinenübersicht"><section><header><h2>Betriebs-Tablet</h2><p>Maschinenübersicht · Nur Anzeige, Upgrades am Bildschirm.</p></header><div id="tabletMachineList"></div><button id="tabletOverviewClose">Zurück</button></section></dialog>
-<div id="quickControls"><button hidden id="vehicleCamera" title="V · Kamera wechseln">Kamera: Kabine</button><button hidden id="quickMenuButton" title="Übersicht (Q)">Übersicht</button><button hidden id="workButton" title="Fertigung (G)">Werk</button><button id="planButton" hidden title="Hofplan (M)">Hofplan</button><button id="pauseButton" hidden>Menü</button><button id="mute" aria-label="Ton umschalten" title="Ton umschalten">Ton an</button></div></main><script defer src="./boot.js?v=d16bfa7ecee758c0"></script></body></html>
+<div id="quickControls"><button hidden id="vehicleCamera" title="V · Kamera wechseln">Kamera: Kabine</button><button hidden id="quickMenuButton" title="Übersicht (Q)">Übersicht</button><button hidden id="craftButton" title="Crafting (C)">Crafting</button><button hidden id="workButton" title="Fertigung (G)">Werk</button><button id="planButton" hidden title="Hofplan (M)">Hofplan</button><button id="pauseButton" hidden>Menü</button><button id="mute" aria-label="Ton umschalten" title="Ton umschalten">Ton an</button></div></main><script defer src="./boot.js?v=798dcbefea4c7ed8"></script></body></html>
