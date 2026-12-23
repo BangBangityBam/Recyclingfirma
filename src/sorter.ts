@@ -4,6 +4,10 @@ import type {Material} from './intake';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Cargo={material:Material,volume:number,mesh:T.Object3D};
 export const BELT_IN=new T.Vector3(4.56,.88,-8.68);
+// Straight outlet ends outside even the largest press casing. A separate,
+// adjustable transfer chute bridges the space to its rear opening.
+export const METAL_OUTLET_Z=-7.57;
+export const pressBack=(tier:number)=>-6.2-(1.56+tier*.36)*.48-.09;
 export class Sorter<S extends Cargo>{
  readonly root=new T.Group();
  readonly queue:{item:S,t:number}[]=[];
@@ -17,8 +21,11 @@ export class Sorter<S extends Cargo>{
  private vane=new T.Group();
  private lamp;
  private readonly outPaths:Record<'metal'|'paper',T.CurvePath<T.Vector3>>;
+ readonly metalChute=new T.Group();
+ private pressTier=-1;
+ private readonly shape:Shape;
  constructor(scene:T.Scene,box:Shape){
-  scene.add(this.root);this.root.visible=false;
+  scene.add(this.root);this.root.name='Sortierband · Rollenstrecke';this.root.visible=false;this.shape=box;
   const color=0x667b98;
   const path=(raw:number[][])=>{
    const out=new T.CurvePath<T.Vector3>();
@@ -37,8 +44,8 @@ export class Sorter<S extends Cargo>{
    return out;
   };
   this.outPaths={
-   metal:path([[BELT_IN.x,BELT_IN.y,BELT_IN.z],[1.15,1,-8.68],[.95,1,-7.78],[.44,.98,-6.93]]),
-   paper:path([[1.15,1,-8.68],[-3.65,1,-8.68],[-4.3,.9,-6.82]])
+   metal:path([[BELT_IN.x,BELT_IN.y,BELT_IN.z],[1.15,1,-8.68],[.48,1,-8.24],[0,1,-8.12],[0,.99,METAL_OUTLET_Z]]),
+   paper:path([[1.15,1,-8.68],[-3.65,1,-8.68],[-4.3,1,-8.03],[-4.3,.90,-6.82]])
   };
   for(const side of [-1,1])box(this.root,1.84,1.34,-8.68+side*.44,.145,.94,.14,color);
   box(this.root,1.84,1.83,-8.68,.24,.18,1.08,0x243951);
@@ -49,6 +56,19 @@ export class Sorter<S extends Cargo>{
   box(this.vane,-.26,-.04,0,.66,.12,.12,0xffae1e);
   for(const side of [-1,1])box(this.vane,-.505,-.04,side*.08,.25,.125,.07,0xffae1e).rotation.y=side*.79;
   box(this.root,BELT_IN.x,.45,BELT_IN.z,.89,.77,.98,color);
+  // Short fixed paper transfer lip, clear of the rear box wall.
+  box(this.root,-4.3,.78,-6.66,.78,.12,.20,0x344f63);
+  this.root.add(this.metalChute);this.metalChute.name='Metall · Übergabeschacht';
+  this.fitPress(0);
+ }
+ // The conveyor never penetrates the casing when the machine expands.
+ fitPress(tier:number){
+  if(tier===this.pressTier)return;this.pressTier=tier;this.metalChute.clear();
+  const start=METAL_OUTLET_Z+.06,end=pressBack(tier)-.015;
+  const length=end-start,center=(start+end)/2;
+  if(length<=0)return;
+  this.shape(this.metalChute,0,.86,center,1.02,.16,length,0x264658);
+  for(const side of [-1,1])this.shape(this.metalChute,side*.49,.97,center,.055,.16,length,0xe6aa48);
  }
  get volume(){return this.queue.reduce((sum,e)=>sum+e.item.volume,0);}
  load(item:S){

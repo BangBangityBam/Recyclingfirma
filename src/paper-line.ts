@@ -30,6 +30,12 @@ export class PaperLine<TItem extends Parcel>{
    box(this.root,x-2.48,.87,z+side*.46,.23,.55,.11,0x254865);
    box(this.root,x-2.48,1.11,z+side*.46,.29,.12,.15,0xffb423);
   }
+  // The powered compactor drum is intentional and now has a recognisable
+  // safety frame, motor cabinet and a clean open feed beneath.
+  box(this.root,x-2.48,1.34,z,.48,.13,1.02,0x254865);
+  for(const side of [-1,1])box(this.root,x-2.48,1.05,z+side*.445,.46,.50,.07,0x385f80);
+  box(this.root,x-2.48,.77,z+.525,.27,.13,.14,0xffb423);
+  this.root.name='Karton · Walzenpresse und Ausgabeband';
   this.root.add(this.drum);this.drum.position.set(x-2.48,1.08,z);
   const cylinder=new T.Mesh(new T.CylinderGeometry(.17,.17,.80,16),new T.MeshLambertMaterial({color:0x82a6bb}));
   cylinder.rotation.x=Math.PI/2;this.drum.add(cylinder);

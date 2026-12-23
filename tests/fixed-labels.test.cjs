@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const esbuild=require('esbuild');
+const THREE=require('three');
+const entry=esbuild.buildSync({entryPoints:['src/station-nameplate.ts'],bundle:true,external:['three'],platform:'node',format:'cjs',write:false}).outputFiles[0].text;
+let painted=0;
+const c={fillRect(){},fillText(){painted++;}};
+const mod={exports:{}};
+vm.runInNewContext(entry,{module:mod,exports:mod.exports,require,document:{createElement(){return {getContext(){return c}}}}});
+const group=new THREE.Group();group.position.set(1,0,2);
+const first=mod.exports.fixedNameplate(group,'METALL',0,1,0,1,.2,Math.PI/2);
+const flat=mod.exports.fixedNameplate(group,'STAHL',1,.08,1,1,.3,0,true);
+assert.equal(group.children.length,2);assert.equal(painted,2);
+assert.equal(first.name,'Festes Schild · METALL');assert.equal(first.userData.display.width,512);
+assert(!first.material.transparent);assert(first.material.depthTest&&first.material.depthWrite);
+const initial=first.getWorldPosition(new THREE.Vector3()).clone(),rot=first.getWorldQuaternion(new THREE.Quaternion()).clone();
+const camera=new THREE.PerspectiveCamera();
+for(let i=0;i<60;i++){camera.position.set(i/4,2,i/3);camera.lookAt(1,1,2);group.updateMatrixWorld(true);}
+assert(first.getWorldPosition(new THREE.Vector3()).equals(initial));assert(first.getWorldQuaternion(new THREE.Quaternion()).equals(rot));
+assert(Math.abs(new THREE.Vector3(0,0,1).applyQuaternion(flat.quaternion).y-1)<1e-8);
+assert.equal(painted,2);
+const html=fs.readFileSync('dist/index.html','utf8'),src=fs.readFileSync('src/game.ts','utf8');
+assert(!html.includes('stationSign'));assert(!html.includes('yardBeacon'));assert(!src.includes('drawSigns('));
+assert(html.includes('yardGuide')&&html.includes('focusLabel'));assert(src.includes('refreshMeters()'));
+console.log('PASS: fixed signs are static 3D meshes, visible via canvas fallback, terrain oriented; projected machine labels removed, HUD routing and gauges retained.');

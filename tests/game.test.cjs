@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+  showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -23,7 +23,7 @@ globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerin
   state:()=>({chutePending,held,mag,load,volume,cycle,now,tool,active,running}), prefs, intake,cart,sorter,pets,yardArrival,sprint,utility,receiveInCart, shipCart,spawn,paperLine,depositPaper,deposit,
   aim:(direction,newPitch)=>{yaw=direction;pitch=newPitch;},
   tap:(code)=>{interact();},
-  buy:renderShop, openShop, openAchievements
+  buy:renderShop, openShop, openAchievements, paused, cameraYaw:()=>yaw, aimFirstTerminal:()=>{const t=terminals[0],dir=V(0,0,1).applyQuaternion(t.face.getWorldQuaternion(new T.Quaternion()));pos.copy(t.center).addScaledVector(dir,1.55);pos.y=0;camera.position.copy(pos).add(V(0,1.66,0));camera.lookAt(t.center);camera.updateMatrixWorld();return aimTerminal()===t;}
 };`;
 const bundle=esbuild.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src',loader:'ts'},bundle:true,write:false,platform:'browser'}).outputFiles[0].text;
 const mock=new Proxy({}, {get(){return ()=>{};},set(){return true;}});
@@ -84,18 +84,152 @@ function point(x,y,z) {
 function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}});events.get('keyup')({code});}
 (async()=>{
  const campaign=process.argv[2]==='--campaign';
- const boot=async (storage, random=Math.random, search=context.location.search)=>{
+ const boot=async (storage, random=Math.random, search=context.location.search,desktop=false)=>{
   const dom=new Map(), queue=[], inputEvents=new Map();
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));dom.set(id,e);}return dom.get(id);};
   const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
+  const lockCalls=[],docEvents=new Map(),pendingEvents=[];
+  if(desktop){
+   sandbox.matchMedia=()=>({matches:false});sandbox.innerWidth=1280;sandbox.innerHeight=720;
+   sandbox.document.addEventListener=(name,fn)=>docEvents.set(name,fn);
+   sandbox.document.exitPointerLock=()=>{if(sandbox.document.pointerLockElement){sandbox.document.pointerLockElement=null;pendingEvents.push('pointerlockchange');}};
+   byId('view').requestPointerLock=()=>{lockCalls.push(Array.from(dom.entries()).filter(([id,e])=>e.open).map(([id])=>id));sandbox.document.pointerLockElement=byId('view');pendingEvents.push('pointerlockchange');return Promise.resolve();};
+  }
+  const flushLock=()=>{while(pendingEvents.length){docEvents.get(pendingEvents.shift())?.();}};
   vm.runInNewContext(bundle,sandbox);
   let time=performance.now()+2;
   const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,byId,tick,face,key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
+  return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--pointer-lock-resume'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  const click=id=>run.byId(id).onclick();
+  const resume=(old)=>{assert.equal(run.lockCalls.length,old+1);assert.equal(run.document.pointerLockElement,run.byId('view'));assert.equal(run.lockCalls.at(-1).length,0);run.flushLock();assert(!g.paused());const y=g.cameraYaw();run.mouse(15);assert.notEqual(g.cameraYaw(),y);};
+  run.flushLock();assert.equal(run.lockCalls.length,1);
+  assert(g.aimFirstTerminal());g.openShop();assert(run.byId('shop').open);assert.equal(run.document.pointerLockElement,null);
+  let old=run.lockCalls.length;click('close');resume(old);
+  click('pauseButton');run.flushLock();assert(run.byId('pause').open);
+  run.byId('settings').showModal();old=run.lockCalls.length;click('settingsBack');assert.equal(run.lockCalls.length,old);assert(run.byId('pause').open);
+  click('resume');resume(old);
+  run.key('KeyQ');assert(run.byId('quickMenu').open);old=run.lockCalls.length;
+  click('quickAchievements');assert.equal(run.lockCalls.length,old);assert(run.byId('achievements').open);
+  click('achievementBack');resume(old);
+  for(const [open,close] of [['planButton','closePlan']]){
+   click(open);old=run.lockCalls.length;click(close);resume(old);
+  }
+  run.byId('works').showModal();run.document.exitPointerLock();run.flushLock();old=run.lockCalls.length;click('workClose');resume(old);
+  run.key('KeyQ');old=run.lockCalls.length;run.byId('quickMenu').fire('cancel');resume(old);
+  click('pauseButton');old=run.lockCalls.length;click('toMenu');assert.equal(run.lockCalls.length,old);assert(!run.byId('overlay').hidden);
+  run.byId('settings').showModal();click('settingsBack');assert.equal(run.lockCalls.length,old);
+  const touch=await boot(new Map(),()=>.43,'?playtest=1&touch=1',true);assert.equal(touch.lockCalls.length,0);touch.byId('works').showModal();touch.byId('workClose').onclick();assert.equal(touch.lockCalls.length,0);
+  console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, touch never captures');
+  return;
+ }
+ if(process.argv[2]==='--hand-motion'){
+  releaseAudio();releaseLateSound();
+  const prepare=async(search)=>{
+   const run=await boot(new Map(),()=>.43,search,search===''),g=run.runtime;run.flushLock();
+   run.tick(10);g.rats.timer=1000;
+   assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+   for(const item of g.items)if(item.mode==='loose'){item.gone=true;item.mesh.visible=false;}
+   g.pos.set(-20,0,4);
+   const a=g.spawn(1,-20,2.5,.15),b=g.spawn(1,-19.4,2.5,.15);
+   run.tick(12);return {run,g,a,b};
+  };
+  const {run,g,a,b}=await prepare('');
+  const click=(side)=>run.byId('view').onpointerdown({pointerType:'mouse',button:side*2,preventDefault(){}});
+  const aim=(item)=>run.face(item.mesh.position.x,item.mesh.position.y,item.mesh.position.z);
+  const rests=g.gloves.map(arm=>arm.position.clone());aim(a);
+  assert.equal(g.aimHand()?.scrap,a);
+  click(0);assert.equal(a.mode,'hand');assert.equal(a.hand,0);
+  run.tick(5);assert(g.gloves[0].position.distanceTo(rests[0])>.06);
+  assert(g.gloves[1].position.distanceTo(rests[1])<.001);
+  assert(g.armSleeves[0].visible);
+  assert(g.gloveFingers[0].rotation.x<0);
+  // While the left arm is still moving, grab a different exact part with the right.
+  aim(b);assert.equal(g.aimHand()?.scrap,b);click(1);
+  assert.equal(b.mode,'hand');assert.equal(b.hand,1);assert.equal(g.state().held.length,2);
+  run.tick(4);assert(g.gloves[1].position.distanceTo(rests[1])>.06);
+  assert(g.handActions[0]&&g.handActions[1]);
+  assert(g.gloves[0].position.distanceTo(rests[0])>.06);
+  // Return each hand independently to the original carry posture.
+  run.tick(26);
+  for(const [i,item] of [a,b].entries()){
+   assert(g.gloves[i].position.distanceTo(rests[i])<.001);
+   assert(!g.armSleeves[i].visible);
+   assert(item.mesh.position.distanceTo(item.body.position)<.001);
+  }
+  // Drop is immediate, and only the arm whose slot released animates.
+  g.aim(0,-.72);run.tick(2);click(0);
+  assert.equal(a.mode,'loose');assert.equal(b.mode,'hand');assert.equal(g.state().held.length,1);
+  run.tick(5);assert.equal(g.handActions[0]?.kind,'put');
+  assert(g.gloves[0].position.distanceTo(rests[0])>.06);
+  assert(g.gloves[1].position.distanceTo(rests[1])<.001);
+  run.tick(22);assert(g.gloves[0].position.distanceTo(rests[0])<.001);
+  // A station accepts the piece immediately but the free hand still finishes
+  // the put gesture. The right-hand lever reach is not replaced by the new one.
+  g.pos.set(0,0,-3.75);run.face(0,.9,-6.2);click(1);
+  assert.equal(b.mode,'inbin');assert.equal(g.state().held.length,0);
+  run.tick(5);assert.equal(g.handActions[1]?.kind,'put');
+  run.tick(24);
+  const leverArm=g.controls[0].getObjectByName('Schalthebel');
+  const grip=leverArm.localToWorld(new g.T.Vector3(0,.49,0));
+  run.face(grip.x,grip.y,grip.z);assert.equal(g.gripAimed(),g.controls[0]);
+  click(0);run.tick(8);
+  assert(g.gloves[1].position.distanceTo(rests[1])>.06);
+  assert(!g.handActions[1]);assert(leverArm.rotation.x>.28);
+  run.tick(36);assert(g.gloves[1].position.distanceTo(rests[1])<.001);
+  // Mobile invokes exactly the same ownership and animation path.
+  const m=await prepare('?touch=1');m.run.face(m.a.mesh.position.x,m.a.mesh.position.y,m.a.mesh.position.z);
+  assert.equal(m.g.aimHand()?.scrap,m.a);
+  m.run.byId('rightHand').onclick();assert.equal(m.a.mode,'hand');assert.equal(m.a.hand,1);
+  m.run.tick(5);assert.equal(m.g.handActions[1]?.kind,'grab');
+  m.run.byId('rightHand').onclick();assert.equal(m.a.mode,'loose');
+  m.run.tick(5);assert.equal(m.g.handActions[1]?.kind,'put');
+  assert.equal(m.g.state().held.length,0);
+  console.log('PASS: exact mouse pickup, independent two-arm reach and return, immediate per-hand drop and station deposit, legacy lever reach, mobile rapid interruption with no duplicate');
+  return;
+ }
+ if(process.argv[2]==='--machine-geometry'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),m=run.runtime;
+  const bb=(o)=>new m.T.Box3().setFromObject(o);
+  const sort=m.sorter.root;
+  for(let tier=0;tier<3;tier++){
+   m.save.size=tier;
+   m.showHopper();m.fitObstacles();m.scene.updateMatrixWorld(true);
+   const back=m.pressBack(tier),chute=bb(m.sorter.metalChute);
+   assert(chute.max.z<back&&back-chute.max.z<.025,'separated transfer chute at tier '+tier);
+   assert(Math.abs(chute.min.z-(m.METAL_OUTLET_Z+.06))<.001);
+   const straightFrame=sort.children.find(c=>c.type==='Group'&&Math.abs(c.position.x)<.001&&Math.abs(c.position.z-(-8.12+m.METAL_OUTLET_Z)/2)<.001);
+   assert(straightFrame,'metal outlet roller module missing');
+   assert(bb(straightFrame).max.z<back,'roller frame crosses press tier '+tier);
+   const y=1.1,z=back+.09;
+   const rearBlockers=[];
+   m.press.traverse(o=>{if(o.type!=='Mesh')return;const b=bb(o);
+    if(b.min.x<0&&b.max.x>0&&b.min.y<y&&b.max.y>y&&b.min.z<z&&b.max.z>z)rearBlockers.push(o);
+   });
+   assert.equal(rearBlockers.length,0,'rear intake is obstructed');
+  }
+  for(const key of ['Kenney Factory Kit / scanner-high','Kenney Factory Kit / machine-window-bar','Kenney Factory Kit / screen-hanging-wide'])
+   assert(!m.scene.getObjectByName('Starthalle · Kenney').getObjectByName(key),'unrelated decor remains: '+key);
+  const carton=m.scene.getObjectByName('Kartonstation');assert(carton);
+  const paperBlockers=[];carton.traverse(o=>{if(o.type!=='Mesh')return;const b=bb(o);
+   if(b.min.x<-5.01&&b.max.x>-5.01&&b.min.y<.74&&b.max.y>.74&&b.min.z<-5.95&&b.max.z>-5.95)paperBlockers.push(o);
+  });
+  assert.equal(paperBlockers.length,0,'carton side opening crosses belt load height');
+  m.save.auto=0;
+  const metal=m.spawn(0,4.56,-8.68,1),paper=m.spawn(5,4.56,-8.68,1);
+  assert(m.loadSorter(metal)&&m.loadSorter(paper));run.tick(310);
+  assert(m.state().load.includes(metal)&&m.paperLine.load.includes(paper),'both sorter outlets still deliver');
+  assert.equal(m.sorter.volume,0);
+  console.log('PASS: three press widths, separated roller frame and adjustable receiver, unobstructed rear opening, removal of decorative ghost machines, live metal and carton sorting');
+  return;
+ }
  if(process.argv[2]==='--cart-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;

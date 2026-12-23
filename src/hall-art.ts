@@ -56,7 +56,7 @@ export function concrete(){
    c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
   }
   shade(0,-6.3,2.35,1.83);shade(-5.4,-6,3.8,1.46);
-  for(const x of [-7.4,-6,3.46])shade(x,-10,1.7,1.25);
+
  });
 }
 
