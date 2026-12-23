@@ -31,16 +31,13 @@ function meshes(group){
  return out;
 }
 let result=world(true);
-// Four formerly floating flag-pole supports in each of the three districts.
+// Decorative flagpoles were replaced by grounded utility pipe risers.
 for(let area=0;area<3;area++){
- const {s}=districts[area],{x,z,w,d}=s.lot;
- const m=meshes(result.groups[area]),midX=x+w/2,midZ=z+d/2;
- for(const side of [-1,1])for(const end of [-1,1]){
-  const p=m.find(p=>p.type==='CylinderGeometry'&&near(p.pos.x,midX+side*w*.2)&&near(p.pos.z,midZ+end*(d*.2-4))&&near(p.scale.x,.11));
-  assert(p,'pole exists');
-  assert(near(p.pos.y-p.scale.y/2,0),'pole rests on ground inside footprint');
-  assert(near(p.pos.y+p.scale.y/2,12),'attachment height unchanged');
- }
+ const {s}=districts[area],cols=[],ducts=[];
+ result.groups[area].traverse(o=>{if(o.name==='Fallrohr · '+s.code)cols.push(o);if(o.name==='Abluftleitung · '+s.code)ducts.push(o);});
+ assert.equal(cols.length,8);assert.equal(ducts.length,4);
+ for(const p of cols){const b=new Box3().setFromObject(p,true);assert(near(b.min.y,0));assert(b.max.y>12);}
+ for(const p of ducts){const b=new Box3().setFromObject(p,true);assert(b.min.y>12);}
 }
 // Check the actual finished geometry at x offsets where the old rectangular
 // fillers did not reach underneath either slope. Ray comes from outside
@@ -95,4 +92,4 @@ for(const stack of piles.values()){
   top=piece.pos.y+extent;
  }
 }
-console.log('PASS: 12 grounded roof flag supports, solid B gables both fronts/eaves, C bridge supports in both renderers, no stacked crate gaps, all 146 scrap pieces supported');
+console.log('PASS: grounded industrial pipe risers, solid B gables both fronts/eaves, C bridge supports in both renderers, no stacked crate gaps, all 146 scrap pieces supported');

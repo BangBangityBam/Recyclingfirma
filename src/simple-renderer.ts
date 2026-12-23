@@ -169,11 +169,11 @@ export class SimpleRenderer {
   if(realCanvas&&atmosphere&&!insideHall&&atmosphere.weather.daylight<.55){
    const lampOn=1-T.MathUtils.smoothstep(atmosphere.weather.daylight,0,.55);
    const visible=(o:T.Object3D)=>{for(let p:T.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
-   const lamps=(atmosphere.lamps as {pos:T.Vector3;area:number;parent:T.Object3D}[]).filter(l=>l.area>0&&visible(l.parent)).map(l=>({l,d:l.pos.distanceToSquared(eye)})).filter(v=>v.d<38*38).sort((a,b)=>a.d-b.d).slice(0,5);
-   for(const {l} of lamps)for(let j=0;j<5;j++){
+   const lamps=(atmosphere.lamps as {pos:T.Vector3;area:number;parent:T.Object3D}[]).filter(l=>l.area>0&&visible(l.parent)).map(l=>({l,d:l.pos.distanceToSquared(eye)})).filter(v=>v.d<38*38).sort((a,b)=>a.d-b.d);
+   for(const {l,d} of lamps)for(let j=0;j<5;j++){
     const radius=10.7-j*1.80,points:T.Vector3[]=[];
     for(let i=0;i<18;i++){const angle=i*Math.PI/9;points.push(new T.Vector3(l.pos.x+radius*Math.cos(angle),.012,l.pos.z+radius*.78*Math.sin(angle)).applyMatrix4(camera.matrixWorldInverse));}
-    const face=clip(points);if(face.length>=3)list.push({points:face,depth:distance(face),paint:'rgba(225,236,255,'+(.044*lampOn)+')',pass:.67,wire:false,noStroke:true});
+    const face=clip(points);if(face.length>=3)list.push({points:face,depth:distance(face),paint:'rgba(225,236,255,'+(.044*lampOn*(1-T.MathUtils.smoothstep(Math.sqrt(d),27,38))*atmosphere.lightStrength(l.area))+')',pass:.67,wire:false,noStroke:true});
    }
   }
   list.sort((a,b)=>a.pass-b.pass||b.depth-a.depth);

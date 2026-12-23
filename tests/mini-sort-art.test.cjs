@@ -41,10 +41,10 @@ assert.deepEqual(finish,[[20,true]],'score capped and single payout');mini.updat
 mini.close();const phase=mini.rollers[0].quaternion.clone();mini.update(.25);assert(phase.equals(mini.rollers[0].quaternion));
 const world=new T.Scene(),sorter=new Sorter(world,box);
 function cargo(material='metal'){const mesh=new T.Group();world.add(mesh);box(mesh,0,0,0,.28,.18,.28,0xffffff);return {mesh,material,volume:1};}
-for(let i=0;i<6;i++)assert(sorter.load(cargo()));
+for(let i=0;i<6;i++){const item=cargo();for(let j=0;j<100&&!sorter.canLoad(item);j++)sorter.update(.05,()=>false);assert(sorter.load(item));}
 sorter.update(.01,()=>false);world.updateMatrixWorld(true);
-const pending=sorter.queue.filter(e=>e.t<0).map(e=>new T.Box3().setFromObject(e.item.mesh,true));
-assert(pending.length>=4);for(let i=0;i<pending.length;i++)for(let j=i+1;j<pending.length;j++){
+const pending=sorter.queue.map(e=>new T.Box3().setFromObject(e.item.mesh,true));
+assert.equal(pending.length,6);for(let i=0;i<pending.length;i++)for(let j=i+1;j<pending.length;j++){
  const a=pending[i],b=pending[j];assert(['x','y','z'].some(k=>Math.min(a.max[k],b.max[k])-Math.max(a.min[k],b.min[k])<=.001),'queued parts overlap');
 }
 sorter.queue.length=0;const p=cargo('paper');sorter.load(p);sorter.queue[0].t=2.75;

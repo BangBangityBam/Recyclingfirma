@@ -152,7 +152,7 @@ export function paving(root:T.Group,s:Sector,islands:Rect[],docks:Dock[],webgl:b
   for(const p of docks){g.save();g.translate(p.x,p.z);g.rotate(p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0);g.fillStyle=white;g.font='bold 1.1px sans-serif';g.textAlign='center';g.fillText(p.label,0,3.04);g.restore();}
   for(const bay of storageZones.filter(b=>b.sector===s)){g.fillStyle=white;g.font='bold .24px sans-serif';g.textAlign='center';g.fillText(bay.id+' · '+bay.title,bay.x,bay.z-bay.d/2+.49,Math.min(bay.w-.18,2.6));}
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  mat=new T.MeshBasicMaterial({map});
+  mat=new T.MeshLambertMaterial({map,color:0xbfbfbf});
  }else mat=new T.MeshBasicMaterial({color:0xa4ada9});
  const ground=new T.Mesh(new T.PlaneGeometry(w,d),mat);ground.name='Bodenplan · '+s.code;
  ground.rotation.x=-Math.PI/2;ground.position.set(x+w/2,.006,z+d/2);

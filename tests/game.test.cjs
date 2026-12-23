@@ -214,6 +214,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const sleeves=get('Dachtrichter · oberer Materialschacht')[0].children;
   const slabs=get('Hallendecke · Ausschnitt');
   assertDisjointFaces([...sleeves.slice(0,4),...slabs],'ceiling sleeve');
+  const sturz=get('Hallenwand · Sturz');assert(sturz.length);for(const m of sturz)assert(bounds(m).max.y<=Math.min(...slabs.map(b=>bounds(b).min.y))+.00001,'fascia intersects roof slab');
+  assertDisjointFaces(get('Dachflansch'),'roof flange corners');
+  const leverBase=bounds(g.cartonAutoArt.root.children[0]),terminalBase=bounds(g.terminals.find(t=>t.name==='Kartonband').face.parent.children[0]);
+  assert(overlap(leverBase,terminalBase,'x')<=0||overlap(leverBase,terminalBase,'z')<=0,'carton auto lever base overlaps upgrade board');
   const shutters=g.roofFeedArt.shutters.map(s=>s.group);
   assertDisjointFaces(shutters,'roof shutter closed');
   const wall=get('Hallenwand West · Stoßkante')[0],original=g.phys.bodies.find(b=>Math.abs(b.position.x-wall.position.x)<1e-4&&Math.abs(b.position.y-wall.position.y)<1e-4&&b.shapes[0].halfExtents?.z>20);
@@ -830,8 +834,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const deck=g.scene.getObjectByName('Ladezone Anlieferhof · Boden');
   assert(deck&&bb(deck).max.y<.006,'drive-through pad flush with physics floor');
   const cones=[];g.scene.traverse(o=>{if(o.name==='Ladezone · Schutzkegel')cones.push(o)});
-  assert.equal(cones.length,4);
-  for(const cone of cones){const b=bb(cone);assert(b.max.z<2.2||b.min.z>11,'cones must stay beyond the fence');}
+  assert.equal(cones.length,0,'obsolete loose traffic cones were removed');
+  assert(g.compactStorageFootprints.length>0,'organized exterior stock replaces loose decorations');
   // Actual game entry, orbit selection and backwards driving onto the pad.
   g.save.helper=0;g.fitObstacles(); // park the helper so the test isolates fixed scenery
   v.model.position.set(16.65,0,7.10);v.model.rotation.y=Math.PI/2;v.sync();
@@ -844,7 +848,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const p=new g.T.Vector3(-32.4,0,4);
   const view=g.vehicleCameras.update({position:p,heading:-Math.PI/2},g.camera.aspect,g.cameraClear);
   assert(view.position.distanceTo(p.clone().setY(1.05))>2.1,'wall-safe outside camera must stay outside vehicle');
-  console.log('PASS: fixed axles and grounded tyres in all camera modes, pickup cab roof, flush yard deck, relocated cones, actual XL reversing, wall-safe outside view');
+  console.log('PASS: fixed axles and grounded tyres in all camera modes, pickup cab roof, flush yard deck, removed obsolete cones, actual XL reversing, wall-safe outside view');
   return;
  }
  if(process.argv[2]==='--depot-console'){
@@ -3397,7 +3401,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  ca.save.earnedPaper=12;ca.buy();assert(!cartonOffer().disabled);cartonOffer().onclick();cartonRun.byId('close').onclick();
  assert.equal(ca.save.cash,12);assert.equal(ca.save.cartonAutoOn,0);
  function cartonToggle(run){
-  run.runtime.pos.set(-5.66,0,-3.64);run.face(-5.66,.88,-5.12);run.byId('action').onclick();
+  run.runtime.pos.set(-5.98,0,-3.64);run.face(-5.98,.88,-5.12);run.byId('action').onclick();
  }
  function addCarton(game,n){for(let i=0;i<n;i++)assert(game.depositPaper(game.spawn(5,-4.3,-3.5,.52)));}
  addCarton(ca,2);cartonToggle(cartonRun);assert.equal(ca.save.cartonAutoOn,1);

@@ -1,11 +1,13 @@
 import * as T from 'three';
 import {HALL,roofLightZ} from './hall';
-import {sectors,districts} from './campus';
+import {sectors,districts,campusSpace} from './campus';
+import {storageFootprints,compactStorageFootprints} from './campus-storage';
 
 export const DAY_SECONDS=900;
 const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8;
 const smooth=T.MathUtils.smoothstep;
 export type Lighting={hallLights?:number;yardLights?:number;depotLights?:number;industryLights?:number};
+type Lamp={pos:T.Vector3;area:number;lens:T.MeshBasicMaterial;parent:T.Object3D};
 type Weather={rain:number;wet:number;storm:boolean;lightning:number;thunder:number;day:number;hour:number;moon:number;daylight:number;sunHeight:number};
 // Deterministic forecast: one short shower on most days, only one in three accompanied by thunder.
 // It is indexed by saved simulation time rather than real time or frame count.
@@ -29,7 +31,8 @@ const temp=new T.Vector3();
 export class Atmosphere{
  weather=climate(0);elapsed=0;
  readonly sky=new T.Group();readonly cloudModels:T.Group[]=[];
- readonly lamps:{pos:T.Vector3;area:number;lens:T.MeshBasicMaterial;parent:T.Object3D}[]=[];
+ readonly lamps:Lamp[]=[];
+ private lightOwners:(Lamp|undefined)[]=[];private previousElapsed:number|undefined;
  readonly pool:T.PointLight[]=[];
  readonly puddles:T.Mesh[]=[];
  private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
@@ -71,30 +74,41 @@ export class Atmosphere{
    box(root,0,0,0,.21,.10,2.7,housing);const lens=new T.MeshBasicMaterial({color:0xe8f5ff});box(root,0,-.066,0,.162,.034,2.55,lens).userData.emissiveFixture=true;
    this.lamps.push({pos:new T.Vector3(x,6.32,z),area:0,lens,parent:root});
   }
-  function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3){
-   const root=new T.Group();root.name='Flutlichtmast '+area;root.position.set(x,0,z);parent.add(root);
-   box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,height*.5,0,.15,height,.15,poleMat);box(root,0,height-.05,0,1.16,.13,.15,poleMat);
+  function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3,baseY=0){
+   const root=new T.Group();root.name='Flutlichtmast '+area;root.position.set(x,baseY,z);parent.add(root);const shaft=height-baseY;
+   box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,(shaft+.38)*.5,0,.15,shaft-.38,.15,poleMat);box(root,0,shaft-.05,0,1.16,.13,.21,poleMat);
    const lens=new T.MeshBasicMaterial({color:0x6d7b85});for(const side of [-1,1]){
-    const head=new T.Group();head.position.set(side*.39,height-.16,inward*.10);head.rotation.z=side*.15;head.rotation.x=inward*.42;root.add(head);
+    const head=new T.Group();head.position.set(side*.39,shaft-.16,inward*.10);head.rotation.z=side*.15;head.rotation.x=inward*.42;root.add(head);
     box(head,0,0,0,.64,.25,.42,housing);box(head,0,-.15,0,.51,.043,.33,lens).userData.emissiveFixture=true;
    }
    this.lamps.push({pos:new T.Vector3(x+inward*2,height-.45,z),area,lens,parent:root});
   }
   for(let i=0;i<sectors.length;i++){
    const {lot}=sectors[i],root=groups[i];for(const zf of [.16,.37,.63,.84]){
-    if(i!==2)flood.call(this,root,lot.x-.65,lot.z+lot.d*zf,i+1,1);
+    const westX=lot.x-.65,westZ=lot.z+lot.d*zf;
+    if(i!==2&&!(westX>HALL.minX-.5&&westX<HALL.maxX+.5&&westZ>HALL.minZ-.6&&westZ<HALL.maxZ+.6))flood.call(this,root,westX,westZ,i+1,1);
     flood.call(this,root,lot.x+lot.w+.65,lot.z+lot.d*zf,i+1,-1);
    }
    // Roof-margin masts are mounted inside existing inaccessible industrial islands.
    // This covers the central yards without adding obstructions in their traffic lanes.
-   for(const [j,a] of districts[i].islands.entries())flood.call(this,root,a.x+.35,a.z+.35,i+1,j%2?1:-1,13.4);
+   for(const [j,a] of districts[i].islands.entries()){if(j===3)continue;const roof=(i===0&&j<2)||(i>0&&j===0)?6.665:[3.8,8.5,5.1][i]+.15;flood.call(this,root,a.x+.35,a.z+.35,i+1,j%2?1:-1,13.4,roof);}
   }
   // On the old spine, masts remain entirely behind the fence.
-  for(const [a,b,z,area] of [[14,22,11.55,1],[28,46.4,11.65,2],[52,68,13.65,3]])for(const x of [a,b])flood.call(this,groups[area-1],x,z,area,0);
+  for(const [a,b,z,area] of [[14,22,11.55,1],[29.3,46.4,12.8,2],[52,66.8,13.65,3]])for(const x of [a,b])flood.call(this,groups[area-1],x,z,area,0);
   if(webgl)for(let i=0;i<6;i++){const l=new T.PointLight(0xe1edff,0,28,1.7);l.name='Dynamische Nahbereichsbeleuchtung';scene.add(l);this.pool.push(l);}
-  const pg=new T.BufferGeometry();const verts:number[]=[];for(let i=0;i<17;i++){const angle=i/16*TAU,rad=.83+rand(i+891)*.22;verts.push(0,0,0,Math.cos(angle)*rad,0,Math.sin(angle)*rad,Math.cos(angle+TAU/16)*(.83+rand(i+892)*.22),0,Math.sin(angle+TAU/16)*(.83+rand(i+892)*.22));}pg.setAttribute('position',new T.Float32BufferAttribute(verts,3));this.puddleMat.side=T.DoubleSide;
+  // A closed radial fan shares its last vertex with its first. The old
+  // 17-triangle fan painted its first sector twice, making a dark seam.
+  const pg=new T.BufferGeometry(),verts:number[]=[];
+  const ring=Array.from({length:16},(_,i)=>{const a=i/16*TAU,r=.83+rand(i+891)*.22;return [Math.cos(a)*r,0,Math.sin(a)*r];});
+  for(let i=0;i<ring.length;i++)verts.push(0,0,0,...ring[i],...ring[(i+1)%ring.length]);
+  pg.setAttribute('position',new T.Float32BufferAttribute(verts,3));this.puddleMat.side=T.DoubleSide;
   for(let i=0;i<sectors.length;i++){
-   const {lot}=sectors[i];for(let j=0;j<9;j++){const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze';m.userData.groundPuddle=true;m.position.set(lot.x+8+(lot.w-16)*rand(i*81+j*4),.026,lot.z+8+(lot.d-16)*rand(i*73+j*4+2));m.scale.set(1.4+rand(j+30)*1.7,1,.55+rand(j+52)*.82);m.rotation.y=rand(i*91+j)*TAU;m.visible=false;groups[i].add(m);this.puddles.push(m);}
+   const {lot}=sectors[i];let placed=0;
+   for(let j=0;j<80&&placed<9;j++){
+    const x=lot.x+8+(lot.w-16)*rand(i*81+j*4),z=lot.z+8+(lot.d-16)*rand(i*73+j*4+2),r=1.4+rand(j+30)*1.7;
+    if(campusSpace(x,z,r+.2,true,true,true)!==true||[...storageFootprints,...compactStorageFootprints].some(p=>Math.abs(p.x-x)<p.w/2+r&&Math.abs(p.z-z)<p.d/2+r)||this.puddles.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<r+p.scale.x+.25))continue;
+    const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze';m.userData.groundPuddle=true;m.position.set(x,.026,z);m.scale.set(r,1,.55+rand(j+52)*.82);m.rotation.y=rand(i*91+j)*TAU;m.visible=false;groups[i].add(m);this.puddles.push(m);placed++;
+   }
   }
   for(const [x,z,area] of [[14,6.6,1],[20,8.8,1],[29,5.8,2],[42,8.5,2],[53,5.9,3],[65,8.5,3]]){const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze · Zufahrt';m.userData.groundPuddle=true;m.position.set(x,.028,z);m.scale.set(1.2,1,.61);m.visible=false;groups[area-1].add(m);this.puddles.push(m);}
   const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(150*6),3));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
@@ -112,12 +126,29 @@ export class Atmosphere{
   this.moonDisk.position.copy(moon).multiplyScalar(54);this.moonDisk.lookAt(temp.copy(view.position));this.moonDisk.visible=w.sunHeight<.1&&w.day%8!==0&&w.rain<.8;this.bolt.visible=w.lightning>.10;this.bolt.rotation.y=w.day*1.62+(elapsed%DAY_SECONDS>575?Math.PI*.44:0);
   if(this.lastMoon!==w.day){this.lastMoon=w.day;const ctx=this.moonCanvas.getContext('2d')!;ctx.clearRect(0,0,96,96);ctx.save();ctx.beginPath();ctx.arc(48,48,43,0,TAU);ctx.clip();ctx.fillStyle='#293945';ctx.fillRect(0,0,96,96);ctx.fillStyle='#eee9ce';for(let y=5;y<91;y++){const width=Math.sqrt(Math.max(0,43**2-(y-48)**2)),edge=width*Math.cos(w.day/8*TAU);if(w.day<=4)ctx.fillRect(48+edge,y,width-edge,1);else ctx.fillRect(48-width,y,width-edge,1);}ctx.restore();this.moonTexture.needsUpdate=true;}
   for(const [i,cloud] of this.cloudModels.entries()){
-   const az=i*TAU/12+elapsed*.0021,el=.19+rand(i*13+12)*.48;cloud.position.copy(skyDir(az,el,46));cloud.rotation.y=-az+Math.PI/2;
+   const az=i*TAU/12+elapsed*(2*TAU/CYCLE),el=.19+rand(i*13+12)*.48;cloud.position.copy(skyDir(az,el,46));cloud.rotation.y=-az+Math.PI/2;
   }
   this.cloudMaterial.color.set(0xecefe9).lerp(cloudNight,1-w.daylight).lerp(cloudRain,w.rain*.65);this.cloudShadow.color.copy(this.cloudMaterial.color).multiplyScalar(.78);
-  const lampOn=1-smooth(w.daylight,.20,.68), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})).sort((a,b)=>a.d-b.d);
+  const lampOn=1-smooth(w.daylight,.20,.68), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})) .sort((a,b)=>(a.d-(this.lightOwners.includes(a.l)?36:0))-(b.d-(this.lightOwners.includes(b.l)?36:0)));
   for(const l of this.lamps){const on=l.area===0?1:lampOn; l.lens.color.set(0x57616d).lerp(lampWhite,on);}
-  for(let i=0;i<this.pool.length;i++){const p=this.pool[i],l=local[i]?.l;if(!l){p.intensity=0;continue;}p.position.copy(l.pos);p.intensity=(l.area===0?7:lampOn*35)*this.lightStrengths[l.area];p.distance=l.area===0?21:42;}
+  // The six real lights are re-used with stable ownership. Switching the
+  // nearest set used to teleport a luminous point light while walking.
+  // Fade old lights to zero before relocation, then fade the new source up.
+  const dt=this.previousElapsed===undefined?1:Math.min(.04,Math.max(0,(elapsed-this.previousElapsed+CYCLE)%CYCLE));this.previousElapsed=elapsed;
+  const desired=local.slice(0,this.pool.length).map(x=>x.l);
+  for(let i=0;i<this.pool.length;i++){
+   const p=this.pool[i],old=this.lightOwners[i];
+   if(old&&!desired.includes(old)){
+    p.intensity=T.MathUtils.lerp(p.intensity,0,Math.min(1,dt*12));
+    if(p.intensity>.06)continue;this.lightOwners[i]=undefined;p.intensity=0;
+   }
+   if(!this.lightOwners[i]){
+    const next=desired.find(l=>!this.lightOwners.includes(l));if(!next){p.intensity=0;continue;}
+    this.lightOwners[i]=next;p.position.copy(next.pos);p.distance=next.area===0?21:42;
+   }
+   const l=this.lightOwners[i]!,target=(l.area===0?7:lampOn*35)*this.lightStrengths[l.area];
+   p.intensity=T.MathUtils.lerp(p.intensity,target,Math.min(1,dt*7));
+  }
   this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*w.daylight+lampOn*.13*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*w.daylight+.10*this.lightStrengths[0])+w.lightning*.24,.35,1.08);
   this.puddleMat.opacity=w.wet*.68;for(const m of this.puddles)m.visible=w.wet>.02;
   this.lines.visible=this.webgl&&this.outside&&w.rain>.02;this.rainMat.opacity=w.rain*.50;
@@ -125,6 +156,7 @@ export class Atmosphere{
   if(w.thunder&&w.thunder!==this.lastThunder){this.lastThunder=w.thunder;onThunder();}if(!w.thunder)this.lastThunder=0;
  }
  get brightness(){return this.localBrightness;}
+ lightStrength(area:number){return this.lightStrengths[area]??1;}
  // Canvas fallback paints celestial bodies without creating hundreds of triangles.
  paintSky(c:CanvasRenderingContext2D,view:T.PerspectiveCamera,width:number,height:number,zoom:number){
   const project=(v:T.Vector3)=>{const p=temp.copy(v).applyMatrix4(view.matrixWorldInverse);return p.z<-.1?{x:width*.5+zoom*p.x/-p.z,y:height*.5-zoom*p.y/-p.z,s:zoom/-p.z}:null;};

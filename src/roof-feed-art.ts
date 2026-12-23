@@ -53,13 +53,13 @@ export class RoofFeedArt{
   // full 2.54 × 2.44 m clear rectangular aperture.
   for(const sign of [-1,1]){
    box(root,0,roof-.044,sign*(topZ+.004),2*topX+.08,.088,.105,trim).name='Dachflansch';
-   box(root,sign*(topX+.004),roof-.044,0,.105,.088,2*topZ,trim).name='Dachflansch';
+   box(root,sign*(topX+.004),roof-.044,0,.105,.088,2*topZ-.097,trim).name='Dachflansch';
    box(root,0,lip+.055,sign*(halfDepth+.055),2*(gap+.11),.11,.11,trim).name='Auslauf · Flansch';
    box(root,sign*(gap+.055),lip+.055,0,.11,.11,2*halfDepth,trim).name='Auslauf · Flansch';
    box(root,0,lip-.001,sign*(halfDepth+.058),2*(gap+.08),.006,.035,0xc59747).name='Mündung · Sicherheitskante';
    box(root,sign*(gap+.058),lip-.001,0,.035,.006,2*halfDepth-.006,0xc59747).name='Mündung · Sicherheitskante';
    // Short guide profiles mounted inside the rim, not below the mouth.
-   box(root,sign*(gap+.035),lip+.147,0,.07,.085,2*halfDepth,steel).name='Innenführung';
+   box(root,sign*(gap+.035),lip+.153,0,.07,.085,2*halfDepth,steel).name='Innenführung';
   }
   // Metal roll gate. Narrow linked slats move into a compact round cassette
   // on the back edge. The moving surface stays inside the hopper, above

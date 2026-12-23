@@ -191,7 +191,7 @@ factoryModel(scene,'catwalk-straight',GATE_X-.01,5.35,GATE_Z,5.86,.46,.57,Math.P
 const exitCam=new T.PerspectiveCamera(64,1,.09,100);
 const yardScene=new T.Group();yardScene.userData.exterior=true;scene.add(yardScene);
 const outFloor=solid(17.35,-.20,6.59,14.07,.40,9.08,0xa79884);yardScene.add(outFloor.mesh);
-for(const x of [11.5,14,16.5,19,21.5,23.9]){
+for(const x of [11.5,14,16.5,19,21.5,23.65]){
  if(x<14||x>22)box(yardScene,x,.53,2.26,.08,1.06,.09,0x4f5757);
  box(yardScene,x,.53,10.94,.08,1.06,.09,0x4f5757);
 }
@@ -230,7 +230,8 @@ for(const x of [26,30,34,38,42,46,47.9]){
 box(depotScene,36,.82,2.24,24,.10,.09,0x4c585a);
 box(depotScene,29.5,.82,10.96,11,.10,.09,0x4c585a);
 box(depotScene,46.5,.82,10.96,3,.10,.09,0x4c585a);
-for(const z of [3.21,10.29])box(depotScene,DEPOT_LIMIT-.07,.82,z,.11,.10,1.49,0x4c585a);
+box(depotScene,DEPOT_LIMIT-.07,.82,3.21,.11,.10,1.49,0x4c585a);
+box(depotScene,DEPOT_LIMIT-.07,.82,10.23,.11,.10,1.37,0x4c585a);
 laneDashes(depotScene,box,GATE_Z,[[24.42,40.82,0]]);
 box(depotScene,44.2,-.001,6.85,6.1,.006,5.05,0x68716a);
 for(const z of [4.35,9.35])box(depotScene,44.2,.006,z,6.10,.006,.095,0xf2c56d);
@@ -322,7 +323,7 @@ const depotPressReinforcement=new T.Group();depotPressModel.add(depotPressReinfo
 box(depotPressReinforcement,0,2.68,0,2.42,.26,1.67,0xc99547);
 box(depotPressReinforcement,0,1.83,.73,2.28,.16,.13,0xc99547);
 for(const side of [-1,1]){
- box(depotPressReinforcement,side*1.08,1.43,-.62,.225,1.9,.21,0xb88947);
+ box(depotPressReinforcement,side*1.08,1.44,-.62,.225,1.92,.21,0xb88947);
  box(depotPressReinforcement,side*.75,2.88,.04,.42,.19,.80,0x4d675b);
 }
 
@@ -334,7 +335,7 @@ box(yardScene,fleetPanel.x,.46,fleetPanel.z,.17,.92,.17,0x294b48);
 box(yardScene,fleetPanel.x,.92,fleetPanel.z,.52,.25,.15,0x39948c);
 const yardControl=V(YARD_CONTROL.x,.44,YARD_CONTROL.z), jobBoard=V(JOB_BOARD.x,1.16,JOB_BOARD.z), yardArrival=new YardArrival();
 const xlControl=V(XL_PAD.x,1.13,XL_PAD.z);
-const xlLamp=box(yardScene,XL_PAD.x,1.24,XL_PAD.z,.20,.09,.095,0xf2c56d);
+const xlLamp=box(yardScene,XL_PAD.x,1.315,XL_PAD.z,.20,.09,.095,0xf2c56d);
 box(yardScene,XL_PAD.x,.55,XL_PAD.z,.16,1.10,.16,0x465b55);
 box(yardScene,XL_PAD.x,1.10,XL_PAD.z,.48,.37,.29,0x384f54);
 box(yardScene,XL_PAD.x,1.08,XL_PAD.z-.165,.31,.17,.046,0xd5a659);
@@ -380,7 +381,7 @@ const carDrive=hydraulics(carPressModel,box,carRam,2.725,1);
 const carConsole=new T.Group();industryScene.add(carConsole);
 box(carConsole,CAR_PANEL.x,.52,CAR_PANEL.z,.22,1.04,.23,0x5c6253);
 box(carConsole,CAR_PANEL.x,1.04,CAR_PANEL.z,.61,.25,.47,0x365a59);
-box(carConsole,CAR_PANEL.x,1.18,CAR_PANEL.z,.29,.05,.23,0xe7b655);
+box(carConsole,CAR_PANEL.x,1.19,CAR_PANEL.z,.29,.05,.23,0xe7b655);
 const carBed=V(CAR_BAY.x,.68,CAR_BAY.z),CAR_BED_SURFACE=.484;
 function positionCarLoad(wreck:Scrap,scale=1){
  const bounds=cargoBounds(wreck.mesh);
@@ -475,13 +476,13 @@ const holeMinX=CHUTE.x-CHUTE_CEILING.halfX,holeMaxX=CHUTE.x+CHUTE_CEILING.halfX;
 const holeMinZ=CHUTE.z-CHUTE_CEILING.halfZ,holeMaxZ=CHUTE.z+CHUTE_CEILING.halfZ;
 for(const [x0,x1,z0,z1] of [[ceilMinX,holeMinX,ceilMinZ,ceilMaxZ],[holeMaxX,ceilMaxX,ceilMinZ,ceilMaxZ],
  [holeMinX,holeMaxX,ceilMinZ,holeMinZ],[holeMinX,holeMaxX,holeMaxZ,ceilMaxZ]]){
- const slab=box(scene,(x0+x1)/2,HALL.height+.11,(z0+z1)/2,x1-x0,.24,z1-z0,0x8faec2);
+ const slab=box(scene,(x0+x1)/2,HALL.height+.12,(z0+z1)/2,x1-x0,.24,z1-z0,0x8faec2);
  slab.userData.shell=true;slab.name='Hallendecke · Ausschnitt';
 }
 const chuteSleeve=new T.Group();chuteSleeve.name='Dachtrichter · oberer Materialschacht';scene.add(chuteSleeve);
 for(const side of [-1,1]){
- box(chuteSleeve,CHUTE.x+side*(CHUTE_CEILING.halfX+.035),HALL.height+.44,CHUTE.z,.07,.42,CHUTE_CEILING.halfZ*2,0x253744);
- box(chuteSleeve,CHUTE.x,HALL.height+.44,CHUTE.z+side*(CHUTE_CEILING.halfZ+.035),CHUTE_CEILING.halfX*2,.42,.07,0x293c48);
+ box(chuteSleeve,CHUTE.x+side*(CHUTE_CEILING.halfX+.035),HALL.height+.445,CHUTE.z,.07,.41,CHUTE_CEILING.halfZ*2,0x253744);
+ box(chuteSleeve,CHUTE.x,HALL.height+.445,CHUTE.z+side*(CHUTE_CEILING.halfZ+.035),CHUTE_CEILING.halfX*2,.41,.07,0x293c48);
 }
 box(chuteSleeve,CHUTE.x,HALL.height+.67,CHUTE.z,CHUTE_CEILING.halfX*2,.06,CHUTE_CEILING.halfZ*2,0x142934);
 for(let z=-20;z<=20;z+=8){
@@ -500,7 +501,7 @@ for(const z of [-18,-8,3,14,22])for(const x of [-33.17,10.04]){
 const hallDecor=new T.Group();hallDecor.name='Starthalle · Kenney';scene.add(hallDecor);
 for(const z of [HALL.minZ+.25,HALL.maxZ-.25]){
  box(hallDecor,floorX,.75,z,hallWidth,1.5,.10,0x367d79).userData.shell=true;
- box(hallDecor,floorX,1.51,z,hallWidth,.11,.11,0xe1b25f).userData.shell=true;
+ box(hallDecor,floorX,1.555,z,hallWidth,.11,.11,0xe1b25f).userData.shell=true;
 }
 const props=factoryModel.bind(null,hallDecor);
 props('box-large',-7.72,0,-13.45,.95,.67,.66,.09,0xc48754);
@@ -949,7 +950,7 @@ const utility=new Utility<Scrap>(scene,box);utility.model.visible=!!save.utility
 roadArt([outFloor.mesh,depotFloor.mesh,industryFloor.mesh],
  [utility.model,crane.carrier,bulkLoader.carrier,bulkReceiver.carrier],[yardScene,depotScene,industryScene],fullHall);
 const paperLine=new PaperLine<Scrap>(scene,paperTarget,box);
-const cartonControl=V(-5.66,.88,-5.12),cartonAutoArt=new IndustrialControl(scene,cartonControl.x,cartonControl.z,box,'KARTON AUTO',true);
+const cartonControl=V(-5.98,.88,-5.12),cartonAutoArt=new IndustrialControl(scene,cartonControl.x,cartonControl.z,box,'KARTON AUTO',true);
 const cartonSwitch=cartonAutoArt.root;cartonSwitch.visible=!!save.cartonAuto;cartonAutoArt.set(!!save.cartonAutoOn,0,true);
 // Static axis-aligned walls, including removable gates and campus buildings.
 // Keep the normal contact solver for motion, correct residual penetration only.
@@ -1037,13 +1038,13 @@ function fitObstacles(){
  add(1.1+save.size*.275,-5.53+save.size*.18,.42,.36,.97);
  feeder(cx,cz,1.56,1.25,.78);feeder(cx-2.27,cz,3,.91,.65);
  add(-9.44,.66,.5,2.13,2.16);
- add(INTAKE.x,INTAKE.z,.44,.42,.47);
+ add(INTAKE.x,INTAKE.z,.50,.37,1.0);
 
  add(-7.72,-13.45,.95,.66,1.12);add(-6.8,-13.35,.92,.77,.64);add(4.05,-12.8,.72,1.07,.43);
  for(const x of [-5.57,2.99])add(x,-6.89,.32,.32,.52);
  if(save.bandbau||save.trap)add(WORKBENCH.x,WORKBENCH.z,1.74,.92,.91);
- if(save.cartonAuto)add(cartonControl.x,cartonControl.z,.43,.29,.99);
- if(save.chuteAuto)add(roofAutoTarget.x,roofAutoTarget.z,.51,.34,.77);
+ if(save.cartonAuto)add(cartonControl.x,cartonControl.z,.50,.37,1.0);
+ if(save.chuteAuto)add(roofAutoTarget.x,roofAutoTarget.z,.50,.37,1.0);
  if(save.belt){
   sorter.fitPress(save.size);
   feeder(.44,-8.68,9.2,.78,.89);feeder(-4,-7.74,1.14,1.64,.87);
@@ -1295,7 +1296,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.24';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.25';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

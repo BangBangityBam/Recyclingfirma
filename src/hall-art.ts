@@ -75,7 +75,7 @@ export function concrete(){
  });
 }
 export function hallFloor(scene:T.Scene,webgl:boolean){
- const floor=new T.Mesh(new T.PlaneGeometry(W,D),webgl?concrete():new T.MeshBasicMaterial({color:baseConcrete}));
+ const floor=new T.Mesh(new T.PlaneGeometry(W,D),webgl?new T.MeshLambertMaterial({map:concrete().map,color:0xbfbfbf}):new T.MeshBasicMaterial({color:baseConcrete}));
  floor.name='Starthalle · Betonboden';floor.rotation.x=-Math.PI/2;floor.position.set((left+right)/2,.001,0);
  if(!webgl)floor.userData.groundPaint=hallFloorPlan().map(m=>({paint:m.paint,points:Array.from({length:m.points.length/2},(_,i)=>new T.Vector3(m.points[2*i]-(left+right)/2,-m.points[2*i+1],0))}));
  scene.add(floor);return floor;
