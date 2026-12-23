@@ -201,6 +201,18 @@ export class Mix {
     if(target===this.previousBelt||target&&Math.abs(target-this.previousBelt)<.005)return;
     this.previousBelt=target;this.beltLoop.gain.setTargetAtTime(target,c.currentTime,.08);
   }
+  stopVoice(node?:AudioBufferSourceNode){
+    if(node)this.endVoice(node,true);
+  }
+  spatialVoice(node:AudioBufferSourceNode,gain:number,pan:number){
+    const voice=this.voices.get(node),c=this.context;
+    if(!voice||!c)return false;
+    voice.level.gain.setTargetAtTime(gain,c.currentTime,.04);
+    const p=Math.max(-1,Math.min(1,pan));
+    if(voice.stereo.pan.setTargetAtTime)voice.stereo.pan.setTargetAtTime(p,c.currentTime,.04);
+    else voice.stereo.pan.value=p;
+    return true;
+  }
   play(key:string,gain=1,pan=0,rate=1) {
     const c=this.context, clip=this.buffers.get(key);
     if(!c||!clip||!this.visible||this.muted||this.volume===0||c.state!=='running'||this.playing>=13) return;
@@ -211,6 +223,6 @@ export class Mix {
     level.gain.value=gain; stereo.pan.value=Math.max(-1,Math.min(1,pan));
     node.connect(level);level.connect(stereo);stereo.connect(this.master!);
     this.voices.set(node,{level,stereo});this.playing=this.voices.size;node.onended=()=>this.endVoice(node);
-    try{node.start();}catch{this.endVoice(node);}
+    try{node.start();return node;}catch{this.endVoice(node);}
   }
 }

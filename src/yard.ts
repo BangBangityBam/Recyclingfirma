@@ -79,9 +79,9 @@ export function cancelJob(s:Ledger){
  s.job=0;s.jobMetal=0;s.jobPaper=0;s.jobPlastic=0;s.jobWrecks=0;s.jobBulkMask=0;
  return true;
 }
-export function recordJob(s:Ledger,metal:number,paper:number,source:'hall'|'depot'|'industry'|'car'|'bulk'|'pickup'='hall',plastic=0,wrecks=0,specialKind=0){
+export function recordJob(s:Ledger,metal:number,paper:number,source:'hall'|'depot'|'industry'|'car'|'bulk'|'pickup'|'ramp'='hall',plastic=0,wrecks=0,specialKind=0){
  const job=jobs[s.job-1];
- if(!job||(s.job===DEPOT_JOB&&source!=='depot')||(s.job===RESIDUE_JOB&&source!=='industry')||(s.job===WRECK_JOB&&source!=='car')||(s.job===BULK_JOB&&source!=='bulk')||(s.job===PICKUP_JOB&&source!=='pickup'))return 0;
+ if(!job||(source==='ramp'&&s.job>FLEET_JOB)||(s.job===DEPOT_JOB&&source!=='depot')||(s.job===RESIDUE_JOB&&source!=='industry')||(s.job===WRECK_JOB&&source!=='car')||(s.job===BULK_JOB&&source!=='bulk')||(s.job===PICKUP_JOB&&source!=='pickup'))return 0;
  if(s.job===BUSINESS_JOB){
   if(source==='depot')s.jobMetal=Math.min(job.metal,s.jobMetal+metal);
   else if(source==='bulk'&&specialKind===SOFA_KIND)s.jobBulkMask|=bulkBit(SOFA_KIND);

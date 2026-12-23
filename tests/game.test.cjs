@@ -6,8 +6,8 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+  yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -57,7 +57,7 @@ function el(tag){
 }
 const els=new Map(), events=new Map(), callbacks=[], writes=new Map(), audioPlays=[];
 const get=id=>{if(!els.has(id)){const e=el(id);e.append(el('i'));els.set(id,e);}return els.get(id)};
-const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(process.argv[2]==='--audio-lifecycle')this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(process.argv[2]!=='--audio-lifecycle')this.onended?.();},stop(){this.onended?.();}});
+const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(process.argv[2]==='--audio-lifecycle')this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(!['--audio-lifecycle','--outdoor-audio'].includes(process.argv[2]))this.onended?.();},stop(){this.onended?.();}});
 class AudioContext {
  state='running';destination=node();currentTime=0;
  createGain(){return node();}createDynamicsCompressor(){return node();}createBufferSource(){return node();}createStereoPanner(){return node();}
@@ -104,6 +104,105 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--late-economy'){
+  releaseAudio();releaseLateSound();
+  const storage=new Map(),run=await boot(storage,()=>.42,'?playtest=1'),g=run.runtime;
+  const action=(i,side)=>{
+   const {x,z}=g.lines[i].dock;g.pos.set(x+side*2.5,0,z+2);run.face(x+side*2.5,1.1,z);
+   run.byId('action').onclick();
+  };
+  assert(g.acceptJob(g.save,1));const balance=g.save.cash,oldJobs=g.save.jobsDone;
+  action(0,1);action(0,-1);run.tick(212);
+  assert.equal(g.save.jobMetal,2,'the ordinary metal contract must credit sold parts');
+  // Process the same delivery in three manual batches, once per actual sale.
+  action(0,-1);run.tick(180);assert.equal(g.save.jobMetal,4);
+  action(0,-1);run.tick(180);assert.equal(g.save.jobsDone,oldJobs+1);assert.equal(g.save.job,0);
+  assert.equal(g.save.cash-balance,g.save.salesA1+19);
+  assert(g.acceptJob(g.save,5)); // Named depot press contract: ramp B1 is not the press.
+  action(3,1);action(3,-1);run.tick(400);assert.equal(g.save.jobMetal,0);
+  // Stage real queue items then start both industrial lines, the car press, and the depot press.
+  for(const [line,kind] of [[g.fiberLine,5],[g.plasticLine,6]]){
+   for(let i=0;i<3;i++){const item=g.spawn(kind,line.point.x,line.point.z,.3);assert(g.restoreResidue(line,item));g.phys.removeBody(item.body);}
+   g.useResidue(line);assert(line.running);
+  }
+  const wreck=g.spawn(8,g.carBay.x,g.carBay.z,.6);g.handleCarPress();assert(g.carState()[0]>0);
+  const depotItem=g.spawn(0,42.8,6,.4);assert(g.restoreDepotMetal(depotItem));g.phys.removeBody(depotItem.body);
+  g.depotPress.startNow();
+  run.tick(50);assert(g.depotPress.running);
+  const before=[g.fiberLine.progress,g.plasticLine.progress,g.carState()[0],g.depotPress.progress];
+  const cash=g.save.cash,raw=g.works.stock.slice(),cars=g.save.carsProcessed,plastic=g.save.plasticProcessed,paper=g.save.earnedPaper;
+  g.persist();
+  const restored=await boot(storage,()=>.42,'?playtest=1'),r=restored.runtime;
+  assert(r.fiberLine.running&&r.plasticLine.running&&r.carState()[1]&&r.depotPress.running);
+  const after=[r.fiberLine.progress,r.plasticLine.progress,r.carState()[0],r.depotPress.progress];
+  for(let i=0;i<4;i++)assert(Math.abs(before[i]-after[i])<.00001,[before,after]);
+  assert.equal(r.save.cash,cash);
+  restored.tick(240);
+  assert(!r.fiberLine.running&&!r.plasticLine.running&&!r.carState()[1]&&!r.depotPress.running);
+  assert.equal(r.save.carsProcessed,cars+1);
+  assert.equal(r.save.earnedPaper,paper+3);assert.equal(r.save.plasticProcessed,plastic+3);
+  assert.deepEqual(Array.from(r.works.stock.slice(0,3)),[raw[0]+5,raw[1]+3,raw[2]+5]);
+  const paid=r.save.cash;r.persist();
+  const twice=await boot(storage,()=>.42,'?playtest=1');twice.tick(250);
+  assert.equal(twice.runtime.save.cash,paid);
+  assert.equal(twice.runtime.save.carsProcessed,cars+1);
+  console.log('PASS: normal ramp contracts, dedicated source restrictions, four live machine cycles restored with one-time payouts');
+  return;
+ }
+ if(process.argv[2]==='--outdoor-audio'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;
+  await m.decoding;run.flushLock();g.save.yardLines=0;
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.rats.timer=1000;
+  const sounds=[];const original=m.play.bind(m);m.play=(key,gain,pan,rate)=>{sounds.push({key,gain,pan,rate});return original(key,gain,pan,rate);};
+  const rig=g.crane;
+  g.pos.set(rig.panel.x,0,rig.panel.z+1.88);run.face(rig.panel.x,rig.panel.y,rig.panel.z);
+  run.byId('action').onclick();assert(rig.working);
+  run.byId('tool').onclick();assert(rig.boomMode);
+  rig.reach=7.5;rig.sync();run.tick(30);
+  sounds.length=0;const head=rig.head.position.clone();
+  g.keys.add('KeyW');run.tick(55);g.keys.clear();
+  assert(rig.head.position.distanceTo(head)<1e-5,'boom physically stationary at hard stop');
+  assert.equal(sounds.filter(s=>s.key==='tick_1').length,0,'blocked boom must not make movement sounds');
+  // Actual vertical motion (no keyboard input) must produce the hydraulic cue.
+  sounds.length=0;run.byId('drop').onclick();assert(rig.powered);const y=rig.height;run.tick(38);
+  assert(rig.height<y-.5);assert(sounds.some(s=>s.key==='tick_1'),'hoist is moving, not silent');
+  // The game uses the crane camera as the listener, not the old on-foot view.
+  rig.camera(g.craneCam);const right=new g.T.Vector3(1,0,0).applyQuaternion(g.craneCam.quaternion);
+  const source=g.craneCam.position.clone().addScaledVector(right,3);
+  sounds.length=0;g.emit('tick_0',source,1);
+  assert(sounds.at(-1).pan>.65,'sound to the crane-cab right must pan right');
+  assert(sounds.at(-1).gain>.48&&sounds.at(-1).gain<.54);
+  sounds.length=0;g.emit('tick_0',new g.T.Vector3(17,1,6),.8);
+  assert.equal(sounds.length,0,'distant yard sound must not occupy an audible voice');
+  run.byId('action').onclick();assert(!rig.working);
+  m.interrupt();
+  // Start and stop real outdoor production lines at the green control panels
+  // in each of the three available areas. The in-flight machine clip is owned
+  // by its cycle and stops immediately, not when its WAV would have ended.
+  for(const [id,clip] of [[0,'press_manual'],[3,'press_auto'],[6,'press_auto_1']]){
+   m.interrupt();
+   const l=g.lines[id],d=l.dock;const stock=g.spawn(0,d.x,d.z,.16);
+   stock.body.velocity.setZero();stock.body.angularVelocity.setZero();stock.body.sleep();
+   g.pos.set(d.x-2.5,0,d.z+1.65);run.face(d.x-2.5,1.14,d.z);
+   run.byId('action').onclick();assert(g.save.yardLines&(1<<l.id));run.tick(18);
+   const pressVoice=()=>[...m.voices.keys()].find(n=>n.buffer.name.endsWith('/'+clip+'.wav'));
+   assert(pressVoice(),'production sample started in area '+l.tier);
+   run.byId('action').onclick();assert(!(g.save.yardLines&(1<<l.id)));
+   assert(!pressVoice(),'stopped production must cancel its sample immediately in area '+l.tier);
+   // Re-enable the line and leave before the machine has completed: its
+   // positional clip must no longer occupy one of the nearby voice slots.
+   run.tick(60);run.byId('action').onclick();run.tick(18);assert(pressVoice());
+   g.pos.set(-20,0,4);run.tick(3);assert(!pressVoice(),'leaving area stops far machine audio');
+   g.pos.set(d.x-2.5,0,d.z+1.65);run.face(d.x-2.5,1.14,d.z);
+   if(g.save.yardLines&(1<<l.id))run.byId('action').onclick();
+   assert(!(g.save.yardLines&(1<<l.id)));
+  }
+  console.log('PASS: blocked boom silence, real hoist sound, cab spatial panning, far-yard silence, green-panel machine start/stop and positional fade in A/B/C');
+  return;
+ }
  if(process.argv[2]==='--audio-lifecycle'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;
@@ -269,6 +368,60 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: three press widths, separated roller frame and adjustable receiver, unobstructed rear opening, removal of decorative ghost machines, live metal and carton sorting');
   return;
  }
+ if(process.argv[2]==='--crane-traffic'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,c=g.crane;
+  g.pos.set(c.panel.x,0,c.panel.z+1.88);run.face(c.panel.x,c.panel.y,c.panel.z);
+  run.byId('action').onclick();assert(c.working);
+  g.utility.model.position.set(56.5,0,c.panel.z);g.utility.model.rotation.y=0;g.utility.sync();
+  g.obstacles.sync();const start=c.panel.x;
+  g.keys.add('KeyW');run.tick(110);g.keys.clear();
+  assert(c.panel.x>start+.5&&c.panel.x<54.3,'carrier must stop before parked van: '+c.panel.x);
+  const stopped=c.panel.x;
+  g.keys.add('KeyS');run.tick(32);g.keys.clear();assert(c.panel.x<stopped-.4,'must be able to reverse away');
+  run.byId('tool').onclick();assert(c.boomMode);
+  const reach=c.reach;g.keys.add('KeyW');run.tick(25);g.keys.clear();assert(c.reach>reach,'boom can extend over parked vehicle');
+  console.log('PASS: actual crane carrier stops before vehicle, reverses, boom stays independently operable');
+  return;
+ }
+ if(process.argv[2]==='--safe-cab-exit'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  const c=g.crane;
+  c.panel.set(61,1.44,7.5);c.heading=-Math.PI/2;c.updateRig();
+  g.pos.set(61,0,9.38);run.face(61,1.44,7.5);run.byId('action').onclick();
+  assert(c.working,'entered actual magnet crane');
+  // Park the actual transporter beside the preferred cab exit.
+  g.utility.model.position.set(61,0,9.65);g.utility.model.rotation.y=0;g.utility.sync();g.obstacles.sync();
+  run.byId('action').onclick();run.tick(2);
+  assert(!c.working,'another exit is available');
+  assert(g.obstacles.allows(g.pos.x,g.pos.z,.245),'must not exit inside transporter');
+  // When all exits are blocked, leaving the cab would put the player inside the rig.
+  g.pos.set(61,0,5.62);run.face(61,1.44,7.5);run.byId('action').onclick();
+  assert(c.working);
+  for(const [x,z] of [[61,5.35],[58.85,7.5],[63.15,7.5]])g.obstacles.add(x,z,1.2,1.2,2,undefined,false);
+  g.obstacles.sync();
+  run.byId('action').onclick();run.tick(2);
+  assert(c.working,'must remain in cab when every exit is blocked');
+  // Claw crane must honor exactly the same exit protection and retain its load.
+  const clawRun=await boot(new Map(),()=>.43,'?playtest=1'),cg=clawRun.runtime,k=cg.bulkLoader;
+  k.panel.set(61,1.44,7.5);k.heading=-Math.PI/2;k.updateRig();
+  cg.pos.set(61,0,9.38);clawRun.face(61,1.44,7.5);clawRun.byId('action').onclick();
+  clawRun.tick(2);assert(cg.pos.distanceTo(k.panel.clone().setY(0))<.01,'entered claw crane');
+  for(const [x,z] of [[61,9.65],[61,5.35],[58.85,7.5],[63.15,7.5]])cg.obstacles.add(x,z,1.2,1.2,2,undefined,false);
+  clawRun.byId('action').onclick();clawRun.tick(2);
+  assert(cg.pos.distanceTo(k.panel.clone().setY(0))<.01,'claw crane remains occupied');
+  // A small obstacle that intersects only the player's radius must not be
+  // accepted as a safe van exit by the old .12 m vehicle-only check.
+  const vehicle=await boot(new Map(),()=>.43,'?playtest=1'),vg=vehicle.runtime,v=vg.utility;
+  v.model.position.set(18,0,7.5);v.model.rotation.y=0;v.sync();
+  vg.pos.set(18,0,9.5);vehicle.face(18,.96,7.5);vehicle.byId('action').onclick();assert(v.driving);
+  vg.obstacles.add(19.55,7.5,.22,.3,1,undefined,false);
+  vg.obstacles.sync();vehicle.byId('action').onclick();vehicle.tick(2);
+  assert(!v.driving&&vg.obstacles.allows(vg.pos.x,vg.pos.z,.245),'van exit avoids side obstacle');
+  console.log('PASS: magnet and claw crane exit guards; vehicle exit respects player clearance');
+  return;
+ }
  if(process.argv[2]==='--station-approach'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -302,6 +455,70 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: actual cart engagement and travel through gate in both directions, including lateral approach');
   return;
  }
+ if(process.argv[2]==='--yard-machine-loads'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  const box=m=>new g.T.Box3().setFromObject(m,true);
+  const near=(a,b,t=.012)=>Math.abs(a-b)<=t;
+  if(!process.argv.includes('--residue-only')&&!process.argv.includes('--car-only')&&!process.argv.includes('--depot-only')){
+   const ramp={x:[17.74,22.66],z:[5.22,8.22],y:.075};
+   const stripeClear=(stripe,isYard)=>{
+    const b=box(stripe),c=b.getCenter(new g.T.Vector3());
+    const raised=isYard&&c.x>ramp.x[0]&&c.x<ramp.x[1]&&c.z>ramp.z[0]&&c.z<ramp.z[1];
+    if(raised)assert(b.min.x>=ramp.x[0]-.003&&b.min.z>=ramp.z[0]-.003&&b.max.x<=ramp.x[1]+.003&&b.max.z<=ramp.z[1]+.003,'stripe crosses platform edge');
+    assert(near(b.min.y,raised?ramp.y:0,.004),'loading-zone stripe must touch surface: '+b.min.y);
+   };
+   g.yardBay.stripes.forEach(s=>stripeClear(s,true));g.pressBay.stripes.forEach(s=>stripeClear(s,false));
+  }
+  const check=(queue,ram,bed,label)=>{
+   const boxes=queue.map(i=>box(i.mesh));
+   for(const [i,a] of boxes.entries()){
+    assert(a.min.x>=bed[0]-.003&&a.max.x<=bed[1]+.003&&a.min.z>=bed[2]-.003&&a.max.z<=bed[3]+.003,label+' cargo outside machine '+i);
+    assert(a.min.y>=bed[4]-.003,label+' cargo intersects bed '+i+' bottom='+a.min.y);
+    if(a.min.y>bed[4]+.012)assert(boxes.some((b,j)=>i!==j&&near(a.min.y,b.max.y)&&a.min.x<b.max.x&&a.max.x>b.min.x&&a.min.z<b.max.z&&a.max.z>b.min.z),label+' unsupported floating cargo '+i+' bottom='+a.min.y);
+    for(let j=i+1;j<boxes.length;j++){
+     const b=boxes[j],overlap=['x','y','z'].map(k=>Math.min(a.max[k],b.max[k])-Math.max(a.min[k],b.min[k]));
+     assert(overlap.some(d=>d<=.0015),label+' overlapping cargo '+i+','+j);
+    }
+    assert(box(ram).min.y>=a.max.y-.003,label+' moving platen penetrates cargo '+i);
+   }
+  };
+  const add=(kinds,addOne)=>{
+   for(const kind of kinds){const s=g.spawn(kind,30,5,1);assert(addOne(s));g.phys.removeBody(s.body);}
+  };
+  if(!process.argv.includes('--residue-only')&&!process.argv.includes('--car-only')){
+   const before=g.save.cash,bed=[30.83,32.77,9.06,10.36,.54];
+   add([4,4,3,3,0,1,2,2,2,2],s=>g.restoreDepotMetal(s,true));assert.equal(g.depotPress.volume,28);
+   const expected=g.depotPress.queue.reduce((sum,s)=>sum+s.value,0);
+   check(g.depotPress.queue,g.depotJaw,bed,'depot');g.depotPress.startNow();
+   for(let i=0;i<150&&g.depotPress.queue.length;i++){run.tick(1);check(g.depotPress.queue,g.depotJaw,bed,'depot-compression');}
+   assert.equal(g.depotPress.queue.length,0);assert.equal(g.save.cash,before+expected);
+  }
+  if(!process.argv.includes('--depot-only')&&!process.argv.includes('--car-only')){
+   for(const [line,kinds,bed] of [[g.fiberLine,[5,7,7],[70.11,71.39,3.04,4.09,.49]],[g.plasticLine,[6,6,6],[69.86,71.14,10.77,11.82,.49]]]){
+    const before=g.save.cash;
+    add(kinds,s=>g.restoreResidue(line,s));check(line.queue,line.ram,bed,'residue '+line.accepts);
+    const expected=line.queue.reduce((sum,s)=>sum+s.value,0);
+    assert(line.start());
+    for(let i=0;i<190&&line.queue.length;i++){run.tick(1);check(line.queue,line.ram,bed,'residue-compression '+line.accepts);}
+    assert.equal(line.queue.length,0);if(line.accepts==='paper')assert(g.save.cash>=before);
+   }
+  }
+  if(!process.argv.includes('--depot-only')&&!process.argv.includes('--residue-only')){
+   for(const kind of [8,9,10]){
+    for(const i of g.items)if(i.kind>=8&&i.kind<=10&&!i.gone){i.gone=true;g.phys.removeBody(i.body);g.scene.remove(i.mesh);}
+    const before=g.save.cash,wreck=g.spawn(kind,68.15,6.72,.65);
+    g.handleCarPress();assert.equal(wreck.mode,'carPress');
+    const grounded=()=>{const b=box(wreck.mesh);assert(near(b.min.y,.484,.008),'car '+kind+' intersects or floats above bed: '+b.min.y);assert(box(g.carRam).min.y>=b.max.y-.003,'car platen penetrates hull');};
+    grounded();
+    for(let i=0;i<240&&!wreck.gone;i++){run.tick(1);if(!wreck.gone)grounded();}
+    assert(wreck.gone);assert.equal(g.save.cash,before+wreck.value);
+   }
+  }
+  console.log('PASS: depot XL mixed cargo, moving depot/fiber/plastic platens stay clear, paper and all 3 wrecks stay grounded through compression, payouts preserved');
+  return;
+ }
+
  if(process.argv[2]==='--cargo-visuals'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -1304,7 +1521,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const afterCar=await boot(ironStore);afterCar.tick(225);
  assert.equal(afterCar.runtime.save.cash,100);assert.equal(afterCar.runtime.save.carsProcessed,1);
  // Both industrial streams allow removal of a mis-sort before starting. An unpaid
- // batch is retained in its own box and can be restarted exactly once.
+ // batch and its elapsed processing time survive reload and pay exactly once.
  const sortStore=new Map([[saveKey,JSON.stringify({cash:50,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,industry:1,
    shift:{...snapshot,items:[],pile:pb.bulkPile.encoded}})]]);
  const bulkSort=await boot(sortStore,()=>.42), rs=bulkSort.runtime;
@@ -1330,12 +1547,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(rs.plasticLine.queue.length,3);assert.equal(rs.fiberLine.queue.length,3);assert.equal(rs.save.cash,50);
  fiberAt(bulkSort);bulkSort.byId('action').onclick();bulkSort.tick(23);
  plasticAt(bulkSort);bulkSort.byId('action').onclick();bulkSort.tick(35);
- assert(rs.fiberLine.running&&rs.plasticLine.running);assert.equal(rs.save.cash,50);
+ assert(rs.fiberLine.running&&rs.plasticLine.running);assert.equal(rs.save.cash,50);rs.persist();
  const sorted=await boot(sortStore), sd=sorted.runtime;
  assert.equal(sd.fiberLine.queue.length,3);assert.equal(sd.plasticLine.queue.length,3);
- assert(!sd.fiberLine.running&&!sd.plasticLine.running);
- fiberAt(sorted);sorted.byId('action').onclick();
- plasticAt(sorted);sorted.byId('action').onclick();sorted.tick(171);
+ assert(sd.fiberLine.running&&sd.plasticLine.running);
+ assert(sd.fiberLine.progress>0&&sd.plasticLine.progress>0);
+ sorted.tick(171);
  assert.equal(sd.save.cash,79);assert.equal(sd.save.plasticProcessed,3);assert.equal(sd.save.earnedPaper,3);
  const alreadyPaid=await boot(sortStore);alreadyPaid.tick(180);assert.equal(alreadyPaid.runtime.save.cash,79);
  const rr=alreadyPaid.runtime;

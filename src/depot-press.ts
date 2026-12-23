@@ -11,6 +11,10 @@ export class DepotPress<S extends Metal>{
  running=false;
  get volume(){return this.queue.reduce((n,s)=>n+s.volume,0);}
  get progress(){return this.running?Math.min(1,this.elapsed/this.duration):0;}
+ restoreProgress(progress:number){
+  if(!Number.isFinite(progress)||progress<0||progress>=1||this.running||!this.queue.length)return false;
+  this.running=true;this.countdown=0;this.duration=this.tierTime;this.elapsed=progress*this.duration;return true;
+ }
  accept(s:S,manual=false){
   if(this.running||(!manual&&s.material!=='metal')||this.queue.includes(s)||this.volume+s.volume>this.capacity)return false;
   this.queue.push(s);this.countdown=this.queue.some(item=>item.material!=='metal')?5:manual?3:.48;return true;

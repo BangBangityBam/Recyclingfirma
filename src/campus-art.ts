@@ -141,7 +141,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      if(recipe===3)for(let j=0;j<4;j++)b(0,8.12+j*.48,1.2,2.41,.22,2.6,ink);
     }
     if(webgl){
-     const group=new T.Group();
+     const group=new T.Group();group.name='Werkstück · '+label;
      root.add(group);
      const add=(x:number,y:number,w:number,h:number,c:number)=>{
       const mesh=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));
@@ -150,7 +150,9 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      add(0,.46,1.12,.88,[0x77beff,0xffad46,0xf94d35,0x00dcab][recipe]);
      add(0,.79,1.18,.15,recipe===1?cream:ink);
      add(0,.28,.55,.19,white);
-     group.position.set(X,1.36,Z+4.2*f);group.visible=false;
+     // The product's lowest local point is .02, and the rollers end
+     // at 1.335. Keep the product in contact with the moving line.
+     group.position.set(X,1.315,Z+4.2*f);group.visible=false;
      workMotion[recipe]=(progress,stock)=>{
       group.visible=progress>0||stock>0;
       group.position.x=X+f*(progress>0?progress*6-3:2.9);

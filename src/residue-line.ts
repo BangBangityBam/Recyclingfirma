@@ -1,5 +1,6 @@
 import {hydraulics,stroke} from './machine-motion';
 import * as T from 'three';
+import {CargoLayout,cargoBounds} from './cargo-layout';
 export const FIBER_DOCK={x:70.75,z:3.54};
 export const PLASTIC_DOCK={x:70.50,z:11.32};
 export const INDUSTRY_SUPPLY={x:52.35,z:3.85};
@@ -14,6 +15,8 @@ export class ResidueLine<S extends Stock>{
  readonly point:T.Vector3;
  readonly ram:T.Mesh;
  private drive;
+ private packing=new CargoLayout();
+ private readonly bed={minX:-.64,maxX:.64,minZ:-.50,maxZ:.55,floor:.49};
  private elapsed=0;
  running=false;
  constructor(scene:T.Object3D,box:Shape,readonly accepts:Material,x:number,z:number,color:number){
@@ -32,12 +35,26 @@ export class ResidueLine<S extends Stock>{
  get full(){return this.queue.length>=this.capacity;}
  get label(){return this.accepts==='paper'?'Papier/Karton':'Kunststoff';}
  get seconds(){return this.accepts==='paper'?2.05:2.55;}
- slot(i:number){return this.point.clone().add(new T.Vector3((i-1)*.39,-.13,this.accepts==='plastic'?-.08:.08));}
+ get progress(){return this.running?this.elapsed/this.seconds:0;}
+ restoreProgress(progress:number){
+  if(!Number.isFinite(progress)||progress<0||progress>=1||!this.start())return false;
+  this.elapsed=progress*this.seconds;return true;
+ }
+ // Both lines use the same local bed geometry. The plastic line faces the
+ // opposite direction, so the load placement follows its actual transform.
+ repack(scale=1){
+  let top=this.bed.floor;
+  for(const p of this.packing.arrange(this.queue,this.bed)){
+   p.mesh.scale.y=scale;
+   p.mesh.position.copy(this.root.localToWorld(new T.Vector3(p.x,this.bed.floor+(p.y-this.bed.floor)*scale,p.z)));
+   p.mesh.rotation.set(0,this.root.rotation.y+p.yaw,0);
+   top=Math.max(top,p.mesh.position.y+cargoBounds(p.mesh).max.y*scale);
+  }
+  return top;
+ }
  receive(s:S,manual=false){
   if((s.material!==this.accepts&&(!manual||s.kind>=8))||this.full||this.running||this.queue.includes(s))return false;
-  const i=this.queue.length;this.queue.push(s);
-  s.mesh.position.copy(this.slot(i));
-  s.mesh.rotation.set(.15,i*.57,.12);return true;
+  this.queue.push(s);this.repack();return true;
  }
  start(){
   if(!this.full||this.running)return false;
@@ -49,13 +66,9 @@ export class ResidueLine<S extends Stock>{
   this.elapsed+=dt;
   const p=Math.min(1,this.elapsed/this.seconds);
   const squeeze=stroke(p);
-  this.ram.position.y=1.50-squeeze*.78;
+  const top=this.repack(1-.76*T.MathUtils.smoothstep(p,.31,.55));
+  this.ram.position.y=Math.max(1.50-squeeze*.78,top+this.ram.scale.y/2);
   const cue=this.drive(p===1?0:p,false);if(cue)play?.(cue);
-  const compression=T.MathUtils.smoothstep(p,.31,.55);
-  for(const s of this.queue){
-   s.mesh.scale.y=1-.76*compression;
-   s.mesh.position.y=.49+.20*s.mesh.scale.y;
-  }
   if(p<1)return [];
   this.running=false;this.ram.position.y=1.50;return this.queue.splice(0);
  }
