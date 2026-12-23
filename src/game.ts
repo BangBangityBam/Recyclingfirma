@@ -1,7 +1,7 @@
 import {FleetService,renderFleetService,SERVICE_SPECS} from './park-fleet-service';
 import {ParkPlastic,PLASTIC_PROCESS,renderPlastic} from './park-plastic';
-import {ParkWarehouse,renderWarehouse,renderDismantle,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
-import {buildEmpireCampus,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
+import {ParkWarehouse,renderWarehouse,renderDismantle,renderWood,woodDismantleSeconds,woodBoardSeconds,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
+import {buildEmpireCampus,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,parkWoodMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
 import {DispatchRoute,driverTripDuration} from './dispatch-route';
 import {AutomaticRoute} from './automatic-route';
 import {Endgame,ENDGAME_UPGRADES,ROAD_VEHICLES as EMPIRE_VEHICLES,AUTO_ROUTE_REWARD,type EndgameUpgrade,type ContractOffer,type DriverJob,type CustomerMaterial} from './endgame';
@@ -112,6 +112,7 @@ let previousRoadFleet:unknown;
 let legacyBackupPending:string|null=null;
 let layoutBackupPending:string|null=null;
 let warehouseBackupPending:string|null=null;
+let woodBackupPending:string|null=null;
 let previousServiceRow:number|null|undefined;
 let roadFleet:RoadFleet|null=null;
 const parkedFleet:{type:RoadVehicle;vehicle:RoadFleet}[]=[];
@@ -126,6 +127,7 @@ try{
  if(raw&&Object.keys(defaultSave).every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0)&&raw.magnet<=3&&raw.speed<=2&&raw.size<=2&&raw.auto<=1&&raw.pressBatch<=raw.auto&&raw.trap<=1&&raw.trapCrafted<=raw.trap&&raw.trapPieces<TRAP_METAL&&(!raw.trapPieces||(raw.trap&&!raw.trapCrafted))&&raw.craftMode<=1&&raw.hallLights<=2&&raw.yardLights<=2&&raw.depotLights<=2&&raw.industryLights<=2&&raw.cart<=1&&raw.belt<=1&&raw.yard<=1&&raw.job<=jobs.length&&raw.jobMetal<=Math.max(...jobs.map(job=>job.metal))&&raw.jobPaper<=Math.max(...jobs.map(job=>job.paper))&&raw.jobPlastic<=6&&raw.jobWrecks<=3&&raw.jobBulkMask<=7&&raw.claimed<=BADGE_MASK&&raw.bonusPallets<=1&&raw.utility<=1&&raw.pickup<=1&&(!raw.pickup||raw.depot)&&raw.pickupMode<=raw.pickup&&raw.utilityBed<=1&&(!raw.utilityBed||(raw.utility&&raw.depot))&&raw.industry<=1&&(!raw.industry||raw.depotPressXL)&&raw.craneDone<=1&&raw.carPress<=1&&(!raw.carPress||(raw.industry&&raw.craneDone))&&raw.bulkLicense<=1&&(!raw.bulkLicense||(raw.industry&&raw.utilityBed))&&raw.collector<=COLLECTOR_PRICES.length&&(!raw.collector||(raw.belt&&raw.yard))&&raw.helper<=1&&(!raw.helper||(raw.belt&&raw.yard))&&raw.helperRack<=raw.helper&&raw.helperTask<=3&&raw.helperLast<=2&&raw.cartonAuto<=1&&(!raw.cartonAuto||raw.belt)&&raw.cartonAutoOn<=raw.cartonAuto&&raw.helperFeed<=1&&(!raw.helperFeed||(raw.helper&&raw.bandbau))&&raw.helperSupply<=1&&(!raw.helperSupply||raw.helper)&&(!raw.helperTask||raw.helper)&&raw.collectorRack<=Number(!!raw.collector)&&raw.collectorHeavy<=Number(!!raw.collector)&&raw.collectorDrive<=Number(!!raw.collector)&&raw.collectorReach<=Number(!!raw.collector)&&raw.helperBoots<=raw.helper&&raw.helperHandling<=raw.helper&&raw.helperDispatch<=raw.helper&&raw.collectorOn<=1&&(!raw.collectorOn||raw.collector)&&raw.builtBeltsPaused<=raw.bandbau&&raw.bandbau<=1&&(!raw.bandbau||(raw.belt&&raw.yard))&&raw.beltKits<=MAX_KITS&&raw.benchPieces<=1&&raw.miniUpgrade<=1&&(!raw.miniUpgrade||raw.industry)&&raw.chuteUpgrade<=1&&raw.chuteAuto<=1&&raw.chuteAutoOn<=raw.chuteAuto&&(!raw.chuteAuto||(raw.chuteUpgrade&&raw.belt))&&raw.tablet<=1&&(!raw.tablet||raw.yard)&&raw.depotPressXL<=1&&(!raw.depotPressXL||raw.depotPress)&&raw.depotPress<=1&&(!raw.depotPress||raw.depot)&&raw.depot<=1&&(!raw.depot||(raw.yard&&raw.utility))){
   for(const k of Object.keys(defaultSave) as (keyof typeof defaultSave)[])save[k]=raw[k];
   // Preserve the exact pre-Empire save before the first migrated write.
+  if(original&&read.parkWarehouse&&read.parkWarehouse.woodQueue===undefined&&!localStorage.getItem(SAVE+'-v102.8-wood-backup'))woodBackupPending=original;
   if(original&&read.parkWarehouse?.v===1&&!localStorage.getItem(SAVE+'-v102.2-warehouse-backup'))warehouseBackupPending=original;
   if(original&&read.layoutVersion!==102&&!localStorage.getItem(SAVE+'-v101-layout-backup'))layoutBackupPending=original;
   if(original&&!Object.prototype.hasOwnProperty.call(read,'endgame')&&!localStorage.getItem(SAVE+'-v100.26-backup'))legacyBackupPending=original;
@@ -162,6 +164,7 @@ function persist(){
   if(rampBackupPending){localStorage.setItem(SAVE+'-v102.7-ramp-backup',rampBackupPending);rampBackupPending=null;}
   if(industryBackupPending){localStorage.setItem(SAVE+'-v102.6-industry-backup',industryBackupPending);industryBackupPending=null;}
   if(productionBackupPending){localStorage.setItem(SAVE+'-v102.5-production-backup',productionBackupPending);productionBackupPending=null;}
+  if(woodBackupPending){localStorage.setItem(SAVE+'-v102.8-wood-backup',woodBackupPending);woodBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
   localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,dayClock,works,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
@@ -1176,7 +1179,7 @@ const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
- if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);}
+ if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);}
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
   const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;
@@ -1467,7 +1470,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.8-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.9-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2371,7 +2374,7 @@ const roadNear=()=>roadEnabled()&&!!roadFleet&&Math.hypot(pos.x-roadFleet.model.
 const roadDepotNear=(p:{x:number,z:number})=>Math.abs(p.x-ROAD_DEPOT.x)<=ROAD_DEPOT.w/2-1&&Math.abs(p.z-ROAD_DEPOT.z)<=ROAD_DEPOT.d/2-1;
 const satelliteSite=CUSTOMER_SITES.find(s=>s.id==='satellite')!;
 const satelliteNear=(p:{x:number,z:number})=>empire.satellite&&Math.hypot(p.x-satelliteSite.x,p.z-satelliteSite.z)<10;
-const warehouseMode=()=>save.industry?(Math.hypot(pos.x-PARK_RECEIPT.x,pos.z-PARK_RECEIPT.z)<3.1?'receipt':Math.hypot(pos.x-PARK_STORAGE.x,pos.z-PARK_STORAGE.z)<3.1?'storage':Math.hypot(pos.x-PARK_SORT.x,pos.z-PARK_SORT.z)<3.1?'sorting':Math.hypot(pos.x-PARK_PLASTIC.x,pos.z-PARK_PLASTIC.z)<3.1?'plastic':Math.hypot(pos.x-PARK_SERVICE_PANEL.x,pos.z-PARK_SERVICE_PANEL.z)<3.1?'service':Math.hypot(pos.x-PARK_WRECK.x,pos.z-PARK_WRECK.z)<3.1?'dismantle':null):null;
+const warehouseMode=()=>save.industry?(Math.hypot(pos.x-PARK_RECEIPT.x,pos.z-PARK_RECEIPT.z)<3.1?'receipt':Math.hypot(pos.x-PARK_STORAGE.x,pos.z-PARK_STORAGE.z)<3.1?'storage':Math.hypot(pos.x-PARK_SORT.x,pos.z-PARK_SORT.z)<3.1?'sorting':Math.hypot(pos.x-PARK_PLASTIC.x,pos.z-PARK_PLASTIC.z)<3.1?'plastic':Math.hypot(pos.x-PARK_SERVICE_PANEL.x,pos.z-PARK_SERVICE_PANEL.z)<3.1?'service':Math.hypot(pos.x-PARK_WRECK.x,pos.z-PARK_WRECK.z)<3.1?'dismantle':Math.hypot(pos.x-PARK_WOOD.x,pos.z-PARK_WOOD.z)<3.1?'wood':null):null;
 const serviceAvailable=()=>!!(roadEnabled()&&roadFleet&&!roadFleet.driving&&roadFleet.phase==='idle'&&Math.abs(roadFleet.speed)<.10&&parkBayNear(roadFleet.model.position,PARK_SERVICE_BAY)&&Math.hypot(pos.x-PARK_SERVICE_PANEL.x,pos.z-PARK_SERVICE_PANEL.z)<3.1);
 const dispatchAimed=()=>!!save.industry&&[ROAD_DISPATCH,PARK_OFFICE,PARK_WORKSHOP,PARK_FLEET_PANEL].some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<3.1);
 const customerCargo=(a:NonNullable<Endgame['active']>):RoadCargo=>({jobId:a.id,vehicle:a.vehicle,kind:a.vehicle==='tow'?'wreck':a.vehicle==='flatbed'?'car':a.material==='bulk'?'bulk':'boxes'});
@@ -2538,11 +2541,11 @@ function roadCargoAction(){
  if(Math.abs(side)<f.spec.width/2+.45&&back>f.spec.depth/2-.1&&back<f.spec.depth/2+f.spec.reach+2.6){msg('Stell dich seitlich vom Fahrzeug; Rampe und Fracht brauchen Platz.');return true;}
  if(f.cargo?.jobId===PARK_TRANSFER_ID){
   const route=warehouse.shipment?.route;
-  if(!parkBayNear(f.model.position,route==='receipt-storage'?PARK_STORAGE_BAY:route?.endsWith('-dismantle')?PARK_WRECK_BAY:PARK_SORT_BAY)){msg(route==='receipt-storage'?'Interne Fracht zum Zwischenlager 06 bringen.':route?.endsWith('-dismantle')?'Altfahrzeug zur Autoverwertung 12 bringen.':'Interne Fracht zum Sortierzentrum 07 bringen.');return true;}
+  if(!parkBayNear(f.model.position,route==='receipt-storage'?PARK_STORAGE_BAY:route?.endsWith('-dismantle')?PARK_WRECK_BAY:route?.endsWith('-wood')?PARK_WOOD_BAY:PARK_SORT_BAY)){msg(route==='receipt-storage'?'Interne Fracht zum Zwischenlager 06 bringen.':route?.endsWith('-dismantle')?'Altfahrzeug zur Autoverwertung 12 bringen.':route?.endsWith('-wood')?'Sperrgut zur Holzverwertung 14 bringen.':'Interne Fracht zum Sortierzentrum 07 bringen.');return true;}
   if(!warehouse.transferCargo||f.cargo.vehicle!==warehouse.transferCargo.vehicle){msg('Interne Ladung konnte nicht zugeordnet werden.');return true;}
   obstacles.sync();looseContacts.refresh(items);
   if(!f.startUnload(PARK_TRANSFER_ID,roadStrict)){msg('Entladebucht und Rampe freihalten.');return true;}
-  fitObstacles();msg(route==='receipt-storage'?'Material wird ins Zwischenlager entladen.':route?.endsWith('-dismantle')?'Altfahrzeug wird entladen.':'Material wird ins Sortierzentrum entladen.');persist();return true;
+  fitObstacles();msg(route==='receipt-storage'?'Material wird ins Zwischenlager entladen.':route?.endsWith('-dismantle')?'Altfahrzeug wird entladen.':route?.endsWith('-wood')?'Sperrgut wird entladen.':'Material wird ins Sortierzentrum entladen.');persist();return true;
  }
  if(plannedSortMaterial&&parkBayNear(f.model.position,plannedTransferRoute.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY)&&!f.cargo){
   if(a?.phase==='loaded'){msg('Zuerst die Kundenladung zurückbringen.');return true;}
@@ -2562,8 +2565,10 @@ function roadCargoAction(){
   fitObstacles();msg('Kundenschrott wird verladen.');persist();return true;
  }
  const directWreck=a.material==='wreck'&&parkBayNear(f.model.position,PARK_WRECK_BAY);
+ const directBulk=a.material==='bulk'&&parkBayNear(f.model.position,PARK_WOOD_BAY);
+ if(directBulk&&warehouse.woodFree<a.amount){msg('Sperrgutannahme ausgelastet. Zuerst Material demontieren.');return true;}
  if(directWreck&&warehouse.dismantleFree<1){msg('Autoverwertung ausgelastet. Zuerst ein Fahrzeug demontieren.');return true;}
- if(!roadDepotNear(f.model.position)&&!satelliteNear(f.model.position)&&!parkReturnNear(f.model.position)&&!directWreck){msg('Ladung zum Firmendepot C, Warenannahme oder eigenen Außenlager bringen. Altfahrzeuge direkt auch zur Autoverwertung 12.');return true;}
+ if(!roadDepotNear(f.model.position)&&!satelliteNear(f.model.position)&&!parkReturnNear(f.model.position)&&!directWreck&&!directBulk){msg('Ladung zum Firmendepot C, Warenannahme oder eigenen Außenlager bringen. Altfahrzeuge auch zur Autoverwertung 12, Sperrgut zur Holzverwertung 14.');return true;}
  if(!f.startUnload(a.id,roadStrict)){msg('Freien Entladeplatz suchen.');return true;}
  fitObstacles();msg('Kundenschrott wird entladen.');persist();return true;
 }
@@ -2580,11 +2585,11 @@ function tickRoadFleet(dt:number,clockDt:number,throttle:number,steer:number){
  const result=f.takeCompleted();
  if(result){fitObstacles();const a=empire.active;
   if(result.cargo.jobId===PARK_TRANSFER_ID){
-   if(result.action==='loaded'&&warehouse.completeLoading(result.cargo)){plannedSortMaterial=null;msg('Interne Fracht geladen · '+(warehouse.shipment?.route==='receipt-storage'?'Zwischenlager 06.':warehouse.shipment?.route.endsWith('-dismantle')?'Autoverwertung 12.':'Sortierzentrum 07.'));}
-   else if(result.action==='unloaded'){const route=warehouse.shipment?.route;if(warehouse.completeUnloading(result.cargo))msg(route==='receipt-storage'?'Material im Zwischenlager eingelagert.':route?.endsWith('-dismantle')?'Altfahrzeug in Demontageannahme.':'Sortierpuffer befüllt · am Pult Charge starten.');}
+   if(result.action==='loaded'&&warehouse.completeLoading(result.cargo)){plannedSortMaterial=null;msg('Interne Fracht geladen · '+(warehouse.shipment?.route==='receipt-storage'?'Zwischenlager 06.':warehouse.shipment?.route.endsWith('-dismantle')?'Autoverwertung 12.':warehouse.shipment?.route.endsWith('-wood')?'Holzverwertung 14.':'Sortierzentrum 07.'));}
+   else if(result.action==='unloaded'){const route=warehouse.shipment?.route;if(warehouse.completeUnloading(result.cargo))msg(route==='receipt-storage'?'Material im Zwischenlager eingelagert.':route?.endsWith('-dismantle')?'Altfahrzeug in Demontageannahme.':route?.endsWith('-wood')?'Sperrgut in Demontageannahme.':'Sortierpuffer befüllt · am Pult Charge starten.');}
   }else if(a&&a.id===result.cargo.jobId&&a.vehicle===result.cargo.vehicle){
    if(result.action==='loaded'&&empire.loadAtSite(a.site,a.vehicle))msg('Abholung abgeschlossen. Ladung zurückbringen.');
-   else if(result.action==='unloaded'){const reward=empire.deliverAtFactory(a.vehicle);if(reward){const received=warehouse.receive(a,'manual');if(received&&a.material==='wreck'&&parkBayNear(f.model.position,PARK_WRECK_BAY))warehouse.stageDeliveredWreck();save.cash+=reward;lastCustomerPaid='Kundenauftrag abgeschlossen: '+money(reward);msg(lastCustomerPaid);}}
+   else if(result.action==='unloaded'){const reward=empire.deliverAtFactory(a.vehicle);if(reward){const received=warehouse.receive(a,'manual');if(received&&a.material==='wreck'&&parkBayNear(f.model.position,PARK_WRECK_BAY))warehouse.stageDeliveredWreck();if(received&&a.material==='bulk'&&parkBayNear(f.model.position,PARK_WOOD_BAY))warehouse.stageDeliveredBulk(a.amount);save.cash+=reward;lastCustomerPaid='Kundenauftrag abgeschlossen: '+money(reward);msg(lastCustomerPaid);}}
   }
   persist();
  }
@@ -2607,7 +2612,7 @@ function tickRoadFleet(dt:number,clockDt:number,throttle:number,steer:number){
 function renderJobBoard(){
  closeJobConfirm();const list=q('jobs');list.replaceChildren();
  const mode=warehouseMode(),materialPanel=q('parkWarehouse');
- q('jobMenuTitle').textContent=mode?(mode==='receipt'?'Warenannahme':mode==='sorting'?'Sortierzentrum':mode==='plastic'?'Kunststoffverarbeitung':mode==='service'?'Fahrzeugservice':mode==='dismantle'?'Autoverwertung':'Zwischenlager'):'Recyclingaufträge';
+ q('jobMenuTitle').textContent=mode?(mode==='receipt'?'Warenannahme':mode==='sorting'?'Sortierzentrum':mode==='plastic'?'Kunststoffverarbeitung':mode==='service'?'Fahrzeugservice':mode==='dismantle'?'Autoverwertung':mode==='wood'?'Holzverwertung':'Zwischenlager'):'Recyclingaufträge';
  q('jobBoardStatus').hidden=!!mode;q('jobListTitle').hidden=list.hidden=!!mode;materialPanel.hidden=!mode;
  if(mode){
   q('customerJobs').hidden=true;q('jobCancel').hidden=true;
@@ -2615,6 +2620,7 @@ function renderJobBoard(){
    const type=roadFleet?.type??'van';
    renderFleetService(materialPanel,fleetService,type,serviceAvailable,()=>save.cash,cost=>{save.cash-=cost;persist();sound.play('tick_1',.48);});return;
   }
+  if(mode==='wood'){renderWood(materialPanel,warehouse,works,()=>{persist();sound.play('tick_1',.48);},price=>{save.cash+=price;});return;}
   if(mode==='dismantle'){renderDismantle(materialPanel,warehouse,works,()=>{persist();sound.play('tick_1',.48);});return;}
   if(mode==='plastic'){renderPlastic(materialPanel,parkPlastic,works,()=>{persist();sound.play('tick_1',.48);},price=>{save.cash+=price;});return;}
   renderWarehouse(materialPanel,warehouse,mode,works,()=>{persist();sound.play('tick_1',.48);},{vehicle:roadEnabled()&&!roadFleet?.cargo?roadFleet?.type??null:null,selected:plannedTransferRoute.startsWith(mode==='receipt'?'receipt-':'storage-')?plannedSortMaterial:null,choose:(material,route)=>{plannedSortMaterial=material;plannedTransferRoute=route;msg(material?(route.startsWith('receipt-')?'Waage 05':'Ladebucht 06')+' anfahren, aussteigen, X zum Verladen.':'Interne Transportauswahl aufgehoben.');}});return;
@@ -5293,7 +5299,7 @@ function hud(){
   if(driverHud.textContent!==text)driverHud.textContent=text;}
  const customerHud=q('customerHud');customerHud.hidden=!save.industry||(!customer&&!warehouse.shipment&&!plannedSortMaterial);
  const internal=warehouse.shipment;
- if(internal)customerHud.textContent='Interne Fracht: '+internal.amount+' × '+MATERIAL_NAMES[internal.material]+' · '+(internal.loaded?(internal.route==='receipt-storage'?'Zwischenlager 06':internal.route.endsWith('-dismantle')?'Autoverwertung 12':'Sortierzentrum 07'):'Beladung');
+ if(internal)customerHud.textContent='Interne Fracht: '+internal.amount+' × '+MATERIAL_NAMES[internal.material]+' · '+(internal.loaded?(internal.route==='receipt-storage'?'Zwischenlager 06':internal.route.endsWith('-dismantle')?'Autoverwertung 12':internal.route.endsWith('-wood')?'Holzverwertung 14':'Sortierzentrum 07'):'Beladung');
  else if(plannedSortMaterial)customerHud.textContent='Interner Transport: '+MATERIAL_NAMES[plannedSortMaterial]+' · '+(plannedTransferRoute.startsWith('receipt-')?'Waage 05':'Ladebucht 06');
  else if(customer){const site=CUSTOMER_SITES.find(s=>s.id===customer.site)!;
   customerHud.textContent=customer.phase==='loaded'?'Kundenauftrag: Rücklieferung · '+money(customer.reward):'Kundenauftrag: '+site.name+' · '+customer.distanceKm.toFixed(2).replace('.',',')+' km · '+money(customer.reward);}
@@ -5304,7 +5310,7 @@ function hud(){
   q('action').textContent='Aussteigen';q('drop').textContent='Laden';q('tool').hidden=true;q('jump').hidden=true;q('leftHand').hidden=q('rightHand').hidden=true;
   q('buildMode').hidden=true;q('yardGuide').hidden=true;q('routeArrow').hidden=true;return;
  }
- if(warehouseMode()&&!held.length&&!mag.length){q('hint').textContent=warehouseMode()==='receipt'?'Warenannahme · E Material einlagern':warehouseMode()==='sorting'?'Sortierzentrum · E Charge starten':warehouseMode()==='plastic'?'Kunststoffverarbeitung · E Fertigung':warehouseMode()==='service'?'Tankstelle / Wartung · E Fahrzeugservice':warehouseMode()==='dismantle'?'Autoverwertung · E Demontage':'Zwischenlager · E Materialfluss öffnen';q('action').textContent=warehouseMode()==='plastic'?'Fertigung öffnen':warehouseMode()==='service'?'Service öffnen':'Lager öffnen';return;}
+ if(warehouseMode()&&!held.length&&!mag.length){q('hint').textContent=warehouseMode()==='receipt'?'Warenannahme · E Material einlagern':warehouseMode()==='sorting'?'Sortierzentrum · E Charge starten':warehouseMode()==='plastic'?'Kunststoffverarbeitung · E Fertigung':warehouseMode()==='service'?'Tankstelle / Wartung · E Fahrzeugservice':warehouseMode()==='dismantle'?'Autoverwertung · E Demontage':warehouseMode()==='wood'?'Holzverwertung · E Demontage und Plattenpresse':'Zwischenlager · E Materialfluss öffnen';q('action').textContent=warehouseMode()==='plastic'?'Fertigung öffnen':warehouseMode()==='service'?'Service öffnen':'Lager öffnen';return;}
  if(dispatchAimed()&&!held.length&&!mag.length){q('hint').textContent=(Math.hypot(pos.x-PARK_OFFICE.x,pos.z-PARK_OFFICE.z)<3.1?'Verwaltung':'Fuhrpark')+' · E Kundenaufträge und Unternehmen';q('action').textContent='Aufträge';return;}
  if(roadNear()&&roadFleet&&!held.length&&!mag.length&&!tabletHeld){
   q('hint').textContent=roadFleet.phase!=='idle'?'Verladung läuft · bitte warten':EMPIRE_VEHICLES[roadFleet.type].name+' · E Einsteigen · X '+((roadFleet.cargo||customer?.phase==='loaded')?'Entladen':'Laden');
@@ -5383,6 +5389,8 @@ function frame(t:number){
   tickRoadFleet(dt,clockDt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1));
   if(save.industry){if(warehouse.tickDismantle(clockDt,works)){msg('Altfahrzeug demontiert · Metall und Kunststoff zurückgewonnen.');persist();}
    parkWreckMotion?.(warehouse.dismantling,warehouse.dismantleLeft>0?1-warehouse.dismantleLeft/dismantleSeconds:0,warehouse.dismantleLeft>0);
+   if(warehouse.tickWood(clockDt,works)){msg('Holzverwertung · Charge fertig.');persist();}
+   parkWoodMotion?.(warehouse.woodQueue,warehouse.woodLeft>0?1-warehouse.woodLeft/woodDismantleSeconds:-1,warehouse.woodRaw,warehouse.boardLeft>0?1-warehouse.boardLeft/woodBoardSeconds:-1,warehouse.woodBoards);
    if(parkPlastic.tick(clockDt)){msg('Kunststoffcharge fertig.');persist();}
    parkPlasticMotion?.(parkPlastic.remaining('granulate')>0?1-parkPlastic.remaining('granulate')/PLASTIC_PROCESS.granulate.seconds:-1,parkPlastic.remaining('mold')>0?1-parkPlastic.remaining('mold')/PLASTIC_PROCESS.mold.seconds:-1,parkPlastic.granulate,parkPlastic.crates);
   }
@@ -5796,7 +5804,7 @@ if(PLAYTEST){
   target('Sortierspiel',miniPanel),target('Fahrzeugwechsel',fleetPanel),target('Industrieaufträge',industrialJobs),
   {label:'Rollwagen',point:()=>cart.root.position.clone().add(V(0,.8,0))},{label:'Transporter / Pickup',point:()=>utility.model.position.clone().add(V(0,1,0))},
   ...lines.map(l=>target(l.dock.label+' · '+l.name,V(l.dock.x,1,l.dock.z))),
-  ...terminals.map((t,i)=>target('Terminal '+(i+1),t.center)),target('Fuhrpark C',V(ROAD_DISPATCH.x,1.1,ROAD_DISPATCH.z)),target('Fahrer-Depot',V(DRIVER_DEPOT.x,1,DRIVER_DEPOT.z)),...CUSTOMER_SITES.map(s=>target(s.name,V(s.x,1,s.z))),target('Park Fahrzeugservice · Pult',V(PARK_SERVICE_PANEL.x,1,PARK_SERVICE_PANEL.z)),target('Park Fahrzeugservice · Servicebucht',V(PARK_SERVICE_BAY.x,1,PARK_SERVICE_BAY.z)),target('Park Fuhrpark · Wechselpult',V(PARK_FLEET_PANEL.x,1,PARK_FLEET_PANEL.z)),target('Park Autoverwertung · Entladebucht',V(PARK_WRECK_BAY.x,1,PARK_WRECK_BAY.z)),target('Park Waage · Entladebucht',V(PARK_DROP.x,1,PARK_DROP.z)),target('Park Lager · Ladebucht',V(PARK_STORAGE_BAY.x,1,PARK_STORAGE_BAY.z)),target('Park Sortierzentrum · Entladebucht',V(PARK_SORT_BAY.x,1,PARK_SORT_BAY.z)),...PARK_PLOTS.map(p=>target('Park '+p.id+' · '+p.name,V(p.entry.x,1.3,p.entry.z)))
+  ...terminals.map((t,i)=>target('Terminal '+(i+1),t.center)),target('Fuhrpark C',V(ROAD_DISPATCH.x,1.1,ROAD_DISPATCH.z)),target('Fahrer-Depot',V(DRIVER_DEPOT.x,1,DRIVER_DEPOT.z)),...CUSTOMER_SITES.map(s=>target(s.name,V(s.x,1,s.z))),target('Park Fahrzeugservice · Pult',V(PARK_SERVICE_PANEL.x,1,PARK_SERVICE_PANEL.z)),target('Park Fahrzeugservice · Servicebucht',V(PARK_SERVICE_BAY.x,1,PARK_SERVICE_BAY.z)),target('Park Fuhrpark · Wechselpult',V(PARK_FLEET_PANEL.x,1,PARK_FLEET_PANEL.z)),target('Park Autoverwertung · Entladebucht',V(PARK_WRECK_BAY.x,1,PARK_WRECK_BAY.z)),target('Park Holzverwertung · Entladebucht',V(PARK_WOOD_BAY.x,1,PARK_WOOD_BAY.z)),target('Park Holzverwertung · Pult',V(PARK_WOOD.x,1,PARK_WOOD.z)),target('Park Waage · Entladebucht',V(PARK_DROP.x,1,PARK_DROP.z)),target('Park Lager · Ladebucht',V(PARK_STORAGE_BAY.x,1,PARK_STORAGE_BAY.z)),target('Park Sortierzentrum · Entladebucht',V(PARK_SORT_BAY.x,1,PARK_SORT_BAY.z)),...PARK_PLOTS.map(p=>target('Park '+p.id+' · '+p.name,V(p.entry.x,1.3,p.entry.z)))
  ];
  qa=new PlaytestQA({
   eligible:()=>running&&!paused(),targets:destinations,camera,scene,

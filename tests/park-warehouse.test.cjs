@@ -82,3 +82,27 @@ assert(demReload.completeLoading(car));assert(demReload.completeUnloading(car));
 assert.equal(demReload.balance('wreck').total,4);
 const v2=received.snapshot();delete v2.dismantling;delete v2.dismantleLeft;assert.equal(new ParkWarehouse(v2).balance('metal').total,144);
 console.log('PASS wreck transfer specialised vehicle/ramp, direct receipt, bounded demontage queue, pause/reload and real recoveries without extra reward');
+
+// Specialised bulky-cargo custody and wood processing: conservation and
+// interrupted truck loading both survive the older v2 warehouse schema.
+let wood=new ParkWarehouse(),woodWorks=new Works();
+assert(wood.receive(r(200,'bulk',8),'manual'));
+assert.equal(wood.transferAmount('bulk','van','receipt-wood'),0);
+let bulk=wood.reserveTransfer('bulk','truck','receipt-wood');assert.equal(bulk.kind,'bulk');assert.equal(wood.woodFree,4);
+let cancelled=new ParkWarehouse(wood.snapshot());assert.equal(cancelled.balance('bulk').inbound,8);assert.equal(cancelled.woodFree,12);
+assert(wood.completeLoading(bulk));wood=new ParkWarehouse(wood.snapshot());
+assert.equal(wood.balance('bulk').transit,8);assert(wood.completeUnloading(bulk));assert(!wood.completeUnloading(bulk));
+assert.equal(wood.woodQueue,8);
+assert(wood.receive(r(201,'bulk',8),'driver'));assert(!wood.stageDeliveredBulk(8));assert.equal(wood.balance('bulk').inbound,8);
+assert.equal(wood.store('bulk',8),8);bulk=wood.reserveTransfer('bulk','truck','storage-wood');assert.equal(wood.shipment.amount,4);
+assert(wood.completeLoading(bulk));assert(wood.completeUnloading(bulk));assert.equal(wood.woodQueue,12);
+const metalBefore=woodWorks.stock[0];
+assert(wood.startWoodDismantle());assert(!wood.startWoodDismantle());assert(!wood.tickWood(3,woodWorks));
+wood=new ParkWarehouse(wood.snapshot());assert.equal(wood.woodLeft,5);assert(wood.tickWood(5,woodWorks));
+assert.equal(wood.balance('bulk').released,1);assert.equal(wood.woodRaw,2);assert.equal(woodWorks.stock[0],metalBefore+1);
+assert(wood.startWoodBoard());assert(!wood.startWoodBoard());assert(!wood.tickWood(2,woodWorks));
+wood=new ParkWarehouse(wood.snapshot());assert.equal(wood.boardLeft,4);assert(wood.tickWood(4,woodWorks));assert.equal(wood.woodBoards,1);
+assert.equal(wood.sellWoodBoard(),24);assert.equal(wood.sellWoodBoard(),0);wood=new ParkWarehouse(wood.snapshot());assert.equal(wood.woodSold,1);
+assert.equal(wood.balance('bulk').total,16);assert.equal(wood.balance('bulk').released+wood.balance('bulk').woodQueue+wood.balance('bulk').stored,16);
+const oldWood=received.snapshot();for(const k of ['woodQueue','woodLeft','woodRaw','boardLeft','woodBoards','woodSold'])delete oldWood[k];assert.equal(new ParkWarehouse(oldWood).balance('metal').total,144);
+console.log('PASS wood truck custody, bounded bulk and raw stock, reload mid-demontage and board press, sale once, exact material balance and old v2 migration');
