@@ -10,15 +10,16 @@ export function shell(radius:number){
  raw.dispose();
  return geo;
 }
-export const enamel=shell(.135);
+// Let esbuild omit GPU assets when UI-only consumers import vehicle specs.
+export const enamel=/* @__PURE__ */ shell(.135);
 const shapes={
  case:enamel,
- pad:shell(.25),
- strip:shell(.045),
- pin:new T.CylinderGeometry(.5,.5,1,16),
- cap:new T.SphereGeometry(.5,12,8)
+ pad:/* @__PURE__ */ shell(.25),
+ strip:/* @__PURE__ */ shell(.045),
+ pin:/* @__PURE__ */ new T.CylinderGeometry(.5,.5,1,16),
+ cap:/* @__PURE__ */ new T.SphereGeometry(.5,12,8)
 };
-const paint=new T.MeshPhongMaterial({specular:0x343f47,shininess:26});
+const paint=/* @__PURE__ */ new T.MeshPhongMaterial({specular:0x343f47,shininess:26});
 type Piece={matrix:T.Matrix4,color:number};
 
 // Batch each local assembly separately so animation pivots and culling stay local.

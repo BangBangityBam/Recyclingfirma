@@ -167,7 +167,7 @@ export class RoadFleet{
  private replace(type:RoadVehicle){
   if(type===this.type)return;
   this.model.remove(this.art.group);
-  this.art.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});
+  this.art.group.traverse(o=>{if(o instanceof T.Mesh&&o.geometry!==enamel)o.geometry.dispose();});
   this.typeValue=type;this.art=build(type);this.model.add(this.art.group);this.setCabView(this.cabView);
  }
  select(type:RoadVehicle,available:RoadAvailable,spawn:RoadPose=this.pose){
@@ -221,7 +221,7 @@ export class RoadFleet{
  }
  private clearCargoArt(){
   if(!this.cargoModel)return;
-  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});
+  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh&&o.geometry!==enamel)o.geometry.dispose();});
   this.cargoModel=undefined;
  }
  private renderCargo(c:RoadCargo){this.clearCargoArt();this.cargoValue={...c};this.cargoModel=cargoArt(c.kind);this.model.add(this.cargoModel);}
