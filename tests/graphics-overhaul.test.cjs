@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const api={exports:{}};
+const source=require('node:fs').readFileSync('src/game.ts','utf8');
+const types=source.slice(source.indexOf('const types=['),source.indexOf(' {size:[.28,.36,.27]'));
 new Function('module','require',require('esbuild').buildSync({
  stdin:{contents:`
  export {Group,Box3,Mesh,BoxGeometry,MeshBasicMaterial} from 'three';
@@ -7,6 +9,11 @@ new Function('module','require',require('esbuild').buildSync({
  export {CUSTOMER_SITES} from './customer-world';
  export {worksFront,clientFront,bayPaint} from './park-finish';
  export {pileShape} from './pile-art';
+ import {BulkPile} from './bulk-pile';
+ import * as T from 'three';
+ ${types}];
+ export {T};
+ export const pile=new BulkPile(new T.Scene(),types,true);
  `,resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false
 }).outputFiles[0].text)(api,require);
 const {Group,Box3,Mesh,BoxGeometry,MeshBasicMaterial,PARK_PLOTS,CUSTOMER_SITES,worksFront,clientFront,bayPaint,pileShape}=api.exports;
@@ -42,6 +49,35 @@ for(let i=0;i<6;i++){
  assert.deepEqual(geo.boundingBox.min.toArray(),[-.5,-.5,-.5]);
  assert.deepEqual(geo.boundingBox.max.toArray(),[.5,.5,i===3?.5351613163948059:i===5?.5264285802841187:.5]);
  assert.equal(geo.attributes.position.count,geo.attributes.color.count);
- assert(geo.index.count/3<=384);
+ assert.equal(geo.index.count/3,[320,402,588,36,896,152][i]);
 }
 console.log('PASS: 21 lots, 16 customer buildings and all 6 loose-part collision envelopes');
+const {T,pile}=api.exports;
+pile.addMixed(4000);
+const camera=new T.PerspectiveCamera(71,16/9,.09,69);
+pile.sync(camera.position);
+const state=pile.encoded;
+assert.equal(pile.bodies.reduce((n,b)=>n+b.count,0),4000);
+const matrix=new T.Matrix4(),frustum=new T.Frustum(),bb=new Box3();
+const versions=pile.bodies.map(b=>b.instanceMatrix.version);
+let saved=0;
+for(let i=0;i<16;i++){
+ camera.position.set(-3,1.66,3);
+ camera.rotation.y=i*Math.PI/8;
+ pile.cull(camera);
+ frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ for(const mesh of pile.bodies){
+  if(mesh.visible)continue;
+  saved+=mesh.count;
+  mesh.geometry.computeBoundingBox();
+  for(let j=0;j<mesh.count;j++){
+   mesh.getMatrixAt(j,matrix);
+   bb.copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
+   assert(!frustum.intersectsBox(bb),'in-view scrap excluded at turn '+i);
+  }
+ }
+}
+assert(saved>4000);
+assert.equal(pile.encoded,state);
+assert.deepEqual(pile.bodies.map(b=>b.instanceMatrix.version),versions);
+console.log('PASS: 16 headings, no false culls, unchanged transforms and save data');

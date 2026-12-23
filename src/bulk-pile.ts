@@ -72,8 +72,8 @@ export class BulkPile{
    this.shadows=new T.InstancedMesh(new T.PlaneGeometry().rotateX(-Math.PI/2),shade,FLOOR_LIMIT);
    this.shadows.frustumCulled=false;this.shadows.count=0;scene.add(this.shadows);
 
-   for(const proxy of this.proxies){
-    const mesh=new T.InstancedMesh(proxy.geometry,mat,256);
+   for(const cell of this.displayCells)for(const proxy of this.proxies){
+    const mesh=new T.InstancedMesh(proxy.geometry,mat,64);
     mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);this.bodies.push(mesh);
    }
   }else{
@@ -427,7 +427,17 @@ export class BulkPile{
   this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const visible=this.frustum.intersectsBox(this.bounds);
   if(this.shadows)this.shadows.visible=visible;
-  for(const b of this.bodies)b.visible=visible;
+  for(const [i,cell] of this.displayCells.entries()){
+   const show=visible&&!cell.isEmpty()&&this.frustum.intersectsBox(cell);
+   for(let k=0;k<this.specs.length;k++)this.bodies[i*this.specs.length+k].visible=show;
+  }
+ }
+ // Nine rendering tiles only. Physical columns, placement, pick order and
+ // encoded saves are independent of these instanced draw groups.
+ private displayCells=Array.from({length:9},()=>new T.Box3());
+ private displayIndex(x:number,z:number,kind:number){
+  const col=x<CX-3.5?0:x>CX+3.5?2:1,row=z<CZ-4?0:z>CZ+4?2:1;
+  return (row*3+col)*this.specs.length+kind;
  }
  private frustum=new T.Frustum();
  private projection=new T.Matrix4();
@@ -471,20 +481,25 @@ export class BulkPile{
    });
    return;
   }
-  const counts=this.specs.map(()=>0),matrix=new T.Matrix4(),v=new T.Vector3(),scale=new T.Vector3();
-  for(const p of this.pieces)counts[p.kind]++;
+  const counts=this.bodies.map(()=>0),matrix=new T.Matrix4(),v=new T.Vector3(),scale=new T.Vector3();
+  for(const cell of this.displayCells)cell.makeEmpty();
+  for(const p of this.pieces)counts[this.displayIndex(p.drawX??p.x,p.drawZ??p.z,p.kind)]++;
   for(const [i,b] of this.bodies.entries())if(counts[i]>b.instanceMatrix.count){
    const parent=b.parent!,m=new T.InstancedMesh(b.geometry,b.material,Math.ceil(counts[i]*1.25));
    m.frustumCulled=false;m.visible=b.visible;parent.remove(b);b.dispose();parent.add(m);this.bodies[i]=m;
   }
   counts.fill(0);let shadow=0;
   for(const p of this.pieces){
-   const m=this.bodies[p.kind],index=counts[p.kind]++;
+   const group=this.displayIndex(p.drawX??p.x,p.drawZ??p.z,p.kind);
+   const m=this.bodies[group],index=counts[group]++;
    m.setMatrixAt(index,matrix.compose(v.set(p.drawX??p.x,p.drawY,p.drawZ??p.z),this.motion.get(p)?.angle??p.rotation,scale.fromArray(this.specs[p.kind].size)));
+   this.displayCells[Math.floor(group/this.specs.length)].expandByPoint(v);
    if(p.drawY-p.shape.down<.02&&this.shadows&&shadow<this.shadows.instanceMatrix.count){
     this.shadows.setMatrixAt(shadow++,matrix.makeScale(3.45*p.rx,1,3.45*p.rz).setPosition(p.x+.02,.008,p.z-.018));
    }
   }
+  // Largest part fits a 0.6 m radius at every rotation.
+  for(const cell of this.displayCells)cell.expandByScalar(.65);
   if(this.shadows){this.shadows.count=shadow;this.shadows.instanceMatrix.needsUpdate=true;}
   for(const [i,b] of this.bodies.entries()){b.count=counts[i];b.instanceMatrix.needsUpdate=true;}
  }

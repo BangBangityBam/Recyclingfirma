@@ -48,8 +48,26 @@ type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:numbe
 export function mould(make:Box):Box{
  return (parent,x,y,z,w,h,d,c)=>{
   const part=make(parent,x,y,z,w,h,d,c);
-  if(part.geometry instanceof T.BoxGeometry&&part.geometry.parameters.width===1)
+  if(part.geometry instanceof T.BoxGeometry&&part.geometry.parameters.width===1&&part.geometry.parameters.height===1&&part.geometry.parameters.depth===1)
    part.geometry=Math.min(w,h,d)*4<Math.max(w,h,d)?shapes.strip:enamel;
   return part;
  };
+}
+
+// Only fixed, opaque siblings with the same shell can share a draw call.
+// Leave wheels, moving trays, lamps and cab visibility under their own rigs.
+export function packShells(root:T.Object3D){
+ for(const geometry of [enamel,shapes.strip]){
+  const parts=root.children.filter((m):m is T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>=>
+   m instanceof T.Mesh&&!(m instanceof T.InstancedMesh)&&m.visible&&!m.name&&
+   m.geometry===geometry&&m.material instanceof T.MeshLambertMaterial&&!m.material.transparent);
+  if(parts.length<3)continue;
+  const batch=new T.InstancedMesh(geometry,paint,parts.length);
+  parts.forEach((part,i)=>{
+   part.updateMatrix();
+   batch.setMatrixAt(i,part.matrix);batch.setColorAt(i,part.material.color);
+   root.remove(part);
+  });
+  batch.computeBoundingSphere();root.add(batch);
+ }
 }

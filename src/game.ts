@@ -1019,7 +1019,7 @@ const rats=new RatSystem(scene);rats.setTrap(!!save.trapCrafted,null);
 type Mode='loose'|'hand'|'magnet'|'inbin'|'rat'|'cart'|'belt'|'utility'|'depotPress'|'crane'|'carPress'|'industryFiber'|'industryPlastic'|'claw'|'collector'|'helper'|'buffer';
 type Hand=0|1;
 type Scrap={slide?:{x:number,z:number,until:number},roof?:boolean,pileSupport?:number,hand?:Hand,material:Material,kind:number,mesh:T.Group,body:P.Body,mode:Mode,mass:number,value:number,volume:number,since:number,soundAt:number,gone:boolean,auto?:boolean,forkRouted?:boolean,builtRouted?:boolean};
-const cart=new Cart<Scrap>(scene,box);cart.root.visible=!!save.cart;cart.sync();
+const cart=new Cart<Scrap>(scene,box,fullHall);cart.root.visible=!!save.cart;cart.sync();
 const sorter=new Sorter<Scrap>(scene,box);sorter.root.visible=!!save.belt;
 const robots:SmallCollector<Scrap>[]=[];
 function syncFleet(){
@@ -1099,7 +1099,7 @@ function syncAwards(){
  awardSign.visible=hasBadge(save,2);productionAward.visible=hasBadge(save,PRODUCTION_BADGE);cart.setTray(hasBadge(save,3));
 }
 syncAwards();
-const utility=new Utility<Scrap>(scene,box);utility.model.visible=!!save.utility;utility.setBed(!!save.utilityBed);utility.setPickup(!!save.pickupMode);
+const utility=new Utility<Scrap>(scene,box,fullHall);utility.model.visible=!!save.utility;utility.setBed(!!save.utilityBed);utility.setPickup(!!save.pickupMode);
 roadArt([outFloor.mesh,depotFloor.mesh,industryFloor.mesh],
  [utility.model,crane.carrier,bulkLoader.carrier,bulkReceiver.carrier],[yardScene,depotScene,industryScene],fullHall);
 const paperLine=new PaperLine<Scrap>(scene,paperTarget,box);

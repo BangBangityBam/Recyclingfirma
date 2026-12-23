@@ -1,4 +1,4 @@
-import {mould} from './enamel';
+import {mould,packShells} from './enamel';
 import * as T from 'three';
 import {CargoLayout} from './cargo-layout';
 import {factoryModel} from './factory-art';
@@ -13,7 +13,7 @@ export class Cart<S extends Freight> {
  pushing=false;
  readonly handle=new T.Vector3();
  private cargoLayout=new CargoLayout();
- constructor(scene:T.Scene,shape:Shape){
+ constructor(scene:T.Scene,shape:Shape,webgl=false){
   shape=mould(shape);
   const green=0x10b5aa, dark=0x193950, rubber=0x292f32;
   this.root.position.set(8.15,0,4.35);this.root.rotation.y=-.25;this.root.visible=false;scene.add(this.root);
@@ -59,6 +59,7 @@ export class Cart<S extends Freight> {
    };
    cylinder(.14,.18,0,rubber);cylinder(.055,.035,Math.sign(x)*.095,0x9ba6a2);
   }
+  if(webgl)packShells(this.root);
  }
  setTray(active:boolean){this.tray.visible=active;this.capacity=active?12:10;}
  get volume(){return this.cargo.reduce((n,s)=>n+s.volume,0);}

@@ -61,7 +61,6 @@ export class YardHelper<S extends Load>{
   for(const side of [-1,1]){
    box(this.torso,side*.125,1.67,0,.041,.066,.072,skin);
    box(this.torso,side*.054,1.69,-.124,.036,.034,.018,0x283844);
-
   }
   box(this.torso,0,1.625,-.127,.06,.038,.035,0xa86848);
   hydraulicCylinder(this.torso,0,1.798,0,.308,.058,0xffad20).name='Schutzhelm';

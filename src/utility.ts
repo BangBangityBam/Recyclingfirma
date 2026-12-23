@@ -1,5 +1,5 @@
 import {cabShell} from './fleet-finish';
-import {mould} from './enamel';
+import {mould,packShells} from './enamel';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {CargoLayout,cargoBounds,type Support} from './cargo-layout';
@@ -44,7 +44,7 @@ export class Utility<S extends Freight>{
  speed=0;
  private wheels:T.Group[]=[];
  private cargoLayout=new CargoLayout();
- constructor(scene:T.Scene,box:Shape){
+ constructor(scene:T.Scene,box:Shape,webgl=false){
   box=mould(box);
   scene.add(this.model);this.model.visible=false;this.model.position.set(16.25,0,6.86);this.model.rotation.y=Math.PI/2;
   this.model.add(this.originalBed,this.expandedBed,this.pickupBody,this.vanCab);this.expandedBed.visible=false;this.pickupBody.visible=false;this.pickupBody.add(this.pickupHood,this.pickupInterior,this.parkedPickup);this.model.add(this.parkedVan,this.driverControls);
@@ -77,7 +77,7 @@ export class Utility<S extends Freight>{
    box(this.expandedBed,side*.64,.79,1.913,.11,.056,.021,0xe87946);
   }
   box(this.vanCab,0,1.80,-.20,1.29,.065,.71,charcoal);
-  // Interior pieces are only visible from the interior camera: the licensed
+  // Interior pieces are only visible from the interior camera: the
   // exterior shell must not have a second dashboard sticking through it.
   box(this.driverControls,0,.91,.025,.65,.22,.089,charcoal);
   box(this.driverControls,0,.64,-.12,.65,.11,.37,charcoal);
@@ -104,7 +104,7 @@ export class Utility<S extends Freight>{
   const teal=0x39948c;
   box(this.pickupHood,0,.65,-.86,1.45,.50,.77,teal);
   // Lightweight cabin frame for the inward view. No opaque window glass
-  // between the driver camera and the road; the full imported cab is outside.
+  // between the driver camera and the road; the full cab is outside.
   box(this.pickupInterior,0,1.655,-.17,1.29,.06,.83,teal);
   box(this.pickupInterior,0,1.60,-.57,1.29,.085,.055,charcoal);
   for(const side of [-1,1]){
@@ -124,6 +124,7 @@ export class Utility<S extends Freight>{
   tailLights(this.pickupBody,.53,1.277,.74);
   cabShell(this.parkedVan,box,false);
   cabShell(this.parkedPickup,box,true);
+  if(webgl)for(const group of [this.parkedVan,this.parkedPickup,this.originalBed,this.expandedBed])packShells(group);
   this.syncAppearance();
  }
  private syncAppearance(){

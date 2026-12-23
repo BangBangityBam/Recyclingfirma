@@ -1,3 +1,4 @@
+import {storedMetal} from './recovered-metal';
 import * as T from 'three';
 import {sectors,type Sector} from './campus';
 import {factoryModel,type FactoryModel} from './factory-art';
@@ -306,8 +307,10 @@ function pack(root:T.Group,objects:T.Object3D[]){
   meshes.forEach(m=>m.parent?.remove(m));
  }
  for(const [geometry,meshes] of modelBatches){
-  const inst=new T.InstancedMesh(geometry,meshes[0].material,meshes.length);
-  inst.name=meshes[0].name+' · Lagerinstanzen';
+  // Substitute display meshes after the original stock footprints are recorded.
+  const shell=storedMetal(meshes[0].name);
+  const inst=new T.InstancedMesh(shell??geometry,meshes[0].material,meshes.length);
+  inst.name=(shell?'Werkstoff · Formteile':meshes[0].name)+' · Lagerinstanzen';
   meshes.forEach((m,i)=>inst.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,m.matrixWorld)));
   inst.computeBoundingSphere();root.add(inst);
   meshes.forEach(m=>m.parent?.remove(m));
