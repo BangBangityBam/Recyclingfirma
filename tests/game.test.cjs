@@ -125,8 +125,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.key('KeyQ');old=run.lockCalls.length;run.byId('quickMenu').fire('cancel');resume(old);
   click('pauseButton');old=run.lockCalls.length;click('toMenu');assert.equal(run.lockCalls.length,old);assert(!run.byId('overlay').hidden);
   run.byId('settings').showModal();click('settingsBack');assert.equal(run.lockCalls.length,old);
+  // Simulate a browser refusing lock on a gesture. Normal cursor movement
+  // over the view must still resume looking without another click.
+  const free=await boot(new Map(),()=>.43,'?playtest=1',true),f=free.runtime;
+  free.flushLock();assert(f.aimFirstTerminal());f.openShop();free.flushLock();
+  free.byId('view').requestPointerLock=()=>Promise.reject(new Error('denied'));
+  free.byId('close').onclick();assert(!f.paused()&&!free.document.pointerLockElement);
+  const before=f.cameraYaw(),move=x=>free.byId('view').onpointermove({pointerType:'mouse',pointerId:1,clientX:x,clientY:300});
+  move(500);move(552);assert.notEqual(f.cameraYaw(),before);
+  free.byId('pauseButton').onclick();const pausedYaw=f.cameraYaw();move(610);assert.equal(f.cameraYaw(),pausedYaw);
   const touch=await boot(new Map(),()=>.43,'?playtest=1&touch=1',true);assert.equal(touch.lockCalls.length,0);touch.byId('works').showModal();touch.byId('workClose').onclick();assert.equal(touch.lockCalls.length,0);
-  console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, touch never captures');
+  console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, denied pointer lock fallback moves view without click, touch never captures');
   return;
  }
  if(process.argv[2]==='--hand-motion'){

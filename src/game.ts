@@ -1225,13 +1225,14 @@ let load:Scrap[]=[];let volume=0;const deliveries:{s:Scrap,start:number,from:T.V
 const pressPos=V(0,.9,-6.2), keys=new Set<string>(), joy={x:0,y:0};
 let popupUntil=0,redUntil=0;q('missortFlash').hidden=true;
 let status='',statusUntil=0,dragLook:number|null=null,lastX=0,lastY=0;
+let freeLookX:number|null=null,freeLookY=0;
 const touch=matchMedia('(pointer: coarse)').matches || launchParams.has('touch');
 const modeLink=q<HTMLAnchorElement>('playtestLink');
 const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.3';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.3.1';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1244,7 +1245,7 @@ const bulkMenu=q<HTMLDialogElement>('bulkMenu'), helperMenu=q<HTMLDialogElement>
 const workDialog=q<HTMLDialogElement>('works');
 const paused=()=>quickMenu.open||inventoryDialog.open||tabletOverview.open||workDialog.open||yardPlan.open||helperMenu.open||bulkMenu.open||mini.open||reveal.active||shop.open||pause.open||settings.open||help.open||firstShift.open||shiftReport.open||jobMenu.open||achievementsMenu.open||rewardReceipt.open||!q('overlay').hidden;
 let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
-function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;}
+function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;}
 // Pointer lock requires a fresh user gesture, so reacquire during the close
 // button/key/cancel handler, never in the later asynchronous 'close' event.
 function resumeGameplayLook(){
@@ -1441,7 +1442,7 @@ function releasePointerLock(){
  document.exitPointerLock?.();
 }
 function markFocus(){
- if(document.pointerLockElement===q('view')){dragLook=null;hadPointer=true;expectedPointerRelease=false;}
+ if(document.pointerLockElement===q('view')){dragLook=null;freeLookX=null;hadPointer=true;expectedPointerRelease=false;}
  else{
   const intentional=expectedPointerRelease;expectedPointerRelease=false;
   if(hadPointer){hadPointer=false;if(!intentional)showPause();}
@@ -3748,10 +3749,22 @@ view.onpointerdown=e=>{
  dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;view.setPointerCapture(e.pointerId);
 };
 view.onpointermove=e=>{
- if(dragLook!==e.pointerId||paused()||document.pointerLockElement===view)return;
- look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;
+ if(!running||paused()||document.pointerLockElement===view){freeLookX=null;return;}
+ if(dragLook!==null&&dragLook===e.pointerId){
+  look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;return;
+ }
+ // Browsers can refuse a pointer-lock request even in a close-button gesture.
+ // In that case let desktop players look immediately using normal cursor
+ // movement over the scene, with no click required. UI and touch are unaffected.
+ if(!touch&&e.pointerType==='mouse'&&dragLook===null){
+  if(freeLookX!==null){
+   look(T.MathUtils.clamp(e.clientX-freeLookX,-80,80),T.MathUtils.clamp(e.clientY-freeLookY,-80,80));
+  }
+  freeLookX=e.clientX;freeLookY=e.clientY;
+ }
 };
-view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;};
+view.onpointerleave=()=>{freeLookX=null;};
+view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;freeLookX=null;};
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
 addEventListener('keydown',e=>{
  if(mini.open){
