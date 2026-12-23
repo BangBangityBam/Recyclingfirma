@@ -15,14 +15,6 @@ export function horizon(scene:T.Scene){
   for(let j=0;j<xy.length;j+=2)g.lineTo(xy[j],xy[j+1]);
   g.closePath();g.fill();
  }
- // Broad, angular cloud banks with a cool underside.
- for(let n=0;n<23;n++){
-  const X=80+n*175+random()*60,Y=528+random()*195;
-  g.save();g.translate(X,Y);const a=.52+random()*.94;g.scale(a,a*.81);
-  poly('#fff9e9',-74,0,-67,-12,-38,-16,-27,-36,1,-42,18,-36,32,-21,52,-20,64,-8,84,-6,88,0);
-  poly('#d5eff6',-74,0,-36,-6,-28,-12,-4,-12,8,-6,45,-4,59,-7,88,0);
-  g.fillStyle='#fff9e9';g.fillRect(-102,6,43,4);g.restore();
- }
  for(let j=0;j<2;j++){
   const ridge=(x:number)=>825-37*j-(1-j)*74-Math.cos(x*14*Math.PI/w)*28-Math.sin(x*26*Math.PI/w)*21;
   for(let n=0;n<64;n++){

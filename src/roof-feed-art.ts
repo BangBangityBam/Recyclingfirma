@@ -4,6 +4,7 @@ import {INTAKE} from './intake';
 import {factoryModel} from './factory-art';
 import {roller,spin} from './round-motion';
 import {fixedNameplate} from './station-nameplate';
+import {IndustrialControl} from './industrial-control';
 
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 // The visible lip defines the real release boundary. The physical bodies
@@ -39,7 +40,7 @@ export class RoofFeedArt{
  readonly root=new T.Group();readonly extension=new T.Group();readonly control=new T.Group();
  readonly shutters:{group:T.Mesh;closedZ:number;heightBias:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
  private previous=0;private tail=0;private flowAge=1;private bonus=0;private motion=0;
- private button:T.Mesh;private pressed=0;
+ readonly lever:IndustrialControl;private pressed=0;
  constructor(scene:T.Scene,box:Box){
   const root=this.root;root.name='Dachtrichter · Verteilanlage';root.position.set(CHUTE.x,CHUTE.y,CHUTE.z);scene.add(root);
   // Broad square inlet at the ceiling, tapering almost to the lower
@@ -101,24 +102,21 @@ export class RoofFeedArt{
   // The old control button stays at its existing crosshair target. Its base
   // and lamp are now part of a small clearly marked floor-mounted station.
   const control=this.control;control.name='Dachtrichter · Lieferpult';control.position.set(INTAKE.x,0,INTAKE.z);scene.add(control);
-  box(control,0,.045,0,.52,.09,.48,0x2d4856);
-  factoryModel(control,'structure-short',0,.09,0,.36,.24,.33,0,0x4d7586);
-  box(control,0,.35,0,.52,.14,.46,0x2f5364);
-  this.button=box(control,0,.438,.035,.28,.077,.28,0xeeb348);this.button.name='Nachschub · Druckknopf';
-  for(const [z,yaw] of [[.237,0],[-.237,Math.PI]])fixedNameplate(control,'NACHSCHUB',0,.35,z,.50,.13,yaw);
+  this.lever=new IndustrialControl(control,0,0,box,'NACHSCHUB',false);
   const light=new T.Mesh(new T.BoxGeometry(.28,.058,.063),new T.MeshBasicMaterial({color:0x68b992}));
-  light.position.set(0,.447,-.154);light.name='Trichterstatus';control.add(light);this.lamps.push(light);
+  light.position.set(0,.90,-.19);light.name='Trichterstatus';control.add(light);this.lamps.push(light);
  }
  // Bonus deliveries have no pending counter. A short visual feed pulse is
  // all they need; no changes to item timing, production or persistence.
- pulse(){this.bonus=.85;this.tail=.85;this.pressed=.19;this.flowAge=0;}
+ pull(){this.pressed=.22;}
+ pulse(){this.bonus=.85;this.tail=.85;this.pull();this.flowAge=0;}
  update(dt:number,pending:number,cooling:boolean){
   const delta=this.previous-pending;
-  if(pending>this.previous){this.pressed=.19;this.flowAge=0;}
+  if(pending>this.previous){this.flowAge=0;}
   if(delta>0){this.tail=.85;this.flowAge=0;}
   this.previous=pending;
   this.bonus=Math.max(0,this.bonus-dt);this.tail=Math.max(0,this.tail-dt);this.flowAge+=dt;
-  this.pressed=Math.max(0,this.pressed-dt);this.button.position.y=.438-.044*(this.pressed/.19);
+  this.pressed=Math.max(0,this.pressed-dt);this.lever.momentary(this.pressed/.22);
   const feeding=pending>0||this.tail>0||this.bonus>0;
   // The slats stay above the spawn envelope even when closed, so the
   // opening remains visual and never delays the real delivery.

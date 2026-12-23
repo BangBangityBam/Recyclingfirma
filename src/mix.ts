@@ -23,7 +23,7 @@ export class Mix {
     'electric','pickup','plastic','granulator','press_manual_1','press_manual_2','press_auto_1','press_auto_2',
     'vehicle_tire','crane_drive','crane_hoist','crane_slew','claw_contact','claw_release',
     ...Array.from({length:4},(_,i)=>'asphalt_step_'+i),...Array.from({length:4},(_,i)=>'scrap_step_'+i),
-    'robot_drive','robot_pickup','robot_drop'];
+    'robot_drive','robot_pickup','robot_drop','rain','thunder'];
   private downloads?:Map<string,Promise<ArrayBuffer|null>>;
   prefetch(){
     this.downloads??=new Map(this.names.map(key=>[key,(async()=>{
@@ -170,6 +170,7 @@ export class Mix {
     this.motionLoop('crane_hoist',h?(.11+.24*h)*headGain:0,(claw?.89:1)*(.84+.18*h),headPan);
     this.motionLoop('crane_slew',b?(.10+.20*b)*headGain:0,.82+.29*b,headPan);
   }
+  weather(rain:number,outdoors:boolean){this.motionLoop('rain',Math.max(0,rain)*(outdoors?.27:.055),1,0); }
   robotFleet(active:readonly {id:number,speed:number,gain:number,pan:number}[]){
     // Five independently panned motors reuse one sample buffer, with
     // different pitches/phases. Bound their combined loudness; the

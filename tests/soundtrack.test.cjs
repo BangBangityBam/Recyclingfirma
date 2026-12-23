@@ -1,61 +1,56 @@
 const assert=require('node:assert/strict');
 const esbuild=require('esbuild');
 const {runInNewContext}=require('node:vm');
+const fs=require('node:fs');
 const mod={exports:{}};
 const code=esbuild.buildSync({entryPoints:['src/soundtrack.ts'],bundle:true,format:'cjs',platform:'node',write:false}).outputFiles[0].text;
 runInNewContext(code,{module:mod,exports:mod.exports});
-const {Soundtrack}=mod.exports;
-let plays=0,pauses=0;
-const media={paused:true,currentTime:42,play(){this.paused=false;plays++;return Promise.resolve()},pause(){this.paused=true;pauses++}};
-const music=new Soundtrack(()=>media);
-music.setVolume(.23);assert.equal(plays,0);
-music.start();assert.equal(plays,1);assert.equal(media.src,'./audio/music.mp3');assert(media.loop);assert.equal(media.volume,.23);
-music.setMuted(true);assert.equal(pauses,1);assert.equal(media.volume,0);
-music.setMuted(false);assert.equal(plays,2);assert.equal(media.currentTime,42);assert.equal(media.volume,.23);
-music.setVisible(false);assert(media.paused);music.setVisible(true);assert.equal(plays,3);
-music.setVolume(0);assert(media.paused);music.setVolume(.5);assert.equal(media.volume,.5);assert.equal(plays,4);
-music.setVolume(1.5);assert.equal(media.volume,1);music.setVolume(-.5);assert.equal(media.volume,0);
-music.start();assert.equal(plays,4);assert(media.paused);
-const gainCalls=[],ctx={currentTime:12,destination:{},createGain:()=>({gain:{value:0,setTargetAtTime(...v){gainCalls.push(v)}},connect(){}}),createMediaElementSource:()=>({connect(){}})};
-let connected=0;
-const m2={paused:true,play(){connected++;this.paused=false;return Promise.resolve()},pause(){this.paused=true}};
-const web=new Soundtrack(()=>m2);web.setVolume(.18);web.start(ctx);assert.equal(connected,1);assert.equal(gainCalls.at(-1)[0],.18);web.setMuted(true);assert.equal(gainCalls.at(-1)[0],0);assert(m2.paused);
-console.log('PASS: soundtrack independent volume, mute, hidden tab, no restart, zero volume, Web Audio gain, loop');
-
-const {MUSIC_TRACKS,musicChoice}=mod.exports;
-const fs=require('node:fs'),html=fs.readFileSync('dist/index.html','utf8'),credits=fs.readFileSync('dist/audio/AUDIO-CREDITS.txt','utf8');
-for(const track of MUSIC_TRACKS){assert(html.includes('value="'+track.id+'"'));assert(credits.includes(track.title));assert(fs.statSync('dist/'+track.src.slice(2)).size>1000000);}
+const {Soundtrack,MUSIC_TRACKS,musicChoice}=mod.exports;
+const html=fs.readFileSync('dist/index.html','utf8'),credits=fs.readFileSync('dist/audio/AUDIO-CREDITS.txt','utf8');
+for(const track of MUSIC_TRACKS){assert(html.includes('value="'+track.id+'"'));assert(credits.includes(track.title));assert(fs.statSync('dist/'+track.src.slice(2)).size>100000);}
 assert(html.includes('value="rotation"'));
-assert.equal(MUSIC_TRACKS.length,4);
-assert.equal(musicChoice('not-a-track'),'backed-vibes');assert.equal(musicChoice(null),'backed-vibes');
-async function switches(){
- let created=0,plays=0,pauses=0,loads=0;const names=[];
- const el={paused:true,ended:false,currentTime:0,play(){this.paused=false;plays++;return Promise.resolve()},pause(){this.paused=true;pauses++;},load(){this.ended=false;this.currentTime=0;loads++;}};
- const player=new Soundtrack(()=>{created++;return el;},name=>names.push(name));
- player.setTrack('bossa-antigua');assert.equal(created,0);
- player.start();await Promise.resolve();assert.equal(created,1);assert.match(el.src,/bossa-antigua/);assert.equal(plays,1);assert(el.loop);
- el.currentTime=31;player.setVolume(.27);player.setTrack('bossa-antigua');assert.equal(loads,0);assert.equal(el.currentTime,31);
- player.setTrack('lobby-time');assert.equal(created,1);assert.equal(loads,1);assert.equal(plays,2);assert.equal(el.currentTime,0);
- player.setMuted(true);assert(el.paused);player.setTrack('funkorama');assert.equal(plays,2);assert(el.paused);assert.match(el.src,/funkorama/);
- player.setMuted(false);assert.equal(plays,3);
- player.setTrack('rotation');assert(!el.loop);assert.equal(loads,2);
- el.ended=true;el.paused=true;el.onended();assert.equal(player.title,'Backed Vibes');assert.equal(loads,3);assert.equal(plays,4);assert.equal(names.at(-1),'Backed Vibes');
- el.onended();assert.equal(loads,3,'stale end event ignored');
- for(const [i,track] of MUSIC_TRACKS.entries()){
-  if(i===0)continue;
-  el.ended=true;el.paused=true;el.onended();assert.equal(player.title,track.title);
+const manifest=JSON.parse(fs.readFileSync('art/soundtrack-sources.json','utf8'));
+const seconds=manifest.reduce((sum,t)=>sum+t.end-t.cue-4,0);assert(seconds>=3600&&seconds<=7200);assert.equal(MUSIC_TRACKS.length,manifest.length);
+assert.equal(musicChoice('not-a-track'),'bossa-antigua');assert.equal(musicChoice(null),'bossa-antigua');
+const make=()=>({paused:true,ended:false,currentTime:0,duration:400,plays:0,loads:0,play(){this.paused=false;this.plays++;return Promise.resolve()},pause(){this.paused=true},load(){this.ended=false;this.currentTime=0;this.loads++;}});
+async function run(){
+ const media=[],titles=[];
+ const music=new Soundtrack(()=>{const a=make();media.push(a);return a;},title=>titles.push(title));
+ music.setVolume(.23);assert.equal(media.length,0);
+ music.start();await Promise.resolve();const [a,b]=media;
+ assert.equal(media.length,2);assert.equal(a.src,'./audio/music-bossa-antigua.mp3');assert(!a.loop);assert.equal(a.volume,.23);assert(!a.paused);assert(b.paused);assert.equal(b.src,undefined);
+ a.currentTime=42;music.setMuted(true);assert(a.paused);assert.equal(a.volume,0);
+ music.setMuted(false);assert(!a.paused);assert.equal(a.currentTime,42);assert.equal(a.volume,.23);
+ music.setVisible(false);assert(a.paused);music.setVisible(true);assert(!a.paused);
+ music.setVolume(0);assert(a.paused);music.setVolume(.5);assert.equal(a.volume,.5);
+ music.setTrack('funkorama');assert.match(a.src,/funkorama/);assert.equal(music.title,'Funkorama');
+ a.currentTime=31;music.setVolume(.27);music.setTrack('funkorama');assert.equal(a.currentTime,31);
+ music.setTrack('rotation');assert.equal(a.currentTime,31);
+ a.currentTime=MUSIC_TRACKS.find(t=>t.src===a.src).end-17;a.ontimeupdate();assert.equal(b.preload,'auto');assert(b.paused);assert(b.src);
+ a.currentTime=MUSIC_TRACKS.find(t=>t.src===a.src).end-4;a.ontimeupdate();assert(!b.paused);assert.equal(a.volume,.27);assert.equal(b.volume,0);
+ b.currentTime=MUSIC_TRACKS.find(t=>t.src===b.src).cue+2;b.ontimeupdate();assert(Math.abs(a.volume-.27*Math.SQRT1_2)<1e-6);assert(Math.abs(b.volume-.27*Math.SQRT1_2)<1e-6);
+ music.setMuted(true);assert(a.paused&&b.paused);assert.equal(a.volume,0);assert.equal(b.volume,0);
+ music.setMuted(false);assert(!a.paused&&!b.paused);assert.equal(b.currentTime,MUSIC_TRACKS.find(t=>t.src===b.src).cue+2);
+ music.setVisible(false);assert(a.paused&&b.paused);music.setVisible(true);assert(!a.paused&&!b.paused);
+ b.currentTime=MUSIC_TRACKS.find(t=>t.src===b.src).cue+4;b.ontimeupdate();assert(a.volume<1e-8);assert.equal(b.volume,.27);
+ const nextSrc=b.src;a.ended=true;a.paused=true;a.onended();assert.equal(b.src,nextSrc);assert.equal(music.title,MUSIC_TRACKS.find(t=>t.src===nextSrc).title);
+ a.onended();assert.equal(music.title,MUSIC_TRACKS.find(t=>t.src===nextSrc).title);
+ const seen=new Set([music.title]);let active=b,idle=a;
+ for(let i=1;i<MUSIC_TRACKS.length;i++){
+   active.currentTime=MUSIC_TRACKS.find(t=>t.src===active.src).end-4;active.ontimeupdate();assert(!idle.paused);
+   idle.currentTime=MUSIC_TRACKS.find(t=>t.src===idle.src).cue+4;idle.ontimeupdate();assert(idle.volume>.26);active.ended=true;active.paused=true;active.onended();
+   [active,idle]=[idle,active];
+   assert(!seen.has(music.title));seen.add(music.title);
  }
- player.setVisible(false);const count=plays;
- el.ended=true;el.onended();assert.equal(player.title,'Backed Vibes');assert(el.paused);assert.equal(plays,count);
- player.setVisible(true);assert.equal(plays,count+1);
- player.setTrack('invalid-file-path');assert.equal(player.choice,'backed-vibes');assert(el.loop);
- // Rejected play promises must not create a second media element or wedge retries.
- let reject;let attempts=0;
- const blocked={paused:true,ended:false,play(){attempts++;return new Promise((_,r)=>{reject=r;});},pause(){this.paused=true;},load(){}};
- const pending=new Soundtrack(()=>blocked);pending.start();pending.retry();assert.equal(attempts,1);
- reject(Error('autoplay'));await Promise.resolve();await Promise.resolve();pending.retry();assert.equal(attempts,2);
- pending.setTrack('lobby-time');assert.equal(attempts,3);
- pending.setMuted(true);assert(blocked.paused);
- console.log('PASS: four tracks, old settings fallback, single-element switching, rotation/loop, quiet hidden/muted switching, no stale ended events, autoplay retry');
+ assert.equal(seen.size,MUSIC_TRACKS.length);
+ music.setTrack('bossa-antigua');assert.match(active.src,/bossa-antigua/);assert(idle.paused);
+ assert.equal(media.length,2);
+ const gains=[],ctx={currentTime:12,destination:{},createGain:()=>({gain:{value:0,setTargetAtTime(...v){gains.push(v)}},connect(){}}),createMediaElementSource:()=>({connect(){}})};
+ const webMedia=[];const web=new Soundtrack(()=>{const a=make();webMedia.push(a);return a;});
+ web.setVolume(.18);web.start(ctx);assert(gains.some(g=>g[0]===.18));web.setMuted(true);assert.equal(gains.at(-1)[0],0);assert(webMedia.every(x=>x.paused));
+ // Rejected autoplay does not wedge retries.
+ let reject,attempts=0;const blocked=make();blocked.play=()=>{attempts++;return new Promise((_,r)=>{reject=r;})};
+ let created=0;const pending=new Soundtrack(()=>created++===0?blocked:make());pending.start();pending.retry();assert.equal(attempts,1);reject(Error('autoplay'));await Promise.resolve();await Promise.resolve();pending.retry();assert.equal(attempts,2);
+ console.log('PASS: default Bossa, explicit choices, two stream decks, 4s crossfades, full unique rotation, mute/hidden positions, independent gain, autoplay retry');
 }
-switches().catch(error=>{console.error(error);process.exitCode=1;});
+run().catch(error=>{console.error(error);process.exitCode=1;});

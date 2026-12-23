@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {HALL} from './hall';
 import {GATE_Z,GATE_X,DEPOT_GATE_X,INDUSTRY_GATE_X} from './yard';
 type Surface={x:number,z:number,w:number,d:number,index:number};
 export const roadSurface=(floor:T.Mesh,index:number):Surface=>{
  const w=floor.scale.x,d=floor.scale.z;
  return {x:floor.position.x-w/2,z:floor.position.z-d/2,w,d,index};
 };
-const asphalt=0x495963,concrete=0x869395,edgePaint=[0x21bab2,0x549bf8,0xffa52e],white=0xfff5d9;
+const asphalt=0x4c565b,concrete=0x869395,white=0xe4ded0;
 const hex=(n:number)=>'#'+n.toString(16).padStart(6,'0');
 const coreWidth=5.25;
 export function roadBands(s:Surface){
@@ -22,7 +23,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   const left=[GATE_X+.16,DEPOT_GATE_X,INDUSTRY_GATE_X][i];
   const right=i===0?DEPOT_GATE_X:i===1?INDUSTRY_GATE_X:previous.x+previous.w;
   floor.position.x=(left+right)/2;floor.scale.x=right-left;
-  const s=roadSurface(floor,i),{x,z,w,d}=s,band=roadBands(s),paint=edgePaint[i];
+  const s=roadSurface(floor,i),{x,z,w,d}=s,band=roadBands(s);
   const road=(u:number,v:number,a:number,b:number,c:number,name:string)=>{
    const mesh=new T.Mesh(slab,new T.MeshBasicMaterial({color:c}));
    const top=name==='Fahrbahn'?.0008:.0016;
@@ -35,8 +36,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   if(!webgl){
    road(x,band.lo,w,coreWidth,asphalt,'Fahrbahn');
    for(const edge of [band.lo,band.hi]){
-    road(x,edge-.075,w,.15,paint,'Fahrbahnrand');
-    road(x,edge+(edge===band.lo?.125:-.195),w,.07,white,'Randlinie');
+    road(x,edge+(edge===band.lo?.035:-.115),w,.08,white,'Randlinie');
    }
    continue;
   }
@@ -48,7 +48,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   // Expansion joints and subtle alternating slabs on the pedestrian shoulders.
   for(let u=x;u<x+w;u+=2.15){
    for(const [a,b] of [[z,band.lo],[band.hi,z+d]]){
-    rect(u,a,Math.min(2.12,x+w-u),b-a,Math.floor((u-x)/2.15)%2?'#8e9a9d':'#9ba7a7');
+    rect(u,a,Math.min(2.12,x+w-u),b-a,Math.floor((u-x)/2.15)%2?'#929b9d':'#98a2a1');
     rect(u,a,.035,b-a,'#58686d');
     rect(u+.036,a,.025,b-a,'#c2cbca');
    }
@@ -59,21 +59,10 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
    rect(u,v,.024+(j%3)*.014,.026,j%3?'#182e3a28':'#ccd7d214');
   }
   for(const edge of [band.lo,band.hi]){
-   rect(x,edge-.10,w,.20,hex(paint));
-   rect(x,edge+(edge===band.lo?.14:-.22),w,.08,hex(white));
+   rect(x,edge+(edge===band.lo?.035:-.115),w,.08,hex(white));
    // Wheel paths offset symmetrically from the actual gate center.
    const laneCenter=GATE_Z+(edge===band.lo?-1:1)*1.29;
    for(const offset of [-.60,.60])rect(x,laneCenter+offset-.10,w,.20,'#152b3524');
-  }
-  // Paint only the shoulders; the center line is provided by laneDashes
-  // above the surface. Do not duplicate an offset center line or crosswalk.
-  for(const side of [-1,1]){
-   const pathZ=GATE_Z+side*3.36;
-   if(pathZ<z+.14||pathZ>z+d-.14)continue;
-   for(let u=x+.85;u<x+w-.3;u+=2.7){
-    rect(u,pathZ-.17,.72,.34,'#d8ddd691');
-    rect(u+.15,pathZ-.09,.42,.18,'#6f8486');
-   }
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const top=new T.MeshBasicMaterial({map}),base=new T.MeshBasicMaterial({color:concrete});
@@ -83,7 +72,7 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   const trees=new T.InstancedMesh(new T.ConeGeometry(1,1,7),new T.MeshLambertMaterial(),64);
   let n=0;
   for(const zz of [-2,15])for(let xx=Math.max(12,x);xx<x+w;xx+=2.6){
-   if(n+2>64||(zz<0?xx<24:xx>32&&xx<48))continue;
+   if(n+2>64||(zz<0?xx<24:xx>32&&xx<48)||xx-1.8<HALL.maxX+.16&&xx+1.8>HALL.minX&&zz+1.8>HALL.minZ&&zz-1.8<HALL.maxZ)continue;
    const h=3.8+1.6*Math.sin(xx*4+zz);
    for(const j of [0,1]){
     const r=1.8-j*.48;

@@ -46,15 +46,15 @@ const vehicle=new Group();roadArt(wf,[vehicle],wg,true);
 for(const f of wf){assert.equal(f.material.length,6);assert(f.material[2].map);assert(f.material.filter(m=>m.map).length===1,'texture top only');}
 assert(vehicle.children[0].position.y<.02,'shadow is close to ground');
 const campusScene=new Scene(),large=[new Group(),new Group(),new Group()],world=new World();campusScene.add(...large);buildCampus(large,world,true);campusScene.updateMatrixWorld(true);
-const flags=campusScene.getObjectByName('Geländefahnen · C'),p=flags.geometry.getAttribute('position');
-const before=Array.from(p.array);campusAmbient[2](1.5);const changed=Array.from(p.array);
-let moving=0;
-for(let i=0;i<before.length;i+=3){
- const j=i/3,tip=j%9===2;
- if(!tip)assert.deepEqual(changed.slice(i,i+3),before.slice(i,i+3),'rope and attachment do not shift');
- else moving+=before[i]!==changed[i]?1:0;
+assert(!campusScene.getObjectByName('Geländefahnen · C'),'decorative pennants removed');
+for(const [i,group] of large.entries()){
+ const pipes=[];group.traverse(o=>{if(o.name==='Abluftleitung · '+String.fromCharCode(65+i))pipes.push(o);});
+ assert.equal(pipes.length,4,'four thick service ducts in each sector');
+ for(const p of pipes){
+  const b=new Box3().setFromObject(p,true);assert(b.min.y>11.5&&b.max.z-b.min.z>20);
+  assert(world.bodies.some(body=>body.position.distanceTo(new T.Vector3(...p.position.toArray()))<1e-5),'pipe has elevated solid collision');
+ }
 }
-assert(moving>0);const ver=p.version;campusAmbient[2](1.501);assert.equal(p.version,ver,'12 Hz distant flags');
 const industrial=large[2];
 function hit(x,y,z,side){
  const ray=new Raycaster(new Vector3(x,y,z+side*7),new Vector3(0,0,-side),0,4);
@@ -78,4 +78,4 @@ const simple=[new Group(),new Group(),new Group()],simpleWorld=new World();
 buildCampus(simple,simpleWorld,false);
 const shapes=w=>w.bodies.map(b=>({pos:b.position.toArray(),half:b.shapes.map(s=>s.halfExtents.toArray())}));
 assert.deepEqual(shapes(world),shapes(simpleWorld),'industrial building collision identical');
-console.log('PASS: three road centers, flush fallback paint, top-only textures, grounded shadows; retracting shutters with slats and status; independent wind-blown flags; six industrial doors per building and recessed windows both faces, identical colliders');
+console.log('PASS: three road centers, flush fallback paint, top-only textures, grounded shadows; retracting shutters with slats and status; real elevated utility pipes replacing flags; six industrial doors per building and recessed windows both faces, identical colliders');

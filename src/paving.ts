@@ -74,9 +74,11 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
    for(let i=0;i<=cross.length;i++){
     const start=i?cross[i-1]+3.55:lo,end=i<cross.length?cross[i]-3.55:hi;
     if(end<=start)continue;
+    const entryAtStart=access.from<access.to,atEntry=horizontal===access.horizontal&&Math.abs(center-access.center)<.9&&
+      (entryAtStart?i===0:i===cross.length);
+    if(atEntry)continue; // one aligned approach marking, not two offset sets
     for(const side of [-1,1]){
      axis('edge-line',white,horizontal,center+side*3.20,start,end-start,.13);
-     axis('district-edge',accent,horizontal,center+side*3.50,start,end-start,.18);
     }
     for(let p=start+.8;p<end-.6;p+=5)axis('lane-dash',cream,horizontal,center,p,Math.min(2.4,end-p-.3),.17);
    }
@@ -91,7 +93,7 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
    rect('crosswalk',white,X-4.89,Z+k*.80-.24,1.24,.48);
   }
  }
- const entryLo=Math.min(access.from,access.to),entryHi=Math.max(access.from,access.to);
+ const entryLo=Math.min(access.from,access.to)+(access.from>access.to?3.55:0),entryHi=Math.max(access.from,access.to)-(access.from<access.to?3.55:0);
  for(const side of [-1,1])axis('entry-edge',white,access.horizontal,access.center+side*3.2,entryLo,entryHi-entryLo,.13);
  for(let p=entryLo+.75;p<entryHi-1;p+=4)axis('entry-dash',cream,access.horizontal,access.center,p,Math.min(1.8,entryHi-p-.6),.17);
  // Along perimeter, low painted walking strips and concrete gutters;

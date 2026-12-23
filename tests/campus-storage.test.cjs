@@ -6,7 +6,7 @@ const api={exports:{}},code=esbuild.buildSync({stdin:{contents:`
 const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});global.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 new Function('module','require',code)(api,require);
 const {buildCampusStorage,storageFootprints,storageZones,districts,sectors,T}=api.exports;
-assert.equal(storageZones.length,36);
+assert.equal(storageZones.length,84);
 const isOverlap=(a,b,margin=0)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+margin&&Math.abs(a.z-b.z)<(a.d+b.d)/2+margin;
 const geometryBoxes=[];
 for(const webgl of [false,true]){
@@ -16,14 +16,14 @@ for(const webgl of [false,true]){
   const parent=new T.Group();scene.add(parent);
   const root=buildCampusStorage(parent,s,webgl);
   const zones=storageZones.filter(z=>z.sector===s);
-  assert.equal(zones.length,12);
-  assert(root.children.filter(o=>o.name.includes(s.code+'-S')).length===12);
+  assert.equal(zones.length,28);
+  assert(root.children.filter(o=>o.name.includes(s.code+'-S')).length===28);
   const inst=[];root.traverse(o=>{if(o.isInstancedMesh)inst.push(o);});
   if(webgl)assert(inst.length>=5&&inst.length<120,'static details batched by district');
   else assert.equal(inst.length,0,'fallback cannot render instance geometry');
  }
  scene.updateMatrixWorld(true);
- assert(storageFootprints.length>=36&&storageFootprints.length<100);
+ assert(storageFootprints.length>=84&&storageFootprints.length<265);
  for(const f of storageFootprints){
   const z=storageZones.find(z=>f.id.startsWith(z.id+'-'));assert(z);
   assert(f.w>0&&f.d>0&&f.height>.2);
@@ -45,4 +45,4 @@ for(const webgl of [false,true]){
  if(webgl)assert.deepEqual(snapshot,geometryBoxes,'fallback and WebGL collision geometry must match');
  else geometryBoxes.push(...snapshot);
 }
-console.log('PASS: 36 themed service strips, exact separate collision footprints, clear 7.1 m roads, protected docks/turns, building and perimeter clearance, identical WebGL/Canvas geometry, batched static meshes');
+console.log('PASS: 84 themed service strips, exact separate collision footprints, clear 7.1 m roads, protected docks/turns, building and perimeter clearance, identical WebGL/Canvas geometry, batched static meshes');

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {HALL} from './hall';
 // Canvas fallback for browsers where a WebGL context cannot be created.
 export class SimpleRenderer {
  domElement=document.createElement('canvas');
@@ -23,6 +24,17 @@ export class SimpleRenderer {
   const shadow=[.68,.85,.72,.91,1.09,.63],near=-camera.near;
   const fogColor=new T.Color('#637677'), ink=new T.Color(), n=new T.Vector3(), e=new T.Vector3(), light=new T.Vector3(-.36,.79,.49);
   const realCanvas=typeof CanvasRenderingContext2D!=='undefined'&&c instanceof CanvasRenderingContext2D;
+  const atmosphere=scene.userData.atmosphere,illumination=atmosphere?.brightness??1;
+  const tonedPaint=new Map<string,string>();
+  const tintPaint=(paint:string)=>{
+   if(illumination===1)return paint;
+   const previous=tonedPaint.get(paint);if(previous)return previous;
+   const alpha=/^#[0-9a-f]{8}$/i.test(paint)?paint.slice(7,9):'';
+   const color='#'+ink.set(alpha?paint.slice(0,7):paint).multiplyScalar(illumination).getHexString()+alpha;
+   tonedPaint.set(paint,color);return color;
+  };
+  if(realCanvas&&atmosphere)atmosphere.paintSky(c,camera,w,h,zoom);
+  if(scene.fog instanceof T.Fog)fogColor.copy(scene.fog.color);
   const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const clip=(shape:T.Vector3[])=>{
    if(shape.every(p=>p.z<=near))return shape;
@@ -36,15 +48,44 @@ export class SimpleRenderer {
   };
   const distance=(points:T.Vector3[])=>-points.reduce((t,p)=>t+p.z,0)/points.length;
   const fogAt=(d:number)=>Math.max(0,Math.min(.65,(d-19)*.021));
-  scene.traverseVisible(obj=>{
-   if(!(obj instanceof T.Mesh))return;
+  const eye=new T.Vector3().setFromMatrixPosition(camera.matrixWorld),insideHall=eye.x>HALL.minX&&eye.x<HALL.maxX&&eye.z>HALL.minZ&&eye.z<HALL.maxZ;
+  const sphere=new T.Sphere();
+  // Draw exterior shells, paving and signs behind the actual interior
+  // wall geometry when viewed from the hall. Open apertures still show
+  // the real exterior. Outside cameras retain the normal painter order.
+  const visit=(obj:T.Object3D,ext=false,force=false)=>{
+   if(!obj.visible&&!force)return;
+   const exterior=ext||obj.userData.exterior===true;
+   const lod=obj.userData.canvasStorageLOD;
+   if(lod){
+    sphere.copy(lod.sphere).applyMatrix4(obj.matrixWorld);
+    if(!frustum.intersectsSphere(sphere))return;
+    const far=eye.distanceToSquared(sphere.center)>(lod.distance+sphere.radius)**2;
+    for(const child of obj.children){
+     if(child===lod.proxy)continue;
+     if(child===lod.goods&&far)visit(lod.proxy,exterior,true);
+     else visit(child,exterior);
+    }
+    return;
+   }
+   if(obj instanceof T.Mesh)draw(obj,exterior);
+   for(const child of obj.children)visit(child,exterior);
+  };
+  const draw=(obj:T.Mesh,exterior:boolean)=>{
    if(!frustum.intersectsObject(obj))return;
    const box=(obj.geometry as T.BufferGeometry);
    if(!box.boundingBox)box.computeBoundingBox();
    if(!box.boundingBox)return;
    const b=box.boundingBox, sz=b.getSize(new T.Vector3()), center=b.getCenter(new T.Vector3());
    const model=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,obj.matrixWorld);
+   const p=obj.matrixWorld.elements;
+   const beyondWall=p[12]<HALL.minX-.52||p[12]>HALL.maxX+.52||p[14]<HALL.minZ-.52||p[14]>HALL.maxZ+.52;
+   const layer=(pass:number)=>insideHall&&(exterior||beyondWall)&&pass>=0?-.85+.30*pass:pass;
 
+
+   if(obj.userData.groundPuddle){
+    if(!realCanvas)return;const pos=box.getAttribute('position');for(let i=0;i<pos.count;i+=3){const shape=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(pos,i+j).applyMatrix4(model));const points=clip(shape);if(points.length<3)continue;list.push({points,depth:distance(points),paint:'rgba(62,94,112,'+((obj.material as T.MeshBasicMaterial).opacity*.8)+')',pass:layer(.65),wire:false,noStroke:true});}return;
+   }
    if(obj.userData.groundPaint){
     if(!realCanvas)return;
     // One plane for an entire district: project its ordered world-plan
@@ -60,7 +101,7 @@ export class SimpleRenderer {
      if(view.every(v=>v.z>near)||view.every(v=>v.x> -v.z*ratio)||view.every(v=>v.x< v.z*ratio)||
       view.every(v=>v.y> -v.z*vertical)||view.every(v=>v.y< v.z*vertical))continue;
      const points=clip(view);if(points.length<3)continue;
-     list.push({points,depth:-i,paint:p.paint,pass:.5,wire:false,noStroke:true});
+     list.push({points,depth:-i,paint:tintPaint(p.paint),pass:layer(.5),wire:false,noStroke:true});
     }
     return;
    }
@@ -68,13 +109,14 @@ export class SimpleRenderer {
    if(obj.userData.display){
     const points=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>new T.Vector3(x,y,0).applyMatrix4(model));
     if(points.every(p=>p.z<near)&&new T.Vector3().setFromMatrixColumn(model,2).dot(points[0])<0)
-     list.push({points,depth:distance(points)-.025,paint:'',pass:1,wire:false,screen:obj.userData.display});
+     list.push({points,depth:distance(points)-.025,paint:'',pass:layer(1),wire:false,screen:obj.userData.display});
     return;
    }
    const material=(obj.userData.fallbackMaterial??obj.material) as T.MeshLambertMaterial;
    const base=material.color??new T.Color('#91a09f');
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
-   const pass=playerPart?2:obj.userData.shell?0:1;
+   const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.shell?0:1);
+   const intensity=obj.userData.emissiveFixture?1:illumination;
    if(realCanvas&&obj.userData.stableFaces&&box.index){
     // Stable box fragments contain explicit four-vertex rectangles.
     // Keep a rectangle intact in the painter pass. Sorting its two
@@ -88,14 +130,14 @@ export class SimpleRenderer {
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
      const points=clip(shape);if(points.length<3)continue;
      const d=distance(points),shade=.66+.29*Math.max(0,ni.dot(light));
-     const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
+     const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
      list.push({points,depth:d,paint,pass,wire:false,noStroke:true});
     }
     return;
    }
    if(realCanvas&&obj.userData.fallbackMaterial&&box.index){
     const depth=-center.clone().applyMatrix4(model).z;
-    if(depth<32||obj.userData.flatSign){
+    if(depth<32||obj.userData.flatSign||obj.userData.lowPolySilhouette){
      const v=box.getAttribute('position'), col=box.getAttribute('color'), index=box.index.array;
      const view=Array.from({length:v.count},(_,i)=>new T.Vector3(v.getX(i),v.getY(i),v.getZ(i)).applyMatrix4(model));
      for(let j=0;j<index.length;j+=3){
@@ -104,7 +146,7 @@ export class SimpleRenderer {
       if(n.dot(p)>=0||p.z>near&&q.z>near&&r.z>near)continue;
       const points=clip([p,q,r]);if(points.length<3)continue;
       const d=obj.userData.flatSign?depth:distance(points),shade=obj.userData.flatSign?1:.66+.29*Math.max(0,n.normalize().dot(light));
-      const paint=ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)).multiplyScalar(shade).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
+      const paint=ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
       list.push({points,depth:d,paint,pass,wire:false});
      }
      return;
@@ -117,10 +159,23 @@ export class SimpleRenderer {
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
     const points=clip(shape);if(points.length<3)continue;
     const depth=distance(points);
-    const paint=ink.copy(base).multiplyScalar(shadow[k]).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(depth)).getStyle();
+    const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(depth)).getStyle();
     list.push({points,depth,paint,pass,wire:material.wireframe===true});
    }
-  });
+  };
+  visit(scene);
+  // Low-cost projected ground illumination in the Canvas fallback.
+  // Only nearby lit outdoor masts contribute; WebGL uses real point lights.
+  if(realCanvas&&atmosphere&&!insideHall&&atmosphere.weather.daylight<.55){
+   const lampOn=1-T.MathUtils.smoothstep(atmosphere.weather.daylight,0,.55);
+   const visible=(o:T.Object3D)=>{for(let p:T.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
+   const lamps=(atmosphere.lamps as {pos:T.Vector3;area:number;parent:T.Object3D}[]).filter(l=>l.area>0&&visible(l.parent)).map(l=>({l,d:l.pos.distanceToSquared(eye)})).filter(v=>v.d<38*38).sort((a,b)=>a.d-b.d).slice(0,5);
+   for(const {l} of lamps)for(let j=0;j<5;j++){
+    const radius=10.7-j*1.80,points:T.Vector3[]=[];
+    for(let i=0;i<18;i++){const angle=i*Math.PI/9;points.push(new T.Vector3(l.pos.x+radius*Math.cos(angle),.012,l.pos.z+radius*.78*Math.sin(angle)).applyMatrix4(camera.matrixWorldInverse));}
+    const face=clip(points);if(face.length>=3)list.push({points:face,depth:distance(face),paint:'rgba(225,236,255,'+(.044*lampOn)+')',pass:.67,wire:false,noStroke:true});
+   }
+  }
   list.sort((a,b)=>a.pass-b.pass||b.depth-a.depth);
   for(const face of list){
    if(face.screen){
@@ -148,5 +203,6 @@ export class SimpleRenderer {
    if(face.wire){c.strokeStyle=face.paint;c.stroke();}
    else{c.fillStyle=face.paint;c.fill();if(!face.noStroke){c.strokeStyle=face.paint;c.lineWidth=.45;c.stroke();}}
   }
+  if(realCanvas&&atmosphere)atmosphere.paintRain(c,w,h);
  }
 }

@@ -28,8 +28,16 @@ const drawings={
  chuteUpgrade:hopper+path('M8 24L48 4L88 24','none'),chuteAuto:hopper+play,
  carPress:press+'<g transform="translate(17 25) scale(.65)">'+truck(red)+'</g>',
  bulkLicense:rect(44,3,8,29,ice)+path('M41 21L15 38L24 63L33 66L26 43L48 34L70 43L63 66L72 63L81 38L55 21Z',gold)+dot(48,25,10,orange),
- helper,helperRack:helper+box(9,44)+box(64,44),
+ helper,helperBoots:helper+fast,helperHandling:helper+bolt,helperDispatch:helper+box(62,43)+play,helperRack:helper+box(9,44)+box(64,44),
  collector:rect(19,48,58,18,navy,8)+rect(44,10,8,16,ice)+dot(48,9,6,red)+rect(12,20,72,36,gold,12)+rect(21,26,54,22,navy,9)+dot(36,37,5,mint)+dot(60,37,5,mint)+wheel(28,59)+wheel(68,59),
+ collectorRack:rect(16,40,64,24,navy)+box(21,20)+box(51,20)+wheel(30,58)+wheel(66,58),
+ collectorHeavy:rect(16,37,64,28,navy)+rect(23,15,50,25,gold)+bolt+wheel(28,59)+wheel(68,59),
+ collectorDrive:rect(19,46,56,18,navy)+wheel(28,59)+wheel(67,59)+fast,
+ collectorReach:rect(12,46,49,18,navy)+rect(18,28,55,8,gold)+rect(65,14,9,23,ice)+box(70,38)+wheel(24,59)+wheel(53,59),
+ hallLights:rect(10,16,76,26,gold)+path('M18 48L12 57M35 48L32 60M61 48L64 60M78 48L84 57','none'),
+ yardLights:rect(45,18,6,46,ice)+rect(17,11,62,18,gold)+path('M24 34L16 47M48 34V50M72 34L80 47','none'),
+ depotLights:rect(14,13,68,15,gold)+rect(14,39,68,15,ice)+path('M20 58L13 67M48 58V68M76 58L83 67','none'),
+ industryLights:rect(45,14,6,48,ice)+rect(12,7,34,20,gold)+rect(50,7,34,20,gold)+path('M21 31L12 48M76 31L85 48','none'),
  bandbau:belt+path('M19 13L32 24L42 15L33 5Q52 4 51 22L76 43L65 54L40 31Q18 36 19 13Z',ice),
  miniUpgrade:belt+fast+path('M18 10L42 24L18 38Z',mint),belt:belt+box(15,24)+dot(61,32,12,blue)+dot(61,32,4,ice)
 };
@@ -37,9 +45,9 @@ type Key=keyof typeof drawings;
 export const categories=[
  {name:'Ausrüstung',keys:['magnet','trap','tablet','miniUpgrade']},
  {name:'Maschinen',keys:['size','speed','depotPress','depotPressXL','chuteUpgrade','carPress','belt','bandbau']},
- {name:'Automatik',keys:['auto','cartonAuto','chuteAuto','helper','helperRack','collector']},
+ {name:'Automatik',keys:['auto','cartonAuto','chuteAuto','helper','helperRack','helperBoots','helperHandling','helperDispatch','collector','collectorRack','collectorHeavy','collectorDrive','collectorReach']},
  {name:'Transport',keys:['cart','utility','pickup','utilityBed','bulkLicense']},
- {name:'Hofausbau',keys:['yard','depot','industry']}
+ {name:'Hofausbau',keys:['yard','depot','industry','hallLights','yardLights','depotLights','industryLights']}
 ] satisfies {name:string,keys:Key[]}[];
 export function upgradeArt(key:Key){
  return `<svg viewBox="0 0 96 76" width="96" height="76" aria-hidden="true" fill="none" stroke="#122e49" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="48" cy="64" rx="36" ry="6" stroke="none" fill="#143456" opacity=".17"/>${drawings[key]}</svg>`;

@@ -65,10 +65,20 @@ export class Cart<S extends Freight> {
   for(const s of [...this.cargo])if(accept(s))this.cargo.splice(this.cargo.indexOf(s),1);
   return count-this.cargo.length;
  }
- update(pos:T.Vector3,yaw:number,dist:number,space:(x:number,z:number)=>boolean){
+ update(pos:T.Vector3,yaw:number,dist:number,space:(x:number,z:number,yaw:number)=>boolean){
   if(this.pushing){
    const desired=new T.Vector3(Math.sin(-yaw)*1.42,0,-Math.cos(yaw)*1.42).add(pos);
-   if(space(desired.x,desired.z)){
+   // Sweep the complete rectangle through intermediate translations and turns
+   // so a quick mouse turn cannot leap over a prop between accepted poses.
+   const turn=Math.atan2(Math.sin(yaw-this.root.rotation.y),Math.cos(yaw-this.root.rotation.y));
+   const distance=Math.hypot(desired.x-this.root.position.x,desired.z-this.root.position.z);
+   const checks=Math.max(1,Math.ceil((distance+Math.abs(turn)*.96)/.13));
+   let clear=true;
+   for(let i=1;i<=checks&&clear;i++){
+    const t=i/checks;
+    clear=space(T.MathUtils.lerp(this.root.position.x,desired.x,t),T.MathUtils.lerp(this.root.position.z,desired.z,t),this.root.rotation.y+turn*t);
+   }
+   if(clear){
     const oldYaw=this.root.rotation.y;
     const dx=desired.x-this.root.position.x,dz=desired.z-this.root.position.z;
     // Each caster rolls along its own actual path, even when the player

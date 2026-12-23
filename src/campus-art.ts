@@ -1,6 +1,7 @@
 import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
+import {HALL} from './hall';
 import {buildCampusStorage,storageFootprints} from './campus-storage';
 import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 import {buildDockIndicator,type DockIndicator} from './dock-status';
@@ -469,6 +470,8 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      const t=3+n*5.1,seed=Math.sin(n*43+i*7+side);
      if(seed<-.8)continue;
      const crown=(X:number,Z:number)=>{
+      // Sector A west perimeter used to plant its crown inside the hall.
+      if(X+2.3>HALL.minX&&X-2.3<HALL.maxX&&Z+2.3>HALL.minZ&&Z-2.3<HALL.maxZ)return;
       const h=5+seed*1.6;
       tube(X,2,Z,.34,4,0x784736);
       tube(X,h-.95,Z,2.15,2.3,0x238061);
@@ -479,41 +482,53 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      if(side===(i===2?1:-1))crown(midX+side*(w/2+3.2+seed),z+t);
     }
    }
-   // Two strings across the central avenue, attached only to the rooflines.
-   const vertices:number[]=[],rgb:number[]=[],tips:{index:number,x:number,y:number,z:number,phase:number}[]=[],rope=new T.Color(dark);
-   for(const side of [-1,1]){
-    const center=midX+side*w*.2,reach=d*.2-4;
-    for(const end of [-1,1]){
-     // One shared pole length previously started at y=6 even on
-     // low halls and the open stockyard. Extend through their footprints
-     // to ground so the visible section always emerges from a structure.
-     tube(center,6,midZ+end*reach,.11,12,steel);
-     tube(center,12,midZ+end*reach,.26,.38,gold);
-    }
-    const point=(t:number,y=0)=>[center,9.5+2.4*t*t+y,midZ+reach*t];
-    const count=2*Math.round(reach/1.65);
-    for(let j=0;j<count;j++){
-     const t=j*2/count-1,u=t+2/count;
-     const a=point(t),b=point(u),tip=point((t+u)/2,-1.48);
-     tips.push({index:vertices.length/3+2,x:tip[0],y:tip[1],z:tip[2],phase:(j+side*3)*.67});
-     vertices.push(...a,...b,...tip,...a,...b,...point(u,.09),...a,...point(t,.09),...point(u,.09));
-     const color=new T.Color([s.paint,0xffc434,0xff6550,white][j%4]);
-     for(let k=0;k<9;k++)rgb.push(...(k<3?color:rope).toArray());
+  }
+  // Industrial exhaust/utility pipe bridges instead of decorative party
+  // pennants. The pipes end above roof footprints and their support feet
+  // are fixed on those buildings, not in the vehicle road below.
+  const ductGeo=new T.CylinderGeometry(1,1,1,12),ductMat=new T.MeshLambertMaterial({color:0x899fa7});
+  const flangeMat=new T.MeshLambertMaterial({color:0x526a77});
+  const pipeGeo=(material:T.MeshLambertMaterial)=>{
+   const geo=ductGeo.clone(),colors=new Float32Array(geo.attributes.position.count*3);
+   for(let j=0;j<colors.length;j+=3)material.color.toArray(colors,j);
+   geo.setAttribute('color',new T.BufferAttribute(colors,3));return geo;
+  };
+  const ductColorGeo=pipeGeo(ductMat),flangeColorGeo=pipeGeo(flangeMat),roundMat=new T.MeshLambertMaterial({vertexColors:true});
+  const pipeMesh=(material:T.MeshLambertMaterial)=>{
+   const mesh=new T.Mesh(material===ductMat?ductColorGeo:flangeColorGeo,roundMat);
+   mesh.userData.fallbackMaterial=material;
+   return mesh;
+  };
+  const addDuct=(X:number,Y:number,Z:number,radius:number,length:number,name:string,material=ductMat)=>{
+   const mesh=pipeMesh(material);
+   mesh.name=name;mesh.scale.set(radius,length,radius);mesh.rotation.x=Math.PI/2;mesh.position.set(X,Y,Z);
+   root.add(mesh);return mesh;
+  };
+  for(const side of [-1,1]){
+   const center=midX+side*w*.2+side*4.6,reach=d*.2-2.2;
+   const y=[13.9,12.8,15.7][i],length=2*reach;
+   for(const offset of [-.66,.66]){
+    const X=center+offset;
+    addDuct(X,y,midZ,.47,length,'Abluftleitung · '+s.code);
+    for(let t=-reach+.45;t<reach;t+=3.55)addDuct(X,y,midZ+t,.53,.13,'Rohrflansch',flangeMat);
+    // Overhead collision matches pipe extent, independent of fallback.
+    const body=new P.Body({mass:0,position:new P.Vec3(X,y,midZ)});
+    body.addShape(new P.Box(new P.Vec3(.53,.53,length/2)));world.addBody(body);
+   }
+   for(const end of [-1,1]){
+    const Z=midZ+end*reach;
+    // Grounded rising pipe support is wholly inside the existing roof
+    // collision footprint; no additional body can intrude on travel lanes.
+    for(const offset of [-.66,.66]){
+     block(center+offset,y-.72,Z,.22,1.42,.45,steel,true);
+     block(center+offset,y-.45,Z,1.05,.16,.72,steel,true);
+     const column=pipeMesh(ductMat);column.name='Fallrohr · '+s.code;
+     const base=0,top=y-.08;
+     column.position.set(center+offset,(top+base)/2,Z);column.scale.set(.31,top-base,.31);root.add(column);
+     const body=new P.Body({mass:0,position:new P.Vec3(center+offset,(top+base)/2,Z)});
+     body.addShape(new P.Box(new P.Vec3(.31,(top-base)/2,.31)));world.addBody(body);
     }
    }
-   const cloth=new T.BufferGeometry();
-   const positions=new T.Float32BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage);
-   cloth.setAttribute('position',positions);
-   cloth.setAttribute('color',new T.Float32BufferAttribute(rgb,3));cloth.computeBoundingSphere();cloth.boundingSphere!.radius+=.5;
-   const flags=new T.Mesh(cloth,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));flags.name='Geländefahnen · '+s.code;root.add(flags);
-   let last=-1;
-   campusAmbient[i]=(time:number)=>{
-    const frame=Math.floor(time*12);
-    if(frame===last)return;last=frame;
-    const t=frame/12;
-    for(const tip of tips)positions.setXYZ(tip.index,tip.x+.38*Math.sin(t*2.5+tip.phase),tip.y+.11*Math.sin(t*4+tip.phase),tip.z+.09*Math.sin(t*2+tip.phase));
-    positions.needsUpdate=true;
-   };
   }
   // Service bridges between the two production halls, above the driving lane.
   if(i>0){

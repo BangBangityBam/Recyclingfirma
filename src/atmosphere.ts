@@ -1,0 +1,137 @@
+import * as T from 'three';
+import {HALL,roofLightZ} from './hall';
+import {sectors,districts} from './campus';
+
+export const DAY_SECONDS=900;
+const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8;
+const smooth=T.MathUtils.smoothstep;
+export type Lighting={hallLights?:number;yardLights?:number;depotLights?:number;industryLights?:number};
+type Weather={rain:number;wet:number;storm:boolean;lightning:number;thunder:number;day:number;hour:number;moon:number;daylight:number;sunHeight:number};
+// Deterministic forecast: one short shower on most days, only one in three accompanied by thunder.
+// It is indexed by saved simulation time rather than real time or frame count.
+export function climate(elapsed:number):Weather{
+ const t=((elapsed%CYCLE)+CYCLE)%CYCLE,day=Math.floor(t/DAY_SECONDS),phase=t%DAY_SECONDS;
+ const hour=(10+phase/DAY_SECONDS*24)%24, sunHeight=Math.sin((hour-6)/24*TAU);
+ const start=[375,550,270,615,385,515,310,660][day],duration=[49,67,38,54,62,46,58,43][day];
+ const p=phase-start, rain=smooth(p,0,7)*(1-smooth(p,duration-10,duration)), wet=smooth(p,0,15)*(1-smooth(p,duration,duration+180));
+ const storm=day%3===1&&p>=0&&p<duration, strike=storm?Math.min(Math.abs(p-19),Math.abs(p-44)):200;
+ const lightning=storm?Math.max(0,1-strike/.19)*.56:0;
+ const thunder=storm&&((p>=20.4&&p<20.65)||(p>=45.4&&p<45.65))?day*2+(p<30?1:2):0;
+ return {rain,wet,storm,lightning,thunder,day,hour,moon:(1-Math.cos(day/8*TAU))/2,daylight:smooth(sunHeight,-.13,.24),sunHeight};
+}
+const rand=(n:number)=>{const a=Math.sin(n*79.319+2.17)*43758.5453;return a-Math.floor(a);};
+const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xf2f9ff);
+const skyDir=(az:number,el:number,r=1)=>new T.Vector3(Math.cos(az)*Math.cos(el)*r,Math.sin(el)*r,Math.sin(az)*Math.cos(el)*r);
+function hallAt(x:number,z:number){return x>=HALL.minX&&x<HALL.maxX&&z>=HALL.minZ&&z<=HALL.maxZ;}
+function zoneAt(x:number,z:number){if(hallAt(x,z))return 0;for(let i=0;i<sectors.length;i++){const s=sectors[i];for(const r of [s.lot,s.road])if(x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)return i+1;}return x<27?1:x<49?2:3;}
+const keys=['hallLights','yardLights','depotLights','industryLights'] as const;
+const temp=new T.Vector3();
+export class Atmosphere{
+ weather=climate(0);elapsed=0;
+ readonly sky=new T.Group();readonly cloudModels:T.Group[]=[];
+ readonly lamps:{pos:T.Vector3;area:number;lens:T.MeshBasicMaterial;parent:T.Object3D}[]=[];
+ readonly pool:T.PointLight[]=[];
+ readonly puddles:T.Mesh[]=[];
+ private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
+ private readonly cloudShadow=new T.MeshBasicMaterial({color:0xc4d3dc,depthWrite:false,depthTest:false});
+ private readonly sunDisk=new T.Mesh(new T.SphereGeometry(1.5,24,12),new T.MeshBasicMaterial({color:0xffecd3,depthWrite:false,depthTest:false}));
+ private readonly moonDisk:T.Mesh;private readonly moonCanvas:HTMLCanvasElement;private readonly moonTexture:T.CanvasTexture;
+ private readonly bolt=new T.Group();private readonly boltPoints:T.Vector3[]=[];private readonly lines:T.LineSegments;private readonly rainMat=new T.LineBasicMaterial({color:0xb7d4e7,transparent:true,opacity:.45,depthWrite:false});
+ private readonly puddleMat=new T.MeshBasicMaterial({color:0x607a88,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ private lightStrengths=[1,1,1,1];private access=[true,false,false,false];private lastMoon=-1;private lastThunder=0;
+ private localBrightness=1;private outside=false;private view=new T.Vector3();private readonly skyColor=new T.Color();private readonly daylightColor=new T.Color();
+ constructor(private scene:T.Scene,private dome:T.Mesh|null,private hemisphere:T.HemisphereLight,private sun:T.DirectionalLight,groups:T.Group[],private webgl:boolean){
+  this.sky.name='Atmosphäre · wandernde Wolken und Gestirne';scene.add(this.sky);this.sky.visible=webgl;
+  const cloudGeo=new T.IcosahedronGeometry(1,2);
+  for(let i=0;i<12;i++){
+   const root=new T.Group();root.name='Wandelwolke '+(i+1);this.sky.add(root);this.cloudModels.push(root);
+   for(let j=0;j<6;j++){
+    const lobe=new T.Mesh(cloudGeo,j<2?this.cloudShadow:this.cloudMaterial);
+    const h=.65+rand(i*23+j*8)*.68, x=(j-2.5)*1.25;
+    lobe.position.set(x,(j<2?-.50:.27)+Math.sin(j*1.25)*.55,Math.sin(j*2)*.43);
+    lobe.scale.set(2.5*h,1.18*h,1.45*h);lobe.renderOrder=-990+(j<2?0:1);root.add(lobe);
+   }
+   root.scale.setScalar(.65+rand(i*12+71));
+  }
+  this.bolt.name='Gewitterblitz';this.bolt.visible=false;this.sky.add(this.bolt);
+  const boltMaterial=new T.MeshBasicMaterial({color:0xdcefff,depthTest:false,depthWrite:false});
+  for(let i=0;i<10;i++)this.boltPoints.push(new T.Vector3((rand(i*19+19)-.5)*3.3,22-i*2.15,-43));
+  for(let i=1;i<this.boltPoints.length;i++){
+   const a=this.boltPoints[i-1],b=this.boltPoints[i],v=b.clone().sub(a);
+   const m=new T.Mesh(new T.CylinderGeometry(.065,.095,v.length(),5),boltMaterial);m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());m.renderOrder=-980;this.bolt.add(m);
+  }
+  this.sunDisk.renderOrder=-995;this.sky.add(this.sunDisk);
+  this.moonCanvas=document.createElement('canvas');this.moonCanvas.width=this.moonCanvas.height=96;this.moonTexture=new T.CanvasTexture(this.moonCanvas);this.moonTexture.colorSpace=T.SRGBColorSpace;
+  this.moonDisk=new T.Mesh(new T.PlaneGeometry(3.8,3.8),new T.MeshBasicMaterial({map:this.moonTexture,transparent:true,depthTest:true,depthWrite:false,side:T.DoubleSide}));this.moonDisk.renderOrder=-995;this.sky.add(this.moonDisk);
+  const boxGeo=new T.BoxGeometry(),poleMat=new T.MeshLambertMaterial({color:0x53636b}),housing=new T.MeshLambertMaterial({color:0x2c3640});
+  function box(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,material:T.Material){const m=new T.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;}
+  // Hall strips are mounted above the working height. Their nearest four emit actual light.
+  for(const z0 of [-20,-12,-4,4,12,20])for(const x of [-28,-17,-5,6]){
+   const z=roofLightZ(x,z0), root=new T.Group();root.name='Hallenlicht · LED';root.position.set(x,6.55,z);scene.add(root);
+   box(root,0,0,0,.21,.10,2.7,housing);const lens=new T.MeshBasicMaterial({color:0xe8f5ff});box(root,0,-.066,0,.162,.034,2.55,lens).userData.emissiveFixture=true;
+   this.lamps.push({pos:new T.Vector3(x,6.32,z),area:0,lens,parent:root});
+  }
+  function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3){
+   const root=new T.Group();root.name='Flutlichtmast '+area;root.position.set(x,0,z);parent.add(root);
+   box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,height*.5,0,.15,height,.15,poleMat);box(root,0,height-.05,0,1.16,.13,.15,poleMat);
+   const lens=new T.MeshBasicMaterial({color:0x6d7b85});for(const side of [-1,1]){
+    const head=new T.Group();head.position.set(side*.39,height-.16,inward*.10);head.rotation.z=side*.15;head.rotation.x=inward*.42;root.add(head);
+    box(head,0,0,0,.64,.25,.42,housing);box(head,0,-.15,0,.51,.043,.33,lens).userData.emissiveFixture=true;
+   }
+   this.lamps.push({pos:new T.Vector3(x+inward*2,height-.45,z),area,lens,parent:root});
+  }
+  for(let i=0;i<sectors.length;i++){
+   const {lot}=sectors[i],root=groups[i];for(const zf of [.16,.37,.63,.84]){
+    if(i!==2)flood.call(this,root,lot.x-.65,lot.z+lot.d*zf,i+1,1);
+    flood.call(this,root,lot.x+lot.w+.65,lot.z+lot.d*zf,i+1,-1);
+   }
+   // Roof-margin masts are mounted inside existing inaccessible industrial islands.
+   // This covers the central yards without adding obstructions in their traffic lanes.
+   for(const [j,a] of districts[i].islands.entries())flood.call(this,root,a.x+.35,a.z+.35,i+1,j%2?1:-1,13.4);
+  }
+  // On the old spine, masts remain entirely behind the fence.
+  for(const [a,b,z,area] of [[14,22,11.55,1],[28,46.4,11.65,2],[52,68,13.65,3]])for(const x of [a,b])flood.call(this,groups[area-1],x,z,area,0);
+  if(webgl)for(let i=0;i<6;i++){const l=new T.PointLight(0xe1edff,0,28,1.7);l.name='Dynamische Nahbereichsbeleuchtung';scene.add(l);this.pool.push(l);}
+  const pg=new T.BufferGeometry();const verts:number[]=[];for(let i=0;i<17;i++){const angle=i/16*TAU,rad=.83+rand(i+891)*.22;verts.push(0,0,0,Math.cos(angle)*rad,0,Math.sin(angle)*rad,Math.cos(angle+TAU/16)*(.83+rand(i+892)*.22),0,Math.sin(angle+TAU/16)*(.83+rand(i+892)*.22));}pg.setAttribute('position',new T.Float32BufferAttribute(verts,3));this.puddleMat.side=T.DoubleSide;
+  for(let i=0;i<sectors.length;i++){
+   const {lot}=sectors[i];for(let j=0;j<9;j++){const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze';m.userData.groundPuddle=true;m.position.set(lot.x+8+(lot.w-16)*rand(i*81+j*4),.026,lot.z+8+(lot.d-16)*rand(i*73+j*4+2));m.scale.set(1.4+rand(j+30)*1.7,1,.55+rand(j+52)*.82);m.rotation.y=rand(i*91+j)*TAU;m.visible=false;groups[i].add(m);this.puddles.push(m);}
+  }
+  for(const [x,z,area] of [[14,6.6,1],[20,8.8,1],[29,5.8,2],[42,8.5,2],[53,5.9,3],[65,8.5,3]]){const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze · Zufahrt';m.userData.groundPuddle=true;m.position.set(x,.028,z);m.scale.set(1.2,1,.61);m.visible=false;groups[area-1].add(m);this.puddles.push(m);}
+  const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(150*6),3));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
+  scene.userData.atmosphere=this;
+ }
+ update(elapsed:number,view:T.PerspectiveCamera,baseSky:T.Color,levels:Lighting,unlocks:boolean[],onThunder:()=>void){
+  this.elapsed=elapsed;const w=this.weather=climate(elapsed);this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position.z);this.access=[true,...unlocks];
+  this.lightStrengths=keys.map(k=>1+.46*T.MathUtils.clamp(Number(levels[k])||0,0,2));
+  this.skyColor.copy(colorNight).lerp(baseSky,w.daylight).lerp(colorRain,w.rain*.72);if(w.daylight>.04&&w.daylight<.9)this.skyColor.lerp(colorDawn,(1-w.daylight)*.26);this.skyColor.lerp(colorWhite,w.lightning*.35);
+  (this.scene.background as T.Color).copy(this.skyColor);if(this.dome){(this.dome.material as T.MeshBasicMaterial).color.setRGB(.23+.77*w.daylight,.27+.73*w.daylight,.43+.57*w.daylight).lerp(colorRain,w.rain*.40);this.dome.visible=true;this.dome.position.copy(view.position);}
+  const angle=(w.hour-6)/24*TAU,sun=skyDir(0,0,1).set(Math.cos(angle),Math.sin(angle),-.28).normalize(),moon=sun.clone().negate();
+  this.sun.position.copy(sun).multiplyScalar(20);this.sun.color.set(0xffedca).lerp(warmSun,1-smooth(w.sunHeight,0,.5));this.sun.intensity=2*w.daylight*(1-w.rain*.75)+w.lightning*.65;
+  const nightBase=.32+.23*w.moon, hallBoost=this.outside?0:Math.max(.9,1.18*this.lightStrengths[0]);this.hemisphere.intensity=Math.max(hallBoost,nightBase+(2.31-nightBase)*w.daylight*(1-w.rain*.47));this.hemisphere.color.set(0xc9dcff).lerp(colorWhite,w.daylight);
+  this.sky.position.copy(view.position);this.sunDisk.position.copy(sun).multiplyScalar(54);this.sunDisk.visible=w.sunHeight>-.06&&w.rain<.75;
+  this.moonDisk.position.copy(moon).multiplyScalar(54);this.moonDisk.lookAt(temp.copy(view.position));this.moonDisk.visible=w.sunHeight<.1&&w.day%8!==0&&w.rain<.8;this.bolt.visible=w.lightning>.10;this.bolt.rotation.y=w.day*1.62+(elapsed%DAY_SECONDS>575?Math.PI*.44:0);
+  if(this.lastMoon!==w.day){this.lastMoon=w.day;const ctx=this.moonCanvas.getContext('2d')!;ctx.clearRect(0,0,96,96);ctx.save();ctx.beginPath();ctx.arc(48,48,43,0,TAU);ctx.clip();ctx.fillStyle='#293945';ctx.fillRect(0,0,96,96);ctx.fillStyle='#eee9ce';for(let y=5;y<91;y++){const width=Math.sqrt(Math.max(0,43**2-(y-48)**2)),edge=width*Math.cos(w.day/8*TAU);if(w.day<=4)ctx.fillRect(48+edge,y,width-edge,1);else ctx.fillRect(48-width,y,width-edge,1);}ctx.restore();this.moonTexture.needsUpdate=true;}
+  for(const [i,cloud] of this.cloudModels.entries()){
+   const az=i*TAU/12+elapsed*.0021,el=.19+rand(i*13+12)*.48;cloud.position.copy(skyDir(az,el,46));cloud.rotation.y=-az+Math.PI/2;
+  }
+  this.cloudMaterial.color.set(0xecefe9).lerp(cloudNight,1-w.daylight).lerp(cloudRain,w.rain*.65);this.cloudShadow.color.copy(this.cloudMaterial.color).multiplyScalar(.78);
+  const lampOn=1-smooth(w.daylight,.20,.68), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})).sort((a,b)=>a.d-b.d);
+  for(const l of this.lamps){const on=l.area===0?1:lampOn; l.lens.color.set(0x57616d).lerp(lampWhite,on);}
+  for(let i=0;i<this.pool.length;i++){const p=this.pool[i],l=local[i]?.l;if(!l){p.intensity=0;continue;}p.position.copy(l.pos);p.intensity=(l.area===0?7:lampOn*35)*this.lightStrengths[l.area];p.distance=l.area===0?21:42;}
+  this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*w.daylight+lampOn*.13*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*w.daylight+.10*this.lightStrengths[0])+w.lightning*.24,.35,1.08);
+  this.puddleMat.opacity=w.wet*.68;for(const m of this.puddles)m.visible=w.wet>.02;
+  this.lines.visible=this.webgl&&this.outside&&w.rain>.02;this.rainMat.opacity=w.rain*.50;
+  if(this.lines.visible){const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute;for(let i=0;i<150;i++){const x=view.position.x+(rand(i*23+3)-.5)*23,z=view.position.z+(rand(i*43+19)-.5)*23,y=((rand(i+19)*15-elapsed*11)%15+15)%15;a.setXYZ(i*2,x,y,z);a.setXYZ(i*2+1,x-.10,y+.54,z+.045);}a.needsUpdate=true;}
+  if(w.thunder&&w.thunder!==this.lastThunder){this.lastThunder=w.thunder;onThunder();}if(!w.thunder)this.lastThunder=0;
+ }
+ get brightness(){return this.localBrightness;}
+ // Canvas fallback paints celestial bodies without creating hundreds of triangles.
+ paintSky(c:CanvasRenderingContext2D,view:T.PerspectiveCamera,width:number,height:number,zoom:number){
+  const project=(v:T.Vector3)=>{const p=temp.copy(v).applyMatrix4(view.matrixWorldInverse);return p.z<-.1?{x:width*.5+zoom*p.x/-p.z,y:height*.5-zoom*p.y/-p.z,s:zoom/-p.z}:null;};
+  const dot=(obj:T.Object3D,r:number,color:string)=>{const p=project(obj.position.clone().add(this.sky.position));if(!p)return;c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,p.s*r,0,TAU);c.fill();};
+  if(this.sunDisk.visible)dot(this.sunDisk,1.5,'#fff0d6');if(this.moonDisk.visible){const p=project(this.moonDisk.position.clone().add(this.sky.position));if(p)c.drawImage(this.moonCanvas,p.x-1.9*p.s,p.y-1.9*p.s,3.8*p.s,3.8*p.s);}
+  if(this.bolt.visible){c.beginPath();let started=false;for(const b of this.boltPoints){const p=project(b.clone().applyAxisAngle(new T.Vector3(0,1,0),this.bolt.rotation.y).add(this.sky.position));if(!p)continue;if(!started){c.moveTo(p.x,p.y);started=true;}else c.lineTo(p.x,p.y);}c.strokeStyle='#dcefff';c.lineWidth=2;c.stroke();}
+  for(const cloud of this.cloudModels){const p=project(cloud.position.clone().add(this.sky.position));if(!p)continue;for(let j=0;j<6;j++){const h=(.65+rand(this.cloudModels.indexOf(cloud)*23+j*8)*.68)*cloud.scale.x;c.fillStyle=(j<2?this.cloudShadow:this.cloudMaterial).color.getStyle();c.beginPath();c.ellipse(p.x+(j-2.5)*1.22*p.s,p.y-(j<2?-.50:.27)*p.s,2.5*h*p.s,1.18*h*p.s,0,0,TAU);c.fill();}}
+ }
+ paintRain(c:CanvasRenderingContext2D,w:number,h:number){if(!this.outside||this.weather.rain<=.02)return;c.save();c.strokeStyle='rgba(190,218,235,'+(.45*this.weather.rain)+')';c.lineWidth=1;c.beginPath();for(let i=0;i<80;i++){const x=rand(i*17+3)*w,y=((rand(i*41+5)*h+this.elapsed*h*.72)%h);c.moveTo(x,y);c.lineTo(x-3,y+14);}c.stroke();c.restore();}
+}

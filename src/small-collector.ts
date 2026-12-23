@@ -22,7 +22,8 @@ type Clear=(x:number,z:number)=>boolean;
 export type RobotTraffic={mode:'normal'|'approach'|'wait'|'retreat',targets?:readonly Point[],ready?:boolean};
 
 export type Goal<S>=Point & {key:object,valid:()=>boolean,take:()=>S|null};
-type Load={mesh:T.Object3D};
+type Load={mesh:T.Object3D;mass?:number;volume?:number};
+export type RobotUpgrade={rack:boolean;heavy:boolean;drive:boolean;reach:boolean};
 const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 const step=.6,columns=Math.ceil((HALL.maxX-HALL.minX)/step),rows=Math.ceil((HALL.maxZ-HALL.minZ)/step);
 const index=(x:number,z:number)=>Math.round((x-HALL.minX)/step)+columns*Math.round((z-HALL.minZ)/step);
@@ -86,8 +87,8 @@ export class SmallCollector<S extends Load>{
  private lamp:T.Mesh;
  private wheels:{side:number,pivot:T.Group}[]=[];
  private readonly lampMaterial=new T.MeshBasicMaterial({color:0xffc45c});
- private readonly cargoOffset=new T.Vector3();
- private cargoMesh:T.Object3D|null=null;
+ private readonly cargoOffsets=new Map<S,T.Vector3>();
+ upgrades:RobotUpgrade={rack:false,heavy:false,drive:false,reach:false};
  private lampState=0;
  private route:Point[]=[];
  private goal:Goal<S>|null=null;
@@ -95,7 +96,12 @@ export class SmallCollector<S extends Load>{
  private stuck=0;
  private trafficMode:RobotTraffic['mode']='normal';
  motionSpeed=0;
- load:S|null=null;
+ readonly cargo:S[]=[];
+ get load(){return this.cargo[0]??null;}
+ get capacity(){return this.upgrades.rack?2:1;}
+ get reach(){return this.upgrades.reach?1.55:1.28;}
+ private get heavyLoad(){return this.cargo.some(s=>(s.mass??0)>1.8);}
+ get full(){return this.cargo.length>=this.capacity||this.cargo.some(s=>(s.volume??1)>1);}
  state='Abgestellt';
  get claim(){return this.goal?.key;}
  constructor(scene:T.Scene,box:Shape,readonly id:number,webgl=true){
@@ -139,18 +145,19 @@ export class SmallCollector<S extends Load>{
   if(!inside(x,z))return;
   this.point.set(x,height,z);this.cart.position.copy(this.point);this.cart.rotation.y=yaw;
  }
- restore(load:S){this.load=load;this.placeLoad();}
+ restore(load:S){if(this.full||this.cargo.length&&((load.volume??1)>1))return false;this.cargo.push(load);this.placeLoad();return true;}
  private placeLoad(){
-  if(!this.load)return;
-  const mesh=this.load.mesh;
-  if(this.cargoMesh!==mesh){
-   const bounds=cargoBounds(mesh),center=bounds.getCenter(new T.Vector3());
-   this.cargoOffset.set(-center.x,.624-bounds.min.y,.05-center.z);
-   this.cargoMesh=mesh;
+  const yaw=this.cart.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw);
+  for(const [i,item] of this.cargo.entries()){
+   const mesh=item.mesh;
+   let p=this.cargoOffsets.get(item);
+   if(!p){const bounds=cargoBounds(mesh),center=bounds.getCenter(new T.Vector3());
+    p=new T.Vector3(-center.x,((item.mass??0)>1.8?.70:.624)-bounds.min.y,.05-center.z);this.cargoOffsets.set(item,p);}
+   // Two small items use front/back portions of the tray, not overlapping meshes.
+   const z=p.z+(this.cargo.length===1?0:i===0?-.20:.20);
+   mesh.position.set(this.point.x+cos*p.x+sin*z,this.point.y+p.y,this.point.z-sin*p.x+cos*z);
+   mesh.rotation.set(0,yaw,0);
   }
-  const yaw=this.cart.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw),p=this.cargoOffset;
-  mesh.position.set(this.point.x+cos*p.x+sin*p.z,this.point.y+p.y,this.point.z-sin*p.x+cos*p.z);
-  mesh.rotation.set(0,yaw,0);
  }
  update(dt:number,enabled:boolean,height:(x:number,z:number)=>number,clear:Clear,search:(pile:boolean)=>Goal<S>[],deliver:(item:S)=>boolean,traffic:RobotTraffic={mode:'normal'}){
   this.motionSpeed=0;
@@ -185,18 +192,25 @@ export class SmallCollector<S extends Load>{
   if((this.retry-=dt)>0)return;
   if(!this.route.length){
    if(this.load&&dist(this.point,BELT_IN)<=1.95){
-    if(deliver(this.load)){this.load=null;this.state='Abgeladen';this.retry=.16;}
+    const delivered=this.cargo.findIndex(deliver);
+    if(delivered>=0){const [item]=this.cargo.splice(delivered,1);this.cargoOffsets.delete(item);this.placeLoad();this.state='Abgeladen';this.retry=.16;}
     else{this.state='Sortierband voll';this.retry=.42;}
     return;
    }
-   if(this.goal&&dist(this.point,this.goal)<=1.30){
-    this.load=this.goal.take();this.goal=null;this.placeLoad();this.retry=.18;return;
+   if(this.goal&&dist(this.point,this.goal)<=this.reach+.02){
+    const item=this.goal.take();this.goal=null;
+    if(item){this.restore(item);
+     // Opportunistic second pickup: a separate valid neighbouring small
+     // item within arm reach. Never reserve a dock and drive off for stock.
+     if(!this.full){const second=[...search(false),...search(true)].find(g=>g.valid()&&dist(this.point,g)<=this.reach);if(second){const next=second.take();if(next)this.restore(next);}}
+    }
+    this.retry=.18;return;
    }
    if(this.load){
     const path=plan(this.point,[BELT_IN],1.93,clear);
     if(path)this.route=path.route;
    }else{
-    const path=plan(this.point,search(false),1.28,clear)??plan(this.point,search(true),1.28,clear);
+    const path=plan(this.point,search(false),this.reach,clear)??plan(this.point,search(true),this.reach,clear);
     this.goal=path?.target??null;
     if(path)this.route=path.route;
     if(this.goal&&!this.route.length)return;
@@ -209,7 +223,7 @@ export class SmallCollector<S extends Load>{
   this.travel(dt,height,clear,this.load?'Zum Sortierband':'Zum Schrott');
  }
  private travel(dt:number,height:(x:number,z:number)=>number,clear:Clear,state:string){
-  const p=this.route[0],d=dist(this.point,p),t=Math.min(1,dt*5.35/Math.max(.001,d));
+  const p=this.route[0],d=dist(this.point,p),t=Math.min(1,dt*5.35*(this.upgrades.drive?1.22:1)*(this.heavyLoad?.58:1)/Math.max(.001,d));
   const dx=p.x-this.point.x,dz=p.z-this.point.z,x=this.point.x+t*dx,z=this.point.z+t*dz;
   if(!clear(x,z)){
    this.state='Wartet auf freien Weg';this.stuck+=dt;

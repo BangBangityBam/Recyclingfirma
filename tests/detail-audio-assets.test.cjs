@@ -4,7 +4,7 @@ const m={exports:{}};new Function('module','exports',build.outputFiles[0].text)(
 const mix=new m.exports.Mix();
 const names=['vehicle_tire','crane_drive','crane_hoist','crane_slew','claw_contact','claw_release',
  ...Array.from({length:4},(_,n)=>'asphalt_step_'+n),...Array.from({length:4},(_,n)=>'scrap_step_'+n),'robot_drive','robot_pickup','robot_drop'];
-assert.equal(mix.names.length,50);assert.equal(new Set(mix.names).size,50);
+assert.equal(mix.names.length,52);assert.equal(new Set(mix.names).size,52);
 for(const key of mix.names)assert(fs.existsSync('dist/audio/'+key+'.wav'),'missing '+key);
 for(const [i,key] of names.entries()){
  assert(mix.names.includes(key),'manifest omission: '+key);
@@ -23,4 +23,4 @@ for(const [i,key] of names.entries()){
   assert(seam<derivatives[Math.floor(derivatives.length*.99)],'loop seam '+key);
  }else assert(samples[0]===0&&samples.at(-1)===0,'one-shot click '+key);
 }
-console.log('PASS: all 50 unique WAV assets present, 17 additional mono PCM clips correctly bounded and loop seams continuous / one-shot fades to zero');
+console.log('PASS: all 52 unique WAV assets present, 17 additional mono PCM clips correctly bounded and loop seams continuous / one-shot fades to zero');
