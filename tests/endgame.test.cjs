@@ -74,3 +74,12 @@ console.log('PASS: license gating, rotating offer cooldown/reload, exact site an
  assert.equal(existing.active.site,'residential');assert.equal(existing.active.material,'bio');assert.equal(existing.active.reward,155);
  console.log('PASS new districts gated by existing satellite purchase, legacy template indices and completed earnings preserved');
 }
+{
+ // Prefer precisely one focused offer at the normal refresh, never
+ // creating a fifth slot or bypassing the existing 75-second cooldown.
+ const e=new Endgame(undefined,true);e.setOfferPriority([{site:'farm',material:'bio'}]);
+ for(const o of [...e.offers])assert(e.reject(o.id));
+ assert.equal(e.offers.length,0);e.tick(60);assert.equal(e.offers.length,0);e.tick(15);assert.equal(e.offers.length,4);assert.equal(e.offers[0].site,'farm');assert.equal(e.offers[0].material,'bio');
+ assert.equal(new Set(e.offers.map(o=>o.id)).size,4);const prior=e.offers.map(o=>o.id);e.setOfferPriority([]);assert.deepEqual(e.offers.map(o=>o.id),prior);
+ console.log('PASS optional preferred offer only at regular refresh, 4-slot limit and ordinary offers unchanged');
+}

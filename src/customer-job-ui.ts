@@ -1,21 +1,22 @@
 import {UNIT_KG} from './park-warehouse';
+import type {FrameworkView,FrameworkId} from './framework-contracts';
 import {CUSTOMER_RING,FACTORY_EXIT} from './customer-network';
 import {ROAD_VEHICLES as ROAD_SPEEDS} from './road-fleet';
 // Self-contained Auftragstafel extension. Does not own contracts, money or saves.
 export type ContractId=string;
 export type CustomerSite={id:string,name:string,x:number,z:number,roadZ?:number};
-export type CustomerOffer={id:ContractId,site:string,material:string,amount:number,vehicle:string,reward:number,distanceKm:number,acceptAllowed?:boolean,acceptReason?:string,dispatchAllowed?:boolean,dispatchReason?:string,driverReward?:number};
+export type CustomerOffer={id:ContractId,site:string,material:string,amount:number,vehicle:string,reward:number,distanceKm:number,acceptAllowed?:boolean,acceptReason?:string,dispatchAllowed?:boolean,dispatchReason?:string,driverReward?:number;frameworkMatch?:boolean};
 export type CustomerActive=CustomerOffer & {phase:'accepted'|'loaded'|'return'|'paid'};
 export type CustomerDriverJob=CustomerOffer & {duration:number,remaining:number,netReward:number,phase?:'outbound'|'loading'|'returning'|'unloading',progress?:number};
 export type BusinessChoice={id:string,label:string,detail:string,owned:boolean,allowed:boolean,cost:number,reason?:string,actionLabel?:string,actionEnabled?:boolean,actionKey?:string};
 export type CustomerJobView={
  offers:readonly CustomerOffer[],active:CustomerActive|null,driverJob?:CustomerDriverJob|null,business:readonly BusinessChoice[],
  sites?:readonly CustomerSite[],manualCompleted:number,autoCompleted:number,
- lockedReason?:string,automationStatus?:string,lastPaid?:string
+ frameworks?:FrameworkView[],frameworkRevenue?:number,lockedReason?:string,automationStatus?:string,lastPaid?:string
 };
 export type CustomerJobActions={
  accept:(id:ContractId)=>boolean,reject:(id:ContractId)=>boolean,
- buy:(key:string)=>boolean,dispatch?:(id:ContractId)=>boolean,action?:(key:string)=>boolean
+ buy:(key:string)=>boolean,framework?:(id:FrameworkId|null)=>boolean,dispatch?:(id:ContractId)=>boolean,action?:(key:string)=>boolean
 };
 const defaultSites:readonly CustomerSite[]=[
  {id:'residential',name:'Wohngebiet',x:400,z:-65},
@@ -109,7 +110,7 @@ export class CustomerJobUI{
  private readonly content=node('div','customer-subpanel');
  private readonly status=node('div','customer-status');
  private latest:CustomerJobView|null=null;
- private page:'jobs'|'business'='jobs';
+ private page:'jobs'|'business'|'frameworks'='jobs';
  private signature='';
  constructor(container:HTMLElement,private readonly actions:CustomerJobActions){
   const stylesheet=node('style','',css);
@@ -119,8 +120,9 @@ export class CustomerJobUI{
   this.tabs();
  }
  private tabs(){
-  this.controls.replaceChildren(...(['jobs','business'] as const).map(page=>{
-   const b=button(page==='jobs'?'Kundenaufträge':'Unternehmen',()=>{this.page=page;this.tabs();this.draw();});
+  const pages:('jobs'|'business'|'frameworks')[]=this.actions.framework?['jobs','business','frameworks']:['jobs','business'];
+  this.controls.replaceChildren(...pages.map(page=>{
+   const b=button(page==='jobs'?'Kundenaufträge':page==='business'?'Unternehmen':'Großaufträge',()=>{this.page=page;this.tabs();this.draw();});
    b.setAttribute('aria-pressed',String(this.page===page));return b;
   }));
  }
@@ -138,6 +140,19 @@ export class CustomerJobUI{
   const view=this.latest;
   this.content.replaceChildren();
   this.status.textContent='';
+  if(this.page==='frameworks'){
+   this.content.append(node('p','customer-caption','Wähle einen mehrteiligen Rahmenvertrag aus. Nur tatsächlich angelieferte Kundenfracht zählt, sowohl selbst gefahren als auch per Fahrer. Beim regulären Angebotswechsel wird bei freiem Platz ein passender Auftrag bevorzugt. Die normalen Abholprämien bleiben unverändert.'));
+   this.content.append(node('p','customer-summary','Erhaltene Rahmenprämien: '+money(view.frameworkRevenue??0)));
+   for(const f of view.frameworks??[]){
+    const card=node('article','customer-card'),head=node('header');head.append(node('strong','',f.name),node('span','customer-value',f.state==='complete'?'Erledigt · '+money(f.bonus):'Einmalbonus '+money(f.bonus)));card.append(head);
+    for(const g of f.goals){const site=(view.sites??defaultSites).find(s=>s.id===g.site)?.name??g.site;
+     card.append(node('span','customer-meta',site+' · '+(materials[g.material]??g.material)+' · '+g.done+' / '+g.amount+' Einheiten'));const bar=document.createElement('progress');bar.max=g.amount;bar.value=g.done;bar.setAttribute('aria-label',site+' '+(materials[g.material]??g.material));card.append(bar);}
+    if(f.reason)card.append(node('p','customer-warning',f.reason));
+    if(f.state!=='complete')card.append(button(f.state==='active'?'Vertrag pausieren':f.state==='paused'?'Vertrag fortsetzen':'Großauftrag annehmen',()=>this.invoke(()=>this.actions.framework!(f.state==='active'?null:f.id),'Vertrag aktuell nicht verfügbar.'),f.state==='locked',f.state==='active'?'':'customer-accept'));
+    this.content.append(card);
+   }
+   return;
+  }
   if(this.page==='business'){
    this.content.append(node('p','customer-caption','Straßennetz, Fuhrpark und Automatisierung.'));
    if(view.automationStatus)this.content.append(node('p','customer-summary',view.automationStatus));
@@ -192,6 +207,7 @@ export class CustomerJobUI{
    const card=node('article','customer-card'),head=node('header'),controls=node('div','customer-buttons');
    head.append(node('strong','',siteName(offer.site)),node('span','customer-value',money(offer.reward)));
    card.append(head,node('div','customer-meta',offer.amount+' × '+info(offer)+' · '+km(offer.distanceKm)+' einfache Strecke ab Firmendepot'),node('div','customer-meta','Benötigtes Fahrzeug: '+vehicle(offer)),node('div','customer-meta',estimate(offer)));
+   if(offer.frameworkMatch)card.append(node('strong','customer-value','Passt zum aktiven Großauftrag'));
    const locked=!!view.lockedReason||!!view.active||offer.acceptAllowed===false;
    if(locked)card.append(node('span','customer-warning',view.active?'Ein Kundenauftrag ist bereits aktiv.':offer.acceptReason??view.lockedReason??'Fahrzeug noch nicht freigeschaltet.'));
    controls.append(button(this.actions.dispatch?'Selbst fahren':'Annehmen',()=>this.invoke(()=>this.actions.accept(offer.id),'Angebot kann aktuell nicht angenommen werden.'),locked,'customer-accept'));

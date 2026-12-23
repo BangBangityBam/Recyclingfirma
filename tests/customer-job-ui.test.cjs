@@ -57,3 +57,13 @@ console.log('PASS: legacy rows retained, lock states, upgrade purchase, deployme
  assert.notEqual(roads[0].style.top,roads[1].style.top);assert(nodes.filter(n=>n.className==='customer-spur').length>=5);assert(text(mount).includes('Gewerbepark'));
  console.log('PASS new ring map displays both roads, distinct southern destinations and active approximate region');
 }
+{
+ const mount=new Element('div');
+ const sites=[{id:'farm',name:'Landwirtschaftshof',x:1060,z:265,roadZ:200}];
+ let selected;const ui=new CustomerJobUI(mount,{accept:()=>true,reject:()=>true,buy:()=>true,framework:id=>{selected=id;return true;}});
+ const base={offers:[{...offers[0],site:'farm',frameworkMatch:true}],active:null,business:[],sites,manualCompleted:0,autoCompleted:0,frameworkRevenue:0,frameworks:[{id:'south',name:'Südring',bonus:90,state:'available',goals:[{site:'farm',material:'bio',amount:16,done:0}]}]};
+ ui.render(base);assert(text(mount).includes('Passt zum aktiven Großauftrag'));find(mount,'Großaufträge').click();assert(text(mount).includes('0 / 16 Einheiten'));find(mount,'Großauftrag annehmen').click();assert.equal(selected,'south');
+ ui.render({...base,frameworks:[{...base.frameworks[0],state:'active',goals:[{...base.frameworks[0].goals[0],done:8}]}]});assert(text(mount).includes('8 / 16'));find(mount,'Vertrag pausieren').click();assert.equal(selected,null);
+ ui.render({...base,frameworkRevenue:90,frameworks:[{...base.frameworks[0],state:'complete',goals:[{...base.frameworks[0].goals[0],done:16}]}]});assert(text(mount).includes('Erhaltene Rahmenprämien: $90'));assert(!find(mount,'Großauftrag annehmen'));
+ console.log('PASS dedicated framework tab, goal progress, active offer badge, pause and completed reward UI');
+}

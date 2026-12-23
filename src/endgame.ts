@@ -104,6 +104,8 @@ function fromSave(raw:unknown,playtest:boolean):EndgameSave{
 }
 export class Endgame{
  private state:EndgameSave;
+ private focus:readonly {site:CustomerSiteId;material:CustomerMaterial}[]=[];
+ setOfferPriority(goals:readonly {site:CustomerSiteId;material:CustomerMaterial}[]){this.focus=goals.slice(0,3).map(g=>({site:g.site,material:g.material}));}
  constructor(raw?:unknown,readonly playtest=false){
   this.state=fromSave(raw,playtest);
   if(playtest){Object.assign(this.state,{roadLicense:true,vehicles:[...VEHICLES],satellite:true,driver:true,autoRoute:true});}
@@ -233,6 +235,12 @@ export class Endgame{
   const s=this.state,used=new Set(s.offers.map(p=>p.template));
   if(s.active)used.add(s.active.template);
   if(s.driverJob)used.add(s.driverJob.template);
+  // Optional framework can prefer at most one slot during normal timed
+  // refresh. No instant offers and no separate refresh/reward mechanism.
+  const wanted=(t:Template)=>this.focus.some(g=>g.site===t.site&&g.material===t.material);
+  if(s.offers.length<MAX_OFFERS&&this.focus.length&&!s.offers.some(o=>wanted(templates[o.template]))&&s.serial<Number.MAX_SAFE_INTEGER-1){
+   for(let scan=0;scan<templates.length;scan++){const i=(s.cursor+scan)%templates.length;if(used.has(i)||!eligible(templates[i],s)||!wanted(templates[i]))continue;s.offers.push({serial:++s.serial,template:i});used.add(i);break;}
+  }
   // Deterministic rotating order, at most a fixed number of offers per board.
   // Rejected offers cannot be immediately replaced, even after reload.
   for(let scan=0;scan<templates.length&&s.offers.length<MAX_OFFERS;scan++){

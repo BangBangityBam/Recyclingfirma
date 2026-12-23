@@ -1,3 +1,4 @@
+import {FrameworkContracts} from './framework-contracts';
 import {FleetService,renderFleetService,SERVICE_SPECS} from './park-fleet-service';
 import {ParkPlastic,PLASTIC_PROCESS,renderPlastic} from './park-plastic';
 import {RESEARCH} from './park-research';
@@ -108,6 +109,8 @@ let priorProduction:{depot:boolean,bulk:boolean,industry?:boolean}|undefined;
 let industryBackupPending:string|null=null;
 let productionBackupPending:string|null=null;
 let empire=new Endgame(undefined,PLAYTEST);
+let frameworks=new FrameworkContracts();
+let frameworkBackupPending:string|null=null;
 let warehouse=new ParkWarehouse();
 let stockroom=new ParkStockroom();
 let parkPlastic=new ParkPlastic();
@@ -139,6 +142,7 @@ try{
  if(raw&&Object.keys(defaultSave).every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0)&&raw.magnet<=3&&raw.speed<=2&&raw.size<=2&&raw.auto<=1&&raw.pressBatch<=raw.auto&&raw.trap<=1&&raw.trapCrafted<=raw.trap&&raw.trapPieces<TRAP_METAL&&(!raw.trapPieces||(raw.trap&&!raw.trapCrafted))&&raw.craftMode<=1&&raw.hallLights<=2&&raw.yardLights<=2&&raw.depotLights<=2&&raw.industryLights<=2&&raw.cart<=1&&raw.belt<=1&&raw.yard<=1&&raw.job<=jobs.length&&raw.jobMetal<=Math.max(...jobs.map(job=>job.metal))&&raw.jobPaper<=Math.max(...jobs.map(job=>job.paper))&&raw.jobPlastic<=6&&raw.jobWrecks<=3&&raw.jobBulkMask<=7&&raw.claimed<=BADGE_MASK&&raw.bonusPallets<=1&&raw.utility<=1&&raw.pickup<=1&&(!raw.pickup||raw.depot)&&raw.pickupMode<=raw.pickup&&raw.utilityBed<=1&&(!raw.utilityBed||(raw.utility&&raw.depot))&&raw.industry<=1&&(!raw.industry||raw.depotPressXL)&&raw.craneDone<=1&&raw.carPress<=1&&(!raw.carPress||(raw.industry&&raw.craneDone))&&raw.bulkLicense<=1&&(!raw.bulkLicense||(raw.industry&&raw.utilityBed))&&raw.collector<=COLLECTOR_PRICES.length&&(!raw.collector||(raw.belt&&raw.yard))&&raw.helper<=1&&(!raw.helper||(raw.belt&&raw.yard))&&raw.helperRack<=raw.helper&&raw.helperTask<=3&&raw.helperLast<=2&&raw.cartonAuto<=1&&(!raw.cartonAuto||raw.belt)&&raw.cartonAutoOn<=raw.cartonAuto&&raw.helperFeed<=1&&(!raw.helperFeed||(raw.helper&&raw.bandbau))&&raw.helperSupply<=1&&(!raw.helperSupply||raw.helper)&&(!raw.helperTask||raw.helper)&&raw.collectorRack<=Number(!!raw.collector)&&raw.collectorHeavy<=Number(!!raw.collector)&&raw.collectorDrive<=Number(!!raw.collector)&&raw.collectorReach<=Number(!!raw.collector)&&raw.helperBoots<=raw.helper&&raw.helperHandling<=raw.helper&&raw.helperDispatch<=raw.helper&&raw.collectorOn<=1&&(!raw.collectorOn||raw.collector)&&raw.builtBeltsPaused<=raw.bandbau&&raw.bandbau<=1&&(!raw.bandbau||(raw.belt&&raw.yard))&&raw.beltKits<=MAX_KITS&&raw.benchPieces<=1&&raw.miniUpgrade<=1&&(!raw.miniUpgrade||raw.industry)&&raw.chuteUpgrade<=1&&raw.chuteAuto<=1&&raw.chuteAutoOn<=raw.chuteAuto&&(!raw.chuteAuto||(raw.chuteUpgrade&&raw.belt))&&raw.tablet<=1&&(!raw.tablet||raw.yard)&&raw.depotPressXL<=1&&(!raw.depotPressXL||raw.depotPress)&&raw.depotPress<=1&&(!raw.depotPress||raw.depot)&&raw.depot<=1&&(!raw.depot||(raw.yard&&raw.utility))){
   for(const k of Object.keys(defaultSave) as (keyof typeof defaultSave)[])save[k]=raw[k];
   // Preserve the exact pre-Empire save before the first migrated write.
+  if(original&&read.endgame&&read.frameworkContracts===undefined&&!localStorage.getItem(SAVE+'-v102.20-framework-backup'))frameworkBackupPending=original;
   if(original&&read.parkWarehouse&&read.parkWarehouse.satellite===undefined&&!localStorage.getItem(SAVE+'-v102.18-satellite-backup'))satelliteBackupPending=original;
   if(original&&read.parkWarehouse?.research&&!read.parkStockroom&&!localStorage.getItem(SAVE+'-v102.16-stockroom-backup'))stockBackupPending=original;
   if(original&&read.parkWarehouse?.plants?.bio&&!read.parkWarehouse.research&&!localStorage.getItem(SAVE+'-v102.15-research-backup'))researchBackupPending=original;
@@ -163,7 +167,7 @@ try{
   else if(original&&!localStorage.getItem(SAVE+'-v102.5-production-backup'))productionBackupPending=original;
   if(typeof priorProduction?.industry!=='boolean'&&original&&!localStorage.getItem(SAVE+'-v102.6-industry-backup'))industryBackupPending=original;
   if(read.serviceGalleryZ===null||[-18.4,-20.4,-16.4,-22].includes(read.serviceGalleryZ))previousServiceRow=read.serviceGalleryZ;
-  empire=new Endgame(save.industry||PLAYTEST?read.endgame:undefined,PLAYTEST);previousRoadFleet=read.roadFleet;warehouse=new ParkWarehouse(read.parkWarehouse);stockroom=new ParkStockroom(read.parkStockroom);parkPlastic=new ParkPlastic(read.parkPlastic);fleetService=new FleetService(read.fleetService);
+  empire=new Endgame(save.industry||PLAYTEST?read.endgame:undefined,PLAYTEST);frameworks=new FrameworkContracts(read.frameworkContracts);empire.setOfferPriority(frameworks.focus());previousRoadFleet=read.roadFleet;warehouse=new ParkWarehouse(read.parkWarehouse);stockroom=new ParkStockroom(read.parkStockroom);parkPlastic=new ParkPlastic(read.parkPlastic);fleetService=new FleetService(read.fleetService);
   dayClock=Number.isFinite(read.dayClock)?Math.max(0,read.dayClock)%(DAY_SECONDS*8):0;
   previousInventory=read.toolInventory;previousTrap=read.placedTrap;trackedAchievement=validTrackedAchievement(read.trackedAchievement);
  }
@@ -185,6 +189,7 @@ function persist(){
   if(rampBackupPending){localStorage.setItem(SAVE+'-v102.7-ramp-backup',rampBackupPending);rampBackupPending=null;}
   if(industryBackupPending){localStorage.setItem(SAVE+'-v102.6-industry-backup',industryBackupPending);industryBackupPending=null;}
   if(productionBackupPending){localStorage.setItem(SAVE+'-v102.5-production-backup',productionBackupPending);productionBackupPending=null;}
+  if(frameworkBackupPending){localStorage.setItem(SAVE+'-v102.20-framework-backup',frameworkBackupPending);frameworkBackupPending=null;}
   if(satelliteBackupPending){localStorage.setItem(SAVE+'-v102.18-satellite-backup',satelliteBackupPending);satelliteBackupPending=null;}
   if(stockBackupPending){localStorage.setItem(SAVE+'-v102.16-stockroom-backup',stockBackupPending);stockBackupPending=null;}
   if(researchBackupPending){localStorage.setItem(SAVE+'-v102.15-research-backup',researchBackupPending);researchBackupPending=null;}
@@ -197,7 +202,7 @@ function persist(){
   if(woodBackupPending){localStorage.setItem(SAVE+'-v102.8-wood-backup',woodBackupPending);woodBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
   const stockSave=stockroom.snapshot(works);
-  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,dayClock,works:stockSave.works,parkStockroom:stockSave.stockroom,endgame:empire.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
+  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,dayClock,works:stockSave.works,parkStockroom:stockSave.stockroom,endgame:empire.snapshot(),frameworkContracts:frameworks.snapshot(),parkWarehouse:warehouse.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
  }catch{
   q('saveError').hidden=false;
@@ -1503,7 +1508,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.20-dev';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.21-dev';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -2557,6 +2562,7 @@ function renderCustomerJobs(){
    obstacles.sync();looseContacts.refresh(items);if(!dispatchStartFree(offer)||!empire.dispatch(id)){msg('Fahrer-Depot freihalten.');return false;}
    dispatchFleet.align(empire.driverJob);fitObstacles();persist();renderCustomerJobs();msg('Fahrer zum Kunden geschickt.');return true;},
   reject:id=>{if(!save.industry||!empire.reject(id))return false;persist();renderCustomerJobs();return true;},
+  framework:id=>{if(!save.industry)return false;const access={satellite:empire.satellite,vehicles:empire.vehicles};const ok=id?frameworks.select(id,access):frameworks.pause();if(!ok)return false;empire.setOfferPriority(frameworks.focus());persist();renderCustomerJobs();msg(id?'Großauftrag aktiv · passende Abholungen erledigen.':'Großauftrag pausiert; Fortschritt bleibt.');return true;},
   buy:key=>{if(!(key in ENDGAME_UPGRADES)||!save.industry)return false;const cost=empire.purchase(key as EndgameUpgrade,save.cash,!!save.industry);if(!cost)return false;save.cash-=cost;syncRoadFleet();persist();renderCustomerJobs();hud();return true;},
   action:key=>{if(key==='automation'){if(!save.industry||!empire.setAutomation(!empire.automationEnabled))return false;persist();renderCustomerJobs();return true;}
    const type=key.startsWith('select:')?key.slice(7) as RoadVehicle:null;if(!type||!roadSelect(type))return false;renderCustomerJobs();return true;}
@@ -2571,7 +2577,7 @@ function renderCustomerJobs(){
    reason:required.join(' · ')||'Nicht genügend Geld',actionLabel:type?(active?'Bereits ausgewählt':EMPIRE_VEHICLES[type].name+' einsetzen'):id==='autoRoute'?(empire.automationEnabled?'Automatik stoppen':'Automatik starten'):undefined,
    actionKey:type?'select:'+type:'automation',actionEnabled:type?dispatch&&!active:owned};
  });
- customerUI.render({offers:empire.offers.map(offer=>({...offer,dispatchAllowed:empire.canDispatch(offer.id)&&dispatchStartFree(offer),dispatchReason:!empire.driver?'Vertragsfahrer unter Unternehmen freischalten.':empire.driverJob?'Fahrer auf anderer Tour.':'Fahrer-Depot freihalten.',driverReward:empire.driverNetReward(offer.id)})),active:empire.active,driverJob:empire.driverJob,business:rows,sites:CUSTOMER_SITES,manualCompleted:empire.manualCompleted,autoCompleted:empire.autoCompleted+empire.driverCompleted,
+ customerUI.render({offers:empire.offers.map(offer=>({...offer,frameworkMatch:frameworks.matches(offer),dispatchAllowed:empire.canDispatch(offer.id)&&dispatchStartFree(offer),dispatchReason:!empire.driver?'Vertragsfahrer unter Unternehmen freischalten.':empire.driverJob?'Fahrer auf anderer Tour.':'Fahrer-Depot freihalten.',driverReward:empire.driverNetReward(offer.id)})),active:empire.active,driverJob:empire.driverJob,business:rows,sites:CUSTOMER_SITES,manualCompleted:empire.manualCompleted,autoCompleted:empire.autoCompleted+empire.driverCompleted,frameworks:frameworks.view({satellite:empire.satellite,vehicles:empire.vehicles}),frameworkRevenue:frameworks.revenue,
  lockedReason:!save.industry?'Industriehof freischalten.':!empire.roadLicense?'Straßenlizenz unter Unternehmen erwerben.':undefined,
  automationStatus:empire.autoRoute?(empire.automationEnabled?(sharedLogistics()&&scheduledAtBerth()?'Linien-Lkw wartet auf Kundenfahrer':autoFleet?.blocked?'Vertragsfahrer: Fahrweg blockiert · wartet':'Vertragsfahrer: '+(autoFleet?.model.userData.status==='loading'?'Beladen':autoFleet?.model.userData.status==='unloading'?'Entladen':autoFleet?.model.userData.status==='parked'?'Ladepause':'Unterwegs')+' · Tour noch '+Math.ceil(empire.autoRemaining)+' s · +$'+AUTO_ROUTE_REWARD):'Vertragsfahrer wartet. Automatik starten.'):undefined,
  lastPaid:lastCustomerPaid||undefined});
@@ -2642,6 +2648,11 @@ function roadCargoAction(){
  if(!f.startUnload(a.id,roadStrict)){msg('Freien Entladeplatz suchen.');return true;}
  fitObstacles();msg('Kundenschrott wird entladen.');persist();return true;
 }
+function frameworkReceipt(o:ContractOffer,received:boolean){
+ const progress=frameworks.received(o,{satellite:empire.satellite,vehicles:empire.vehicles},received);
+ if(progress.units)empire.setOfferPriority(frameworks.focus());
+ return progress;
+}
 function tickRoadFleet(dt:number,clockDt:number,throttle:number,steer:number){
  const f=roadFleet;if(!f||!roadEnabled())return;
  const before=f.driving;
@@ -2662,7 +2673,7 @@ function tickRoadFleet(dt:number,clockDt:number,throttle:number,steer:number){
    else if(result.action==='unloaded'){const route=warehouse.shipment?.route;if(warehouse.completeUnloading(result.cargo))msg(isSatelliteRoute(route)?'Außenlagerfracht an Warenannahme 05 übernommen.':route==='receipt-storage'?'Material im Zwischenlager eingelagert.':route?.endsWith('-dismantle')?'Altfahrzeug in Demontageannahme.':route?.endsWith('-wood')?'Sperrgut in Demontageannahme.':routePlant(route)?'Material im Annahmepuffer. Am Pult verarbeiten.':'Sortierpuffer befüllt · am Pult Charge starten.');}
   }else if(a&&a.id===result.cargo.jobId&&a.vehicle===result.cargo.vehicle){
    if(result.action==='loaded'&&empire.loadAtSite(a.site,a.vehicle))msg('Abholung abgeschlossen. Ladung zurückbringen.');
-   else if(result.action==='unloaded'){const reward=empire.deliverAtFactory(a.vehicle);if(reward){const received=warehouse.receive(a,'manual',satelliteNear(f.model.position)?'satellite':'factory');if(received&&a.material==='wreck'&&parkBayNear(f.model.position,PARK_WRECK_BAY))warehouse.stageDeliveredWreck();if(received&&a.material==='bulk'&&parkBayNear(f.model.position,PARK_WOOD_BAY))warehouse.stageDeliveredBulk(a.amount);if(received&&isPlant(a.material)&&parkBayNear(f.model.position,PARK_PLANTS[a.material].bay))warehouse.stagePlant(a.material,a.amount);save.cash+=reward;lastCustomerPaid='Kundenauftrag abgeschlossen: '+money(reward);msg(lastCustomerPaid);}}
+   else if(result.action==='unloaded'){const reward=empire.deliverAtFactory(a.vehicle);if(reward){const received=warehouse.receive(a,'manual',satelliteNear(f.model.position)?'satellite':'factory');if(received&&a.material==='wreck'&&parkBayNear(f.model.position,PARK_WRECK_BAY))warehouse.stageDeliveredWreck();if(received&&a.material==='bulk'&&parkBayNear(f.model.position,PARK_WOOD_BAY))warehouse.stageDeliveredBulk(a.amount);if(received&&isPlant(a.material)&&parkBayNear(f.model.position,PARK_PLANTS[a.material].bay))warehouse.stagePlant(a.material,a.amount);const framework=frameworkReceipt(a,received);save.cash+=reward+framework.bonus;lastCustomerPaid='Kundenauftrag abgeschlossen: '+money(reward)+(framework.bonus?' · Großauftrag abgeschlossen: +'+money(framework.bonus):framework.units?' · Großauftrag +'+framework.units+' Einheiten':'');msg(lastCustomerPaid);}}
   }
   persist();
  }
@@ -2679,7 +2690,7 @@ function tickRoadFleet(dt:number,clockDt:number,throttle:number,steer:number){
   obstacles.sync();const advance=!driverWaitingForBay()&&dispatchFleet.canAdvance(driverJob,clockDt,dispatchSpace);
   const paid=empire.tickDriver(clockDt,advance);const current=empire.driverJob;
   dispatchFleet.align(current);
-  if(paid){warehouse.receive(driverJob,'driver');fitObstacles();save.cash+=paid;lastCustomerPaid='Fahrerauftrag abgeschlossen: '+money(paid);msg(lastCustomerPaid);persist();}
+  if(paid){const received=warehouse.receive(driverJob,'driver'),framework=frameworkReceipt(driverJob,received);fitObstacles();save.cash+=paid+framework.bonus;lastCustomerPaid='Fahrerauftrag abgeschlossen: '+money(paid)+(framework.bonus?' · Großauftrag abgeschlossen: +'+money(framework.bonus):framework.units?' · Großauftrag +'+framework.units+' Einheiten':'');msg(lastCustomerPaid);persist();}
  }
 }
 function renderJobBoard(){
