@@ -4,7 +4,7 @@ export class Mix {
   decoding?: Promise<unknown>;
   private firstSounds?: Promise<unknown>;
   private essential(key:string){
-    return key.startsWith('step_')||['bin_light','bin_heavy','cardboard','lever','press_manual'].includes(key);
+    return key.startsWith('step_')||key.startsWith('asphalt_step_')||key.startsWith('scrap_step_')||['bin_light','bin_heavy','cardboard','lever','press_manual'].includes(key);
   }
   muted=false;
   private visible=true;
@@ -20,7 +20,9 @@ export class Mix {
   private nextCreak=5.3;
   private creakCount=0;
   names=[...Array.from({length:4},(_,i)=>'gravel_'+i),...Array.from({length:8},(_,i)=>'step_'+i),...Array.from({length:4},(_,i)=>'tick_'+i),'belt','cart','cart_squeak','cardboard','bin_light','bin_heavy','lever','press_manual','press_auto',
-    'electric','pickup','plastic','granulator','press_manual_1','press_manual_2','press_auto_1','press_auto_2'];
+    'electric','pickup','plastic','granulator','press_manual_1','press_manual_2','press_auto_1','press_auto_2',
+    'vehicle_tire','crane_drive','crane_hoist','crane_slew','claw_contact','claw_release',
+    ...Array.from({length:4},(_,i)=>'asphalt_step_'+i),...Array.from({length:4},(_,i)=>'scrap_step_'+i)];
   private downloads?:Map<string,Promise<ArrayBuffer|null>>;
   prefetch(){
     this.downloads??=new Map(this.names.map(key=>[key,(async()=>{
@@ -109,47 +111,69 @@ export class Mix {
   }
   setVolume(value:number){
     this.volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
-    if(this.volume===0)this.stopTransient();
+    if(this.volume===0)this.interrupt();
     this.syncMaster();
   }
   mute(){
     this.muted=!this.muted;
-    if(this.muted)this.stopTransient();
+    if(this.muted)this.interrupt();
     this.syncMaster();
     return this.muted;
   }
-  private driveLoops=new Map<string,{source:AudioBufferSourceNode,level:GainNode,speed:number}>();
-  drive(speed:number,pickup:boolean){
+  // Each moving-machine texture owns one reusable loop, not a new sample
+  // every frame. A sleeping/muted/blocked machine has a silent gain.
+  private driveLoops=new Map<string,{source:AudioBufferSourceNode,level:GainNode,stereo:StereoPannerNode,speed:number,rate:number,pan:number}>();
+  private motionLoop(key:string,gain:number,rate=1,pan=0){
     const c=this.context;
     if(!c)return;
-    const key=pickup?'pickup':'electric';
+    const value=this.visible&&!this.muted&&this.volume>0&&c.state==='running'?Math.max(0,Math.min(.65,gain)):0;
+    const p=Math.max(-1,Math.min(1,pan));
+    let loop=this.driveLoops.get(key);
+    if(!loop&&value>.004){
+      const clip=this.buffers.get(key);if(!clip)return;
+      const source=c.createBufferSource(),level=c.createGain(),stereo=c.createStereoPanner();
+      source.buffer=clip;source.loop=true;level.gain.value=0;stereo.pan.value=p;
+      source.connect(level);level.connect(stereo);stereo.connect(this.master!);
+      source.start();
+      loop={source,level,stereo,speed:0,rate:1,pan:p};
+      this.driveLoops.set(key,loop);
+    }
+    if(!loop)return;
+    if(!value){if(loop.speed!==0){loop.speed=0;this.silence(loop.level);}return;}
+    if(!loop.speed||Math.abs(value-loop.speed)>=.008){
+      loop.speed=value;loop.level.gain.setTargetAtTime(value,c.currentTime,.055);
+    }
+    if(Math.abs(rate-loop.rate)>.012){
+      loop.rate=rate;loop.source.playbackRate.setTargetAtTime(rate,c.currentTime,.085);
+    }
+    if(Math.abs(p-loop.pan)>.025){
+      loop.pan=p;
+      if(loop.stereo.pan.setTargetAtTime)loop.stereo.pan.setTargetAtTime(p,c.currentTime,.045);
+      else loop.stereo.pan.value=p;
+    }
+  }
+  drive(speed:number,pickup:boolean,heavy=false,pan=0,distanceGain=1){
     const target=speed>.08?Math.min(1,speed/(pickup?7.4:5.4)):0;
-    if(!this.visible||c.state!=='running'){
-      if(!target)for(const loop of this.driveLoops.values()){loop.speed=0;this.silence(loop.level);}
-      return;
-    }
-    const clip=this.buffers.get(key);
-    if(clip&&target&&!this.driveLoops.has(key)){
-      const source=c.createBufferSource(),level=c.createGain();
-      source.buffer=clip;source.loop=true;level.gain.value=0;
-      source.connect(level);level.connect(this.master!);source.start();
-      this.driveLoops.set(key,{source,level,speed:0});
-    }
-    for(const [name,loop] of this.driveLoops){
-      const next=name===key?target:0;
-      if(next===loop.speed||next&&loop.speed&&Math.abs(next-loop.speed)<.012)continue;
-      loop.speed=next;
-      loop.level.gain.setTargetAtTime(next?.13+.35*next:0,c.currentTime,.045);
-      if(next)loop.source.playbackRate.setTargetAtTime(pickup?.72+.67*next:.54+.83*next,c.currentTime,.085);
-    }
+    const gain=target?(pickup?.13+.36*target:.10+.28*target)*distanceGain:0;
+    this.motionLoop('electric',pickup?0:gain,(heavy?.77:1)*(.59+.74*target),pan);
+    this.motionLoop('pickup',pickup?gain:0,.73+.67*target,pan);
+    // Tire noise tracks actual speed independently of electric/diesel pitch.
+    this.motionLoop('vehicle_tire',target?(.08+(heavy?.25:.18)*target)*distanceGain:0,.67+.51*target,pan);
+  }
+  rigMotion(drive:number,hoist:number,slew:number,bodyGain=1,headGain=1,bodyPan=0,headPan=0,claw=false){
+    const d=drive>.08?Math.min(drive/5,1):0;
+    const h=hoist>.035?Math.min(hoist/3.9,1):0;
+    const b=slew>.035?Math.min(slew/2.4,1):0;
+    this.motionLoop('crane_drive',d?(.14+.28*d)*bodyGain:0,(claw?.90:1)*(.71+.48*d),bodyPan);
+    this.motionLoop('crane_hoist',h?(.11+.24*h)*headGain:0,(claw?.89:1)*(.84+.18*h),headPan);
+    this.motionLoop('crane_slew',b?(.10+.20*b)*headGain:0,.82+.29*b,headPan);
   }
   wheels(speed:number,dt=0){
     const c=this.context, clip=this.buffers.get('cart');
     if(!c||!clip)return;
     const target=speed>.18?Math.min(speed/2.75,1):0;
-    if(!this.visible||c.state!=='running'){
-      if(!target){this.stopCreak();this.cartSpeed=0;this.silence(this.cartGain);}
-      return;
+    if(!this.visible||this.muted||this.volume===0||c.state!=='running'){
+      this.stopCreak();this.cartSpeed=0;this.silence(this.cartGain);return;
     }
     if(!this.cartLoop){
       if(!target)return;
@@ -188,9 +212,8 @@ export class Mix {
   belt(target:number){
     const c=this.context, clip=this.buffers.get('belt');
     if(!c||!clip)return;
-    if(!this.visible||c.state!=='running'){
-      if(!target){this.previousBelt=0;this.silence(this.beltLoop);}
-      return;
+    if(!this.visible||this.muted||this.volume===0||c.state!=='running'){
+      this.previousBelt=0;this.silence(this.beltLoop);return;
     }
     if(!this.beltLoop){
       if(target===0)return;

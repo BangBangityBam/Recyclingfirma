@@ -9,7 +9,7 @@ const white='#f2eee0',cream='#fbd379',asphalt='#56636b',darkEdge='#3f4c54';
 // One world-space plan for the textured WebGL surface AND the Canvas
 // fallback. Everything is paint, flush with the original physics floor.
 export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
- const {x,z,w,d}=s.lot,marks:GroundMark[]=[];
+ const {x,z,w,d}=s.lot,marks:GroundMark[]=[],storagePaint:GroundMark[]=[];
  const accent='#'+s.paint.toString(16).padStart(6,'0');
  const base=['#a4ada9','#a7b1b9','#b3aaa0'][s.code.charCodeAt(0)-65];
  function poly(kind:string,paint:string,...points:number[]){
@@ -33,6 +33,21 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
  for(const bay of storageZones.filter(b=>b.sector===s)){
   rect('service-apron','#788a8a',bay.x-bay.w/2-.28,bay.z-bay.d/2-.35,bay.w+.56,bay.d+.70);
   rect('service-edge','#e1d6ae',bay.x-bay.w/2-.28,bay.z-bay.d/2-.35,bay.w+.56,.14);
+  // One painted storage bay on this same surface, replacing the raised
+  // stacked pad, lines, and label planes that used to compete in depth.
+  const firstStorageMark=marks.length;
+  const bw=bay.w+.03,bd=bay.d+.03,X=bay.x-bw/2,Z=bay.z-bd/2;
+  rect('storage-pad','#697a80',X,Z,bw,bd);
+  for(const side of [-1,1]){
+   rect('storage-edge',accent,bay.x+side*(bw/2-.038)-.038,Z,.076,bd);
+   rect('storage-end','#ffc65c',X+.08,bay.z+side*(bd/2-.045)-.045,bw-.16,.09);
+   for(let u=-bw/2+.21;u<bw/2-.18;u+=.35){
+    const cx=bay.x+u,cz=bay.z+side*(bd/2-.19),co=Math.cos(.46),si=Math.sin(.46),pts:number[]=[];
+    for(const [a,b] of [[-.055,-.145],[.055,-.145],[.055,.145],[-.055,.145]])pts.push(cx+a*co+b*si,cz-a*si+b*co);
+    poly('storage-stripe','#324653',...pts);
+   }
+  }
+  storagePaint.push(...marks.splice(firstStorageMark));
  }
  for(const a of islands)for(const sign of [-1,1]){
   const edge=sign>0?a.z+a.d:a.z;
@@ -103,6 +118,7 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
     rect('walk-edge',accent,X+.08,lo,.13,hi-lo);
   }
  }
+ marks.push(...storagePaint);
  // Each dock receives its own contrasting loading rectangle and actual
  // inbound arrow, never a standing marker. Preserve the existing heading.
  for(const p of docks){
@@ -132,8 +148,9 @@ export function paving(root:T.Group,s:Sector,islands:Rect[],docks:Dock[],webgl:b
   for(let i=0;i<3200;i++){g.fillStyle=i%2?'#15203119':'#ffffff18';g.fillRect(x+(i*13.5673)%w,z+(i*2.2741)%d,.10,.08);}
   // Keep dock codes readable in WebGL, as fixed paint on the floor.
   for(const p of docks){g.save();g.translate(p.x,p.z);g.rotate(p.label.endsWith('3')?Math.PI/2:p.label.endsWith('2')?Math.PI:0);g.fillStyle=white;g.font='bold 1.1px sans-serif';g.textAlign='center';g.fillText(p.label,0,3.04);g.restore();}
+  for(const bay of storageZones.filter(b=>b.sector===s)){g.fillStyle=white;g.font='bold .24px sans-serif';g.textAlign='center';g.fillText(bay.id+' · '+bay.title,bay.x,bay.z-bay.d/2+.49,Math.min(bay.w-.18,2.6));}
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  mat=new T.MeshBasicMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  mat=new T.MeshBasicMaterial({map});
  }else mat=new T.MeshBasicMaterial({color:0xa4ada9});
  const ground=new T.Mesh(new T.PlaneGeometry(w,d),mat);ground.name='Bodenplan · '+s.code;
  ground.rotation.x=-Math.PI/2;ground.position.set(x+w/2,.006,z+d/2);

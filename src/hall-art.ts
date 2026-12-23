@@ -83,7 +83,7 @@ export function fitHall(scene:T.Scene){
  for(const s of [-1,1]){
   const z=s*24.09;
   for(let i=0;i<8;i++){
-   const x=-30.8+i*5.48;
+   const x=HALL.minX+.36+i*(HALL.maxX-HALL.minX-.72)/8;
    beam(x,3.6,z,.29,7.15,.36,steel);
    beam(x+2.7,4.69,z,5.1,2.32,.36,trim);
    for(let j=0;j<4;j++)beam(x+.82+j*1.25,4.69,z-s*.21,1.16,2.02,.08,0);
@@ -93,10 +93,10 @@ export function fitHall(scene:T.Scene){
   for(let i=0;i<8;i++){
    const a=-21+i*6;
    if(s===1&&a>=3&&a<=9)continue;
-   beam(x,4.64,a,.21,2.5,5.84,steel);
+   beam(x,4.64,a,.21,2.5,5.50,steel);
    for(let j=0;j<4;j++)beam(x-s*.13,4.64,a-2.1+j*1.4,.09,2.23,1.31,0);
-   beam(x-s*.21,4.55,a,.09,.08,5.8,trim);
-   beam(x,1.1,a,.19,2.2,6,0x00999f);
+   beam(x-s*.21,4.55,a,.09,.08,5.5,trim);
+   beam(x,1.0725,a,.19,2.145,6,0x00999f);
    beam(x,2.21,a,.23,.13,6,orange);
    beam(x-s*.12,3.6,a-2.91,.31,7.18,.24,steel);
   }

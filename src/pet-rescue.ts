@@ -18,6 +18,7 @@ export class PetRescue {
  private turnIn=0;
  private walkTime=0;
  private origin=new T.Vector3();
+ private petHome=new T.Vector3();
  get reward(){return this.kind==='Katze'?15:18;}
  readonly target=new T.Vector3();
  timer=55+Math.random()*37;
@@ -48,7 +49,7 @@ export class PetRescue {
    this.close();notify('Tier weitergezogen','Die Suche ist vorbei. Es wird wieder eine Gelegenheit geben.');return;
   }
   if(this.carrying){this.animals[this.kind==='Katze'?0:1].pose('idle',this.age*.7);return;}
-  this.pose();
+  this.pose(Math.min(.08,dt));
  }
  private walk(dt:number){
   const p=this.owner.position,eye=this.camera.position;
@@ -70,6 +71,19 @@ export class PetRescue {
   this.ownerArt.pose(this.walkTime,this.age,moving);
   if(this.carrying)this.target.set(p.x,1.17,p.z);
  }
+ private findFree(x:number,z:number):[number,number]|undefined{
+  if(this.free(x,z))return [x,z];
+  for(let ring=1;ring<=8;ring++)for(let i=0;i<12;i++){
+   const nx=x+ring*.38*Math.sin(i*Math.PI/6),nz=z+ring*.38*Math.cos(i*Math.PI/6);
+   if(this.free(nx,nz))return [nx,nz];
+  }
+ }
+ private placePetHome(){
+  const [x,z]=spots[this.area].points[this.home],safe=this.findFree(x,z);
+  if(!safe)return false;
+  this.petHome.set(safe[0],.006,safe[1]);this.root.position.copy(this.petHome);
+  return true;
+ }
  private show(notify:(title:string,body:string)=>void,expanded:boolean){
   this.active=true;this.remaining=expanded?60:45;this.age=0;
   const idx=Math.floor(Math.random()*kinds.length);
@@ -79,30 +93,40 @@ export class PetRescue {
   const last=this.lastArea===this.area?this.last:-1;
   this.home=last<0?Math.floor(Math.random()*choices.length):(last+1+Math.floor(Math.random()*(choices.length-1)))%choices.length;
   this.last=this.home;this.lastArea=this.area;
+  if(!this.placePetHome()){this.active=false;this.remaining=0;this.timer=12;return;}
   const locations=spots[this.area].points;
   const options=locations.map((_,i)=>i).filter(i=>i!==this.home&&i!==this.lastOwner);
   this.lastOwner=options[Math.floor(Math.random()*options.length)];
-  let [x,z]=locations[this.lastOwner];
-  for(let ring=1;ring<=8&&!this.free(x,z);ring++){
-   const [cx,cz]=locations[this.lastOwner];
-   for(let i=0;i<12;i++){
-    x=cx+ring*.38*Math.sin(i*Math.PI/6);z=cz+ring*.38*Math.cos(i*Math.PI/6);
-    if(this.free(x,z))break;
-   }
-  }
+  const ownerSpot=this.findFree(...locations[this.lastOwner] as [number,number]);
+  if(!ownerSpot){this.active=false;this.remaining=0;this.timer=12;return;}
+  const [x,z]=ownerSpot;
   this.origin.set(x,0,z);this.turnIn=3;this.heading=Math.random()*Math.PI*2;
   this.owner.rotation.y=this.heading;
   this.owner.position.set(x,0,z);this.owner.visible=true;this.ownerArt.pose(0,0,false);
   this.root.visible=true;this.pose();
   notify('Haustier auf dem Gelände',(idx===0?'Eine fremde Katze':'Ein fremder Hund')+' wird gesucht. Finde das Tier und bring es zur winkenden Person. Lohn $'+this.reward+'.');
  }
- private pose(){
-  const [x,z]=spots[this.area].points[this.home],t=this.age*.91;
-  const dx=Math.sin(t)*.74,dz=Math.cos(t*.82)*.48;
-  this.root.position.set(x+dx,.006,z+dz);
-  this.root.rotation.y=Math.atan2(Math.cos(t)*.74,-Math.sin(t*.82)*.395);
+ private pose(dt=Infinity){
+  const p=this.root.position,t=this.age*.91;
+  // A parked vehicle may have entered the previous pet position. Move to
+  // a nearby free spot rather than draw an animal inside its body.
+  if(!this.free(p.x,p.z)){
+   const safe=this.findFree(p.x,p.z);
+   if(safe){this.petHome.set(safe[0],.006,safe[1]);p.copy(this.petHome);}
+  }
+  const goalX=this.petHome.x+Math.sin(t)*.74,goalZ=this.petHome.z+Math.cos(t*.82)*.48;
+  const deltaX=goalX-p.x,deltaZ=goalZ-p.z,goalDist=Math.hypot(deltaX,deltaZ);
+  const fraction=Math.min(1,dt*1.15/Math.max(.0001,goalDist));
+  const dx=deltaX*fraction,dz=deltaZ*fraction,dist=Math.hypot(dx,dz),x=p.x+dx,z=p.z+dz;
+  const steps=Math.max(1,Math.ceil(dist/.08));
+  let clear=dist>.0001;
+  for(let i=1;i<=steps&&clear;i++)clear=this.free(p.x+dx*i/steps,p.z+dz*i/steps);
+  if(clear){
+   p.set(x,.006,z);
+   this.root.rotation.y=Math.atan2(dx,dz);
+  }
   const idx=this.kind==='Katze'?0:1;
-  this.animals[idx].pose('walk',this.age*1.65);
+  this.animals[idx].pose(clear?'walk':'idle',this.age*1.65);
   this.target.copy(this.root.position).add(new T.Vector3(0,.29,0));
  }
  canRescue(position:T.Vector3,look:T.Vector3){
@@ -131,13 +155,14 @@ export class PetRescue {
   const safe=candidates.find(([x,z])=>this.free(x,z));
   if(!safe)return;
   this.area=this.lastArea=s.area;this.home=this.last=s.home;
+  if(!s.carrying&&!this.placePetHome())return;
+  if(s.carrying){const [x,z]=spots[this.area].points[this.home];this.petHome.set(x,.006,z);this.root.position.copy(this.petHome);}
   this.kind=s.kind;this.age=s.age;this.heading=s.yaw;this.turnIn=2;
   this.petModels.forEach((model,i)=>model.visible=kinds[i]===s.kind);
   this.origin.set(s.ox,0,s.oz);this.owner.position.set(safe[0],0,safe[1]);
   if(this.origin.distanceTo(this.owner.position)>4)this.origin.copy(this.owner.position);
   this.owner.rotation.y=s.yaw;this.active=this.owner.visible=this.root.visible=true;this.ownerArt.pose(0,this.age,false);
-  this.pose();
-  if(s.carrying)this.pickup();
+  if(s.carrying)this.pickup();else this.pose();
   this.remaining=s.remaining;
  }
  pickup(){

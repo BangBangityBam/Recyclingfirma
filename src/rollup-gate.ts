@@ -39,7 +39,7 @@ export class RollupGate{
    make(0,.04,side*(W/2+.13),.43,.24,.25,steel);
    make(-X*.5-.09,.015,side*(W/2+.11),.18,.15,.12,pale);
   }
-  this.beacon.position.set(-X*.5-.135,.005,W/2+.13);this.beacon.scale.set(.09,.092,.095);this.header.add(this.beacon);
+  this.beacon.position.set(-X*.5-.205,.005,W/2+.13);this.beacon.scale.set(.09,.092,.095);this.header.add(this.beacon);
   this.pose(0);
  }
  pose(t:number){

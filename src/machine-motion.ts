@@ -19,9 +19,9 @@ export function hydraulics(root:T.Object3D,box:Box,plate:T.Mesh,roof:number,fron
   return {rod,collar};
  });
  const face=new T.Group();group.add(face);
- box(face,0,0,front*d/2,w,.82*h,.035,0x203040);
+ box(face,0,0,front*(d/2+.018),w*.97,.82*h,.035,0x203040);
  for(let i=-4;i<=4;i++)if(i){
-  box(face,i*w*.105,0,front*(d/2+.021),w*.055,h*.68,.012,0xffc136).rotation.z=-.4;
+  box(face,i*w*.105,0,front*(d/2+.041),w*.055,h*.68,.012,0xffc136).rotation.z=-.4;
  }
  let previous=0;
  const move=(p:number,ready:boolean)=>{

@@ -102,7 +102,8 @@ export class SmallCollector<S extends Load>{
   // Low-profile industrial AMR: recessed wheels, wraparound bumper,
   // sensor array and a load tray. Keep the original collision footprint.
   box(frame,0,.22,0,.84,.23,1.12,0x203d4d);
-  box(frame,0,.39,0,.84,.23,1.02,paint);
+  // A recessed painted cowl avoids identical overlapping X side planes.
+  box(frame,0,.39,0,.82,.23,1.02,paint);
   box(frame,0,.535,.05,.72,.10,.76,0x344b56);
   box(frame,0,.57,.05,.68,.09,.73,0x667a7e);
   for(let j=0;j<5;j++)box(frame,0,.619,-.23+j*.14,.61,.008,.045,0x374b53);

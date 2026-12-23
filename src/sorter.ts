@@ -50,8 +50,8 @@ export class Sorter<S extends Cargo>{
      const count=Math.max(1,Math.ceil(d.length()/1.65));
      for(let j=0;j<count;j++)for(const side of [-1,1]){
       const p=a.clone().lerp(b,(j+.5)/count).addScaledVector(normal,side*.255);
-      const top=p.y-.155;
-      const post=box(this.root,p.x,top/2,p.z,.12,top,.12,color);post.name='Sortierband · Stütze';
+      const top=p.y-.209;
+      const post=box(this.root,p.x,top/2,p.z,.104,top,.104,color);post.name='Sortierband · Stütze';
       box(this.root,p.x,.025,p.z,.24,.05,.24,0x344653);
      }
     }
@@ -88,7 +88,7 @@ export class Sorter<S extends Cargo>{
   const length=end-start,center=(start+end)/2;
   if(length<=0)return;
   this.shape(this.metalChute,0,.86,center,1.02,.16,length,0x264658);
-  for(const side of [-1,1])this.shape(this.metalChute,side*.49,.97,center,.055,.16,length,0xe6aa48);
+  for(const side of [-1,1])this.shape(this.metalChute,side*.49,.995,center,.055,.11,length,0xe6aa48);
  }
  get volume(){return this.queue.reduce((sum,e)=>sum+e.item.volume,0);}
  load(item:S){

@@ -65,13 +65,18 @@ export class YardHelper<S extends Load>{
    const boot=new T.Group();boot.position.y=-.414;knee.add(boot);boot.name='Arbeitsschuh';
    box(boot,0,-.052,-.065,.20,.104,.34,0x263039);
    box(boot,0,-.110,-.065,.208,.020,.35,0x1d2630);
-   box(boot,0,-.018,-.182,.20,.08,.10,0x45545b);
+   // Toe cap is inset from the shoe sides, not a coplanar second shell.
+   box(boot,0,-.018,-.182,.188,.08,.10,0x45545b);
    this.legs.push({hip,knee,boot});
    const shoulder=new T.Group();shoulder.position.set(side*.27,1.40,0);this.torso.add(shoulder);
    box(shoulder,0,-.125,0,.145,.27,.15,coat);
    const elbow=new T.Group();elbow.position.y=-.255;shoulder.add(elbow);
-   box(elbow,0,-.11,0,.135,.235,.14,coat);
-   box(elbow,0,-.23,-.01,.135,.125,.13,0x343f45);
+   // Do not put the glove's side exactly on the sleeve's side plane.
+   // The narrow wrist joins a distinct cuff so the hand never z-fights
+   // with the orange sleeve during its articulated walk.
+   box(elbow,0,-.105,0,.135,.210,.14,coat).name='Hofhelfer · Ärmel';
+   box(elbow,0,-.205,0,.144,.034,.149,navy).name='Hofhelfer · Bündchen';
+   box(elbow,0,-.253,-.008,.118,.116,.124,0x343f45).name='Hofhelfer · Handschuh';
    this.arms.push({shoulder,elbow});
   }
   this.sync(false);

@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
+globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,roofFeedArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -57,7 +57,7 @@ function el(tag){
 }
 const els=new Map(), events=new Map(), callbacks=[], writes=new Map(), audioPlays=[];
 const get=id=>{if(!els.has(id)){const e=el(id);e.append(el('i'));els.set(id,e);}return els.get(id)};
-const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(process.argv[2]==='--audio-lifecycle')this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(!['--audio-lifecycle','--outdoor-audio'].includes(process.argv[2]))this.onended?.();},stop(){this.onended?.();}});
+const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(['--audio-lifecycle','--outdoor-audio','--detail-audio'].includes(process.argv[2]))this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(!['--audio-lifecycle','--outdoor-audio','--detail-audio'].includes(process.argv[2]))this.onended?.();},stop(){this.onended?.();}});
 class AudioContext {
  state='running';destination=node();currentTime=0;
  createGain(){return node();}createDynamicsCompressor(){return node();}createBufferSource(){return node();}createStereoPanner(){return node();}
@@ -115,6 +115,67 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,mediaElements,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--depth-geometry'){
+  releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,T=g.T;
+  const get=(name)=>{const r=[];g.scene.traverse(o=>{if(o.name===name)r.push(o);});return r;};
+  const bounds=o=>new T.Box3().setFromObject(o,true);
+  const overlap=(a,b,axis)=>Math.min(a.max[axis],b.max[axis])-Math.max(a.min[axis],b.min[axis]);
+  // No same-facing coplanar overlaps in these formerly flickering parts.
+  const assertDisjointFaces=(meshes,label)=>{
+   const boxes=meshes.map(bounds);
+   for(let i=0;i<boxes.length;i++)for(let j=0;j<i;j++){
+    const a=boxes[i],b=boxes[j];
+    for(const axis of ['x','y','z'])for(const side of ['min','max']){
+     const other=['x','y','z'].filter(x=>x!==axis);
+     assert(!(Math.abs(a[side][axis]-b[side][axis])<.0001&&other.every(k=>overlap(a,b,k)>.0001)),label+' '+i+'/'+j+' exterior face '+axis);
+    }
+   }
+  };
+  assert(g.camera.near>=.085&&g.camera.far<=80,'improved depth range');
+  const parts=['Lagerpresse · Sockel','Lagerpresse · Rückwand','Lagerpresse · Seitenstütze'].flatMap(get);
+  assert.equal(parts.length,4);assertDisjointFaces(parts,'depot press');
+  const sleeves=get('Dachtrichter · oberer Materialschacht')[0].children;
+  const slabs=get('Hallendecke · Ausschnitt');
+  assertDisjointFaces([...sleeves.slice(0,4),...slabs],'ceiling sleeve');
+  const shutters=g.roofFeedArt.shutters.map(s=>s.group);
+  assertDisjointFaces(shutters,'roof shutter closed');
+  const wall=get('Hallenwand West · Stoßkante')[0],original=g.phys.bodies.find(b=>Math.abs(b.position.x-wall.position.x)<1e-4&&Math.abs(b.position.y-wall.position.y)<1e-4&&b.shapes[0].halfExtents?.z>20);
+  assert(original);assert(Math.abs(wall.scale.z-(2*original.shapes[0].halfExtents.z-.32))<1e-6);
+  console.log('PASS: targeted 3D coplanar surface audit: press, roof shaft, shutter, hall corner; preserved collision wall and camera depth precision');return;
+ }
+ if(process.argv[2]==='--npc-graphics'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  run.flushLock();run.tick(8);
+  const bounds=(m,k)=>[m.position[k]-m.scale[k]/2,m.position[k]+m.scale[k]/2];
+  const overlap=(a,b,k)=>Math.min(bounds(a,k)[1],bounds(b,k)[1])-Math.max(bounds(a,k)[0],bounds(b,k)[0]);
+  const sideFace=(a,b)=>overlap(a,b,'y')>.007&&overlap(a,b,'z')>.007&&[-1,1].some(sign=>Math.abs(a.position.x+sign*a.scale.x/2-b.position.x-sign*b.scale.x/2)<.003);
+  const pairSafe=(group,label)=>{const boxes=group.children.filter(m=>m.isMesh&&m.geometry.type==='BoxGeometry');for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)assert(!sideFace(boxes[i],boxes[j]),label+' coplanar overlapping faces '+i+'/'+j);};
+  const h=g.helper;h.arms.forEach(a=>pairSafe(a.elbow,'Hofhelfer sleeve/glove'));
+  h.legs.forEach(a=>pairSafe(a.boot,'Hofhelfer boot/toe'));
+  const owner=g.pets.ownerArt;owner.arms.forEach(a=>pairSafe(a.elbow,'owner sleeve/hand'));
+  owner.legs.forEach(a=>pairSafe(a.boot,'owner boot/toe'));
+  for(const bot of g.robots){
+   const frame=bot.cart.children.find(x=>x.isGroup&&x.children.some(m=>m.scale?.x===.84));
+   assert(frame);assert(!sideFace(frame.children[0],frame.children[1]),'robot shell side coplanarity');
+  }
+  // Trigger the helper through actual walking, with one carried item and
+  // poses from both sides of the gait. Ownership and cargo anchor stay intact.
+  g.save.yardLines=0;g.save.helperSupply=0;g.save.helperTask=1;g.rats.timer=1000;
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.utility.model.position.set(23,0,10);g.utility.sync();g.obstacles.sync();g.pos.set(12,0,9.5);h.restoreProgress(0);
+  const stock=g.spawn(0,19.43,6.41,.15);stock.body.velocity.setZero();stock.body.angularVelocity.setZero();stock.body.sleep();
+  run.tick(75);assert.equal(h.cargo,stock);const initial=h.progress;assert(initial>0);
+  for(let i=0;i<90;i++){run.tick(1);h.arms.forEach(a=>pairSafe(a.elbow,'animated helper hand'));}
+  assert(h.progress>initial);assert.equal(h.cargo,stock);assert(Number.isFinite(stock.mesh.position.y));
+  // Actual event spawn must not place or animate a pet inside a newly
+  // placed obstacle (same clearance callback as the wandering owner).
+  g.obstacles.add(16.1,9.7,1.4,1.4,1.2);g.obstacles.sync();
+  g.pets.timer=0;run.tick(1);assert(g.pets.active);
+  for(let i=0;i<60;i++){run.tick(1);assert(g.pets.free(g.pets.root.position.x,g.pets.root.position.z),'pet walking through obstacle');}
+  console.log('PASS: helper hand/boot, rescue owner hand/boot, robot shell overlap audit, actual helper gait and cargo, pet obstacle-safe event');
+  return;
+ }
  if(process.argv[2]==='--soundtrack-settings'){
   releaseAudio();releaseLateSound();
   const prefkey='recyclinghalle-settings-01';
@@ -137,6 +198,108 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const reopened=await boot(prefs,()=>.43,'?playtest=1');assert.match(reopened.mediaElements[0].src,/bossa-antigua/);
   assert.equal(reopened.byId('musicTrackSetting').value,'bossa-antigua');
   console.log('PASS: actual game options selection, legacy prefs, volume independent, mute, pagehide/pageshow, rotation, mobile and reload, one media element');return;
+ }
+ if(process.argv[2]==='--claw-contact'){
+  releaseAudio();releaseLateSound();
+  const storage=new Map(),run=await boot(storage,()=>.43,'?playtest=1'),g=run.runtime;
+  const enter=(r,c)=>{const {x,y,z}=c.panel;r.runtime.pos.set(x,0,z+1.88);r.face(x,y,z);r.byId('action').onclick();r.tick(2);assert(r.runtime.pos.distanceTo(c.panel.clone().setY(0))<.01);};
+  const press=r=>r.byId('drop').onclick();
+  const wait=(r,predicate,max=150)=>{let n=0;while(!predicate()&&n++<max)r.tick(1);assert(predicate(),'state transition timed out');return n;};
+  const place=(r,c,kind)=>{
+   const s=r.runtime.spawn(kind,c.x,c.z,.8);r.tick(45);
+   // Fixture settles the actual spawned body; its mesh/collision geometry
+   // remains the production model used by the real contact ray.
+   s.body.position.x=c.x;s.body.position.z=c.z;s.body.velocity.setZero();s.body.angularVelocity.setZero();s.body.aabbNeedsUpdate=true;r.tick(2);return s;
+  };
+  const pick=(r,c,s)=>{
+   const contactSounds=audioPlays.filter(id=>id.endsWith('/claw_contact.wav')).length;
+   assert.equal(c.phase,'idle');const old=c.height;press(r);
+   assert.equal(c.phase,'descending');assert(!c.closed);assert.equal(c.jawFraction,1);
+   let descent=0;
+   while(c.phase==='descending'&&descent++<100){
+    assert(!c.closed&&!c.load);assert.equal(c.jawFraction,1);assert.notEqual(s.mode,'claw');assert.equal(audioPlays.filter(id=>id.endsWith('/claw_contact.wav')).length,contactSounds);r.tick(1);
+   }
+   assert.equal(c.phase,'closing');assert(c.closed&&!c.load);
+   assert.equal(audioPlays.filter(id=>id.endsWith('/claw_contact.wav')).length,contactSounds+1,'contact sound must fire exactly at touch');
+   assert(c.contactTarget===s,'the real open jaw probes did not touch the intended model');
+   assert(c.height<=old+.4&&c.height>=.3);
+   let close=0;while(c.phase==='closing'&&close++<50){assert(!c.load);r.tick(1);}
+   assert.equal(c.phase,'holding');assert.equal(c.load,s);assert.equal(s.mode,'claw');assert.equal(c.jawFraction,0);
+   assert(close>1,'object must not snap into the jaws at first contact');
+   assert(s.mesh.position.distanceTo(c.head.position.clone().add(c.offset))<.001);
+   r.tick(25);
+  };
+  const c=g.bulkLoader;enter(run,c);
+  const sofa=place(run,c,11);pick(run,c,sofa);
+  // Real release control into the same existing transporter bed.
+  g.utility.model.position.set(sofa.mesh.position.x,0,sofa.mesh.position.z-.94);
+  g.utility.model.rotation.y=0;g.utility.sync();press(run);
+  assert(!c.load);assert.equal(sofa.mode,'utility');assert(g.utility.cargo.includes(sofa));
+  // Position the loaded vehicle at the receiving station as a test fixture
+  // instead of replaying the entire drive corridor.
+  const receiver=g.bulkReceiver;
+  g.utility.model.position.set(receiver.x,0,receiver.z-.94);g.utility.sync();
+  g.persist();
+  wait(run,()=>c.height>=2.449&&c.jawFraction===1);
+  // No target: open to floor, close first, lift empty, reopen automatically.
+  press(run);let steps=0;
+  while(c.phase==='descending'&&steps++<80){assert.equal(c.jawFraction,1);assert(!c.closed);run.tick(1);}
+  assert.equal(c.phase,'closing');assert.equal(c.contactTarget,null);assert(c.height<1);assert(steps>15);
+  wait(run,()=>c.phase==='returning');assert(c.closed&&!c.load);wait(run,()=>c.phase==='idle'&&c.jawFraction===1);
+  // Off-centre actual model: find a settled chair placement where the
+  // legacy centre ray misses but an open steel jaw probe directly hits.
+  const offsetChair=place(run,c,12),yaw=c.heading+c.slew;
+  const probes=c.openSamples.map(p=>[p.x*Math.cos(yaw)+p.z*Math.sin(yaw),-p.x*Math.sin(yaw)+p.z*Math.cos(yaw)]);
+  const far=probes.slice().sort((a,b)=>Math.hypot(...b)-Math.hypot(...a))[0],len=Math.hypot(...far);
+  const ray=new g.T.Raycaster(new g.T.Vector3(),new g.T.Vector3(0,-1,0),0,6);
+  const hit=(x,z)=>{ray.ray.origin.set(x,5,z);offsetChair.mesh.updateMatrixWorld(true);return ray.intersectObject(offsetChair.mesh,true).length>0;};
+  let found=false;
+  for(let d=.65;d<1.55;d+=.035){
+   offsetChair.body.position.x=offsetChair.mesh.position.x=c.x+d*far[0]/len;
+   offsetChair.body.position.z=offsetChair.mesh.position.z=c.z+d*far[1]/len;
+   offsetChair.body.aabbNeedsUpdate=true;offsetChair.body.velocity.setZero();offsetChair.body.angularVelocity.setZero();
+   if(!hit(c.x,c.z)&&probes.some(([x,z])=>hit(c.x+x,c.z+z))){found=true;break;}
+  }
+  assert(found,'fixture needs a genuine off-centre triangle hit');
+  offsetChair.body.sleep();assert(!hit(c.x,c.z),'old centre ray must miss');
+  pick(run,c,offsetChair);press(run);assert.equal(offsetChair.mode,'loose');
+  offsetChair.gone=true;g.phys.removeBody(offsetChair.body);g.scene.remove(offsetChair.mesh);
+  wait(run,()=>c.height>=2.449&&c.jawFraction===1);
+  // Rapid double press cancels without latching any owner.
+  press(run);run.tick(5);press(run);assert.equal(c.phase,'idle');assert(!c.closed&&!c.load);
+  wait(run,()=>c.height>=2.449&&c.jawFraction===1);press(run);run.tick(6);g.persist();
+  const reload=await boot(storage,()=>.43,'?playtest=1');assert.equal(reload.runtime.bulkLoader.phase,'idle');
+  assert(!reload.runtime.bulkLoader.closed&&!reload.runtime.bulkLoader.load);
+  // Both stations use the same machine, with different actual scrap sizes.
+  const other=reload.runtime.bulkReceiver;
+  const hauled=reload.runtime.utility.cargo.find(s=>s.kind===11);assert(hauled&&hauled.mode==='utility');
+  const aim=(r,c,x,z)=>{
+   const dx=c.panel.x-x,dz=c.panel.z-z;
+   c.reach=Math.hypot(dx,dz);c.slew=Math.atan2(dx,dz)-c.heading;c.updateRig();r.tick(2);
+  };
+  aim(reload,other,hauled.mesh.position.x,hauled.mesh.position.z);enter(reload,other);
+  pick(reload,other,hauled);assert.equal(reload.runtime.utility.cargo.length,0);
+  aim(reload,other,39.65,9.44);const before=reload.runtime.save.bulkDelivered;
+  press(reload);assert.equal(hauled.mode,'loose');reload.tick(100);
+  assert.equal(reload.runtime.save.bulkDelivered,before+1);assert(hauled.gone);
+  wait(reload,()=>other.height>=2.449&&other.jawFraction===1);
+  // Move the empty transporter clear and aim back toward an empty floor.
+  reload.runtime.utility.model.position.set(41.9,0,6.5);reload.runtime.utility.sync();
+  aim(reload,other,36.4,6.85);
+  const armchair=place(reload,other,12);pick(reload,other,armchair);press(reload);assert.equal(armchair.mode,'loose');
+  armchair.gone=true;reload.runtime.phys.removeBody(armchair.body);reload.runtime.scene.remove(armchair.mesh);
+  wait(reload,()=>other.height>=2.449&&other.jawFraction===1);
+  const escaped=place(reload,other,12);press(reload);wait(reload,()=>other.phase==='closing');
+  escaped.body.position.z+=3;escaped.mesh.position.copy(escaped.body.position);escaped.body.aabbNeedsUpdate=true;
+  wait(reload,()=>other.phase==='returning');assert(!other.load&&escaped.mode==='loose');
+  escaped.gone=true;reload.runtime.phys.removeBody(escaped.body);reload.runtime.scene.remove(escaped.mesh);
+  wait(reload,()=>other.phase==='idle'&&other.jawFraction===1);
+  const wardrobe=place(reload,other,13);pick(reload,other,wardrobe);
+  reload.runtime.persist();
+  const saved=await boot(storage,()=>.43,'?playtest=1');
+  assert.equal(saved.runtime.items.filter(s=>!s.gone&&s.kind===13).length,1,'no duplicated cargo across reload');
+  assert.equal(saved.runtime.bulkReceiver.phase,'idle');assert(!saved.runtime.bulkReceiver.load);
+  console.log('PASS: both actual claw controls, open descent, model contact then animated ownership, empty ground return, rapid cancellation, three sizes, actual vehicle loading/unloading, moved target, off-centre jaw contact and safe reload');return;
  }
  if(process.argv[2]==='--roof-feed-art'){
   releaseAudio();releaseLateSound();
@@ -568,6 +731,49 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: normal ramp contracts, dedicated source restrictions, four live machine cycles restored with one-time payouts');
   return;
  }
+ if(process.argv[2]==='--detail-audio'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;await m.decoding;run.flushLock();
+  assert.equal(m.buffers.size,47);
+  for(const [x,z,h,surface] of [[0,0,0,'step_'],[-21,0,.6,'scrap_step_'],[17,6.85,0,'asphalt_step_'],[13,10.6,0,'step_'],[53,-40,0,'asphalt_step_'],[34,-40,0,'step_']]){
+   assert.equal(g.stepSurface(x,z,h),surface,JSON.stringify([x,z,h]));
+  }
+  // Isolate real walk/drive controls from background delivery and helper.
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.save.helperTask=0;g.save.yardLines=0;g.rats.timer=1000;g.pets.timer=1000;
+  const footsteps=()=>audioPlays.filter(k=>k.includes('step_'));
+  g.pos.set(-25,0,15);g.aim(0,0);const count=footsteps().length;
+  g.keys.add('KeyW');run.tick(45);g.keys.clear();assert(footsteps().length>count);
+  const stopped=footsteps().length;run.tick(75);assert.equal(footsteps().length,stopped,'standing has no footsteps');
+  g.pos.set(-25,0,-23.95);g.aim(0,0);g.keys.add('KeyW');run.tick(120);g.keys.clear();
+  assert.equal(footsteps().length,stopped,'held input against wall has no footsteps');
+  const v=g.utility;
+  function enter(pickup){
+   assert(v.setPickup(pickup));v.model.position.set(13.9,0,6.85);v.model.rotation.y=-Math.PI/2;v.speed=0;v.sync();
+   g.pos.set(13.9,0,8.7);run.face(13.9,.96,6.85);run.byId('action').onclick();run.tick(3);assert(v.driving);
+  }
+  enter(false);
+  const before=v.model.position.clone();
+  g.keys.add('KeyW');run.tick(32);g.keys.clear();assert(v.model.position.distanceTo(before)>.2);
+  assert(m.driveLoops.get('electric').speed>0);assert(m.driveLoops.get('vehicle_tire').speed>0);
+  run.tick(120);assert.equal(m.driveLoops.get('electric').speed,0);assert.equal(m.driveLoops.get('vehicle_tire').speed,0);
+  run.byId('action').onclick();assert(!v.driving);
+  enter(true);g.keys.add('KeyW');run.tick(32);g.keys.clear();
+  assert(m.driveLoops.get('pickup').speed>0);assert.equal(m.driveLoops.get('electric').speed,0);
+  assert(m.driveLoops.get('vehicle_tire').speed>0);
+  run.byId('pauseButton').onclick();assert.equal(m.driveLoops.get('pickup').speed,0);assert.equal(m.driveLoops.get('vehicle_tire').speed,0);
+  run.byId('resume').onclick();run.tick(100);run.byId('action').onclick();assert(!v.driving);
+  // Each motion sound has one reusable source. Mute / visibility / pause
+  // cannot leave a running texture with a stale positive gain.
+  m.rigMotion(2,3,1,.6,.7,.3,-.4,true);const loops=m.driveLoops.size;
+  for(const key of ['crane_drive','crane_hoist','crane_slew'])assert(m.driveLoops.get(key).speed>0);
+  assert.equal(m.driveLoops.get('crane_hoist').stereo.pan.value,-.4);
+  m.rigMotion(2,3,1,.6,.7,.3,-.4,true);assert.equal(m.driveLoops.size,loops);
+  m.rigMotion(0,0,0);for(const key of ['crane_drive','crane_hoist','crane_slew'])assert.equal(m.driveLoops.get(key).speed,0);
+  console.log('PASS: real distance-triggered walking, wall and idle silence, road/pile material cues, transporter and pickup engine/tire distinction, reusable crane loops, spatial pan, pause silence');
+  return;
+ }
  if(process.argv[2]==='--outdoor-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;
@@ -584,10 +790,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   sounds.length=0;const head=rig.head.position.clone();
   g.keys.add('KeyW');run.tick(55);g.keys.clear();
   assert(rig.head.position.distanceTo(head)<1e-5,'boom physically stationary at hard stop');
-  assert.equal(sounds.filter(s=>s.key==='tick_1').length,0,'blocked boom must not make movement sounds');
+  assert.equal(m.driveLoops.get('crane_slew')?.speed??0,0,'blocked boom must not make movement sounds');
   // Actual vertical motion (no keyboard input) must produce the hydraulic cue.
-  sounds.length=0;run.byId('drop').onclick();assert(rig.powered);const y=rig.height;run.tick(38);
-  assert(rig.height<y-.5);assert(sounds.some(s=>s.key==='tick_1'),'hoist is moving, not silent');
+  sounds.length=0;run.byId('drop').onclick();assert(rig.powered);const y=rig.height;run.tick(18);
+  assert(rig.height<y-.5);assert(m.driveLoops.get('crane_hoist')?.speed>0,'actual hoist motion plays dedicated sample');
+  run.tick(65);assert.equal(m.driveLoops.get('crane_hoist')?.speed,0,'hoist limit is silent');
   // The game uses the crane camera as the listener, not the old on-foot view.
   rig.camera(g.craneCam);const right=new g.T.Vector3(1,0,0).applyQuaternion(g.craneCam.quaternion);
   const source=g.craneCam.position.clone().addScaledVector(right,3);
@@ -628,10 +835,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   await m.decoding;run.document.hidden=false;run.flushLock();
   // Seed active effects to drive actual user-facing pause/visibility handlers
   // without needing to navigate to all three separate machines in one frame.
-  const startEffects=()=>{m.wheels(2,.02);m.drive(3,false);m.belt(.11);m.play('press_manual');};
+  const startEffects=()=>{m.wheels(2,.02);m.drive(3,false);m.rigMotion(3,2,1);m.belt(.11);m.play('press_manual');};
   const silent=()=>{
    assert.equal(m.cartGain.gain.value,0);
    assert.equal(m.driveLoops.get('electric').level.gain.value,0);
+   for(const key of ['vehicle_tire','crane_drive','crane_hoist','crane_slew'])assert.equal(m.driveLoops.get(key).level.gain.value,0,key);
    assert.equal(m.beltLoop.gain.value,0);
    assert.equal(m.playing,0);
   };
@@ -1105,7 +1313,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  if(process.argv[2]==='--cart-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
-  await g.mix.decoding;assert.equal(g.mix.buffers.size,33);
+  await g.mix.decoding;assert.equal(g.mix.buffers.size,47);
   assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
   g.cart.root.position.set(-20,0,-8);g.cart.root.rotation.y=0;g.cart.sync();
   g.pos.set(-20,0,-6.5);run.face(-20,.78,-8);
@@ -1234,7 +1442,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(get('startup').hidden);assert(!get('game').inert);assert(!g.keys.size);assert(g.state().running);
  assert(g.mix.buffers.has('step_0'));assert(!g.mix.buffers.has('press_auto'));
  assert.equal(get('overlay').hidden,true);
- releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,33);
+ releaseLateSound();await g.mix.decoding;assert.equal(g.mix.buffers.size,47);
  // Wayfinding is stationary scenery, even when the existing door moves.
  const arms=[];
  g.scene.traverse(o=>{if(o.name==='Schalthebel')arms.push(o)});
@@ -1429,7 +1637,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
 
  // Unlocking moves the physical gate, then a real route crosses into the yard.
  assert.equal(g.save.yard,1);g.cart.pushing=false;if(g.state().held.length)get('drop').onclick();g.pos.set(9.3,0,6.8);g.aim(0,0);g.keys.add('KeyD');frames(58);g.keys.clear();
- assert(g.pos.x>12.8);assert(audioPlays.some(n=>n.includes('gravel_')));
+ assert(g.pos.x>12.8);assert(audioPlays.some(n=>n.includes('asphalt_step_')));
  g.pos.set(9.4,0,6.8);g.aim(0,0);g.cart.pushing=true;
  g.keys.add('KeyD');frames(58);g.keys.clear();assert(g.cart.root.position.x>11.7);
  g.cart.pushing=false;
@@ -2172,7 +2380,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const sofa=fh.items.find(s=>s.kind===11);assert(sofa&&sofa.mode==='loose');
  assert.equal(sofa.material,'bulk');assert.equal(fh.save.cash,50);
  enterRig(haul,fh.bulkLoader);
- haul.byId('drop').onclick();haul.tick(47);assert.equal(fh.bulkLoader.load,sofa);assert.equal(sofa.mode,'claw');
+ function waitClawLift(run,claw){
+  let frames=0;while((claw.phase!=='holding'||claw.height<2.449)&&frames++<180)run.tick(1);
+  assert.equal(claw.phase,'holding');assert(claw.height>=2.449,'claw must finish lifting safely');
+ }
+ haul.byId('drop').onclick();waitClawLift(haul,fh.bulkLoader);assert.equal(fh.bulkLoader.load,sofa);assert.equal(sofa.mode,'claw');
  function applyDrive(run,code,n){run.runtime.keys.add(code);run.tick(n);run.runtime.keys.clear();}
  boomTo(haul,fh.bulkLoader,62.14,7.89);
  haul.byId('drop').onclick();assert.equal(fh.bulkLoader.load,null);assert(fh.utility.cargo.includes(sofa));assert.equal(sofa.mode,'utility');
@@ -2187,7 +2399,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  enterRig(far,fr.bulkReceiver);
  const bedfr=fr.utility.cargo.find(s=>s.kind===11).mesh.position;
  boomTo(far,fr.bulkReceiver,bedfr.x,bedfr.z);
- far.byId('drop').onclick();far.tick(68);
+ far.byId('drop').onclick();waitClawLift(far,fr.bulkReceiver);
  assert.equal(fr.bulkReceiver.load,hauled);assert.equal(fr.utility.cargo.length,0);
  boomTo(far,fr.bulkReceiver,39.65,9.44);
  far.byId('drop').onclick();assert.equal(fr.save.cash,50);
@@ -2479,7 +2691,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tradeResume.byId('bulkOrder11').onclick();
  const tradeSofa=td.items.find(s=>s.kind===11&&!s.gone);assert(tradeSofa);
  enterRig(tradeResume,td.bulkLoader);
- tradeResume.byId('drop').onclick();tradeResume.tick(47);assert.equal(td.bulkLoader.load,tradeSofa);
+ tradeResume.byId('drop').onclick();waitClawLift(tradeResume,td.bulkLoader);assert.equal(td.bulkLoader.load,tradeSofa);
  boomTo(tradeResume,td.bulkLoader,62.14,7.89);
  tradeResume.byId('drop').onclick();assert(td.utility.cargo.includes(tradeSofa));tradeResume.byId('action').onclick();
  td.pos.set(61.1,0,9.2);tradeResume.face(61.1,.96,7.85);tradeResume.byId('action').onclick();assert(td.utility.driving);
@@ -2487,7 +2699,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  enterRig(tradeResume,td.bulkReceiver);
  const bedtd=td.utility.cargo.find(s=>s.kind===11).mesh.position;
  boomTo(tradeResume,td.bulkReceiver,bedtd.x,bedtd.z);
- tradeResume.byId('drop').onclick();tradeResume.tick(68);
+ tradeResume.byId('drop').onclick();waitClawLift(tradeResume,td.bulkReceiver);
  assert.equal(td.bulkReceiver.load,tradeSofa);
  boomTo(tradeResume,td.bulkReceiver,39.65,9.44);
  tradeResume.byId('drop').onclick();assert.equal(td.save.cash,49+tradeSteel);tradeResume.tick(89);
@@ -3339,5 +3551,5 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tasks95.set=()=>{throw new Error('quota exceeded')};
  c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
  tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
- console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 33 sound assets');
+ console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 47 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});

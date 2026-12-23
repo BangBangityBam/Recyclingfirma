@@ -2,6 +2,7 @@ import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
 import {buildCampusStorage,storageFootprints} from './campus-storage';
+import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 import {buildDockIndicator,type DockIndicator} from './dock-status';
 import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
@@ -21,12 +22,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
  const cube=new T.BoxGeometry();
  districts.forEach(({s,edges,islands,docks},i)=>{
   const root=new T.Group();root.name=s.name+' · Großfläche';groups[i].add(root);
-  const matrices:T.Matrix4[]=[],colors:number[]=[];
+  const matrices:T.Matrix4[]=[],colors:number[]=[],fallbackBoxes:T.Mesh[]=[];
   function block(x:number,y:number,z:number,w:number,h:number,d:number,c:number,essential=false){
    if(webgl){matrices.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));colors.push(c);}
    else if(essential){
     const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));
-    m.scale.set(w,h,d);m.position.set(x,y,z);m.userData.shell=y<0;root.add(m);
+    m.scale.set(w,h,d);m.position.set(x,y,z);m.userData.shell=y<0;root.add(m);fallbackBoxes.push(m);
    }
   }
   const rounds:T.Matrix4[]=[],tints:number[]=[];
@@ -55,7 +56,6 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   }
    const signs=new Map<string,T.MeshBasicMaterial>();
   function sign(text:string,x:number,y:number,z:number,w:number,h:number,yaw:number){
-   if(!webgl)return;
    if(!signs.has(text)){
     const c=document.createElement('canvas');c.width=512;c.height=128;
     const g=c.getContext('2d')!;g.fillStyle='#142e40';g.fillRect(0,0,512,128);
@@ -64,11 +64,13 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
     signs.set(text,new T.MeshBasicMaterial({map}));
    }
-   const plane=new T.Mesh(new T.PlaneGeometry(w,h),signs.get(text));
-   plane.name='Beschriftung · '+text;plane.position.set(x,y,z);plane.rotation.y=yaw;root.add(plane);
+   const plane=new T.Mesh(new T.PlaneGeometry(1,1),signs.get(text)!);
+   plane.scale.set(w,h,1);plane.name='Beschriftung · '+text;plane.position.set(x,y,z);plane.rotation.y=yaw;
+   if(!webgl)plane.userData.display=signs.get(text)!.map!.image;
+   root.add(plane);
   }
   const {x,z,w,d}=s.lot,r=s.road,midX=x+w/2,midZ=z+d/2;
-  solid(s.lot,-.2,.4,s.ground);solid(r,-.205,.4,0x526877);
+  solid(s.lot,-.2,.4,s.ground,false);solid(r,-.205,.4,0x526877);
   for(const edge of edges){
    solid(edge,1.3,2.6,steel);
    block(edge.x+edge.w/2,2.55,edge.z+edge.d/2,edge.w+.06,.23,edge.d+.06,s.paint,true);
@@ -572,7 +574,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     if(line.channel===0){
      for(let j=-3;j<=3;j++)block(X+side*1.78,.068,Z+j*.48,.34,.018,.21,0x8596a8);
     }else if(line.channel===1){
-     for(let j=-4;j<=4;j++)block(X+side*1.08,.067,Z+j*.46,1.92,.016,.32,0x536c7a);
+     for(let j=-4;j<=4;j++)block(X+side*1.08,.067,Z+j*.46,1.76,.016,.32,0x536c7a);
      block(col,6.86,Z,.83,1.65,1.32,accent);
      block(col,7.61,Z,1.08,.2,1.51,dark);
     }else{
@@ -664,15 +666,13 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     items.forEach((item,j)=>{item.updateMatrix();batch.setMatrixAt(j,item.matrix);});
     root.add(batch);
    }
-   const batch=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),matrices.length);
-   matrices.forEach((m,j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,new T.Color(colors[j]));});
-   root.add(batch);
+   stableBoxBatch(root,cube,matrices.map((matrix,j)=>({matrix,color:new T.Color(colors[j])})),'Campus · Farbinstanzen');
    if(rounds.length){
     const batch=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial({flatShading:true}),rounds.length);
     rounds.forEach((m,j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,new T.Color(tints[j]));});
     root.add(batch);
    }
-  }
+  }else stableFallbackBoxes(root,fallbackBoxes);
  });
  return controls;
 }

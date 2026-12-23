@@ -149,7 +149,7 @@ export class MobileCrane<S>{
   return clear(this.panel.x,this.panel.z,1.3)&&clear(this.x,this.z,.12)&&
    (!this.load||clear(this.x+this.offset.x,this.z+this.offset.z,.38));
  }
- move(dt:number,dx:number,dz:number,clear:Clear,engaged:boolean){
+ move(dt:number,dx:number,dz:number,clear:Clear,engaged:boolean,heightGoal?:()=>number){
   const {heading,slew,reach}=this,x=this.panel.x,z=this.panel.z;
   const steer=T.MathUtils.clamp(dx,-1,1),throttle=T.MathUtils.clamp(-dz,-1,1);
   if(this.boomMode){
@@ -182,7 +182,7 @@ export class MobileCrane<S>{
   const travelled=Math.hypot(this.panel.x-x,this.panel.z-z)*Math.sign(this.speed);
   const turned=this.heading-heading;
   for(const wheel of this.wheels)wheel.rotation.x-=(travelled+Math.sign(wheel.position.x)*turned*.97)/.43;
-  const goal=this.load?(this.low?this.offset.y*-1+.52:2.97):engaged?(this.claw?.68:.22):2.45;
+  const goal=heightGoal?heightGoal():this.load?(this.low?this.offset.y*-1+.52:2.97):engaged?(this.claw?.68:.22):2.45;
   this.height+=T.MathUtils.clamp(goal-this.height,-dt*3.9,dt*3.9);
   this.animateTool(dt);this.updateRig();
  }

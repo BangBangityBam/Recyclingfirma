@@ -29,3 +29,13 @@ Additional V100.18 music tracks by Kevin MacLeod (incompetech.com):
 "Funkorama" — https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474
 License for these tracks: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
 Original recordings downloaded from Incompetech's royalty-free MP3 directory. Changes: level-matched for background playback and encoded as 96 kb/s stereo MP3. No composition edits.
+
+V100.22 additional vehicle and detail sound design:
+vehicle_tire, crane_drive, crane_hoist and crane_slew: original procedural
+sounds generated deterministically by art/synthesize-detail-audio.py.
+asphalt_step_0..3 and scrap_step_0..3: edited/mixed existing CC0 field
+recordings (sturmankin concrete boots, kyles gravel boot scuff and the
+already credited CC0 metal clicks/impacts above). claw_contact and
+claw_release: short edits/mixes of the already credited CC0 impacts and
+clicks. No external or proprietary sample used for these additions.
+All effects mono PCM WAV at 24 kHz; engine and music credits unchanged.

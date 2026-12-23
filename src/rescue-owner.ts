@@ -37,8 +37,9 @@ export class RescueOwnerArt{
    const shoulder=new T.Group();shoulder.position.set(side*.277,1.39,0);this.torso.add(shoulder);
    box(shoulder,0,-.125,0,.145,.27,.16,coat);
    const elbow=new T.Group();elbow.position.y=-.255;shoulder.add(elbow);
-   box(elbow,0,-.105,0,.132,.23,.145,coat);
-   box(elbow,0,-.25,0,.135,.14,.13,skin);
+   box(elbow,0,-.101,0,.132,.205,.145,coat).name='Tierbesitzer · Ärmel';
+   box(elbow,0,-.200,0,.142,.034,.155,navy).name='Tierbesitzer · Bündchen';
+   box(elbow,0,-.263,0,.117,.139,.125,skin).name='Tierbesitzer · Hand';
    this.arms.push({shoulder,elbow});
   }
   this.pose(0,0,false);

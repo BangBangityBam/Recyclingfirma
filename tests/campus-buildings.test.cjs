@@ -18,7 +18,9 @@ function meshes(group){
  const out=[];
  group.traverse(o=>{
   if(!o.isMesh)return;
-  if(o.isInstancedMesh){
+  if(o.userData.nominalBoxes){
+   for(const mat of o.userData.nominalBoxes){const pos=new Vector3(),q=new Quaternion(),scale=new Vector3();mat.decompose(pos,q,scale);out.push({pos,scale,type:'BoxGeometry',quat:q,mesh:o});}
+  }else if(o.isInstancedMesh){
    const mat=new Matrix4(),pos=new Vector3(),q=new Quaternion(),scale=new Vector3();
    for(let i=0;i<o.count;i++){
     o.getMatrixAt(i,mat);mat.decompose(pos,q,scale);

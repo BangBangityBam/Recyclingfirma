@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {sectors,type Sector} from './campus';
 import {factoryModel,type FactoryModel} from './factory-art';
-import {fixedNameplate} from './station-nameplate';
+import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 
 export type StorageKind='container'|'pallets'|'bins'|'rack'|'pipes'|'utility'|'tank'|'coils';
 export type StorageZone={sector:Sector;id:string;x:number;z:number;w:number;d:number;kind:StorageKind;title:string};
@@ -62,14 +62,6 @@ function model(parent:T.Object3D,name:FactoryModel,x:number,y:number,z:number,w:
  const b=mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrix);
  mesh.position.y+=y-b.min.y;return mesh;
 }
-function floor(parent:T.Object3D,w:number,d:number,paint:number){
- const pad=box(parent,0,.013,0,w,.022,d,0x697a80);pad.name='Markierte Lagerfläche';
- for(const x of [-1,1])box(parent,x*(w/2-.038),.026,0,.076,.008,d,paint);
- for(const z of [-1,1])box(parent,0,.027,z*(d/2-.045),w-.16,.010,.09,cream);
- // Short diagonal hazard stripes clearly distinguish a storage bay from a roadway.
- for(const z of [-1,1])for(let x=-w/2+.21;x<w/2-.18;x+=.35)
-  box(parent,x,.028,z*(d/2-.19),.11,.009,.29,0x324653).rotation.y=.46;
-}
 function pallet(parent:T.Object3D,x:number,z:number,w:number,d:number,y=0){
  for(const dz of [-1,0,1])box(parent,x,y+.055,z+dz*(d*.35),w,.11,.13,wood);
  for(const dx of [-1,0,1])box(parent,x+dx*(w*.37),y+.14,z,.16,.06,d,0xb18b5e);
@@ -105,7 +97,7 @@ function bins(parent:T.Object3D,w:number,d:number,color:number){
  for(const z of [-d*.25,d*.25]){
   const unit=new T.Group();unit.name='Lagerteil';parent.add(unit);
   const bw=w*.86,bd=d*.40,y=.18;
-  box(unit,0,y,z,bw,.28,bd,steel);
+  box(unit,0,.16,z,bw,.32,bd,steel);
   for(const x of [-1,1])box(unit,x*(bw/2-.065),.70,z,.13,.95,bd,color);
   for(const f of [-1,1])box(unit,0,.70,z+f*(bd/2-.065),bw,.95,.13,color);
   for(const x of [-1,1])box(unit,x*(bw/2-.06),1.21,z,.15,.11,bd+.03,frame);
@@ -204,6 +196,10 @@ function pack(root:T.Group,objects:T.Object3D[]){
  });
  const inv=root.matrixWorld.clone().invert();
  for(const [geometry,meshes] of painted){
+  if(geometry===cube){
+   stableBoxBatch(root,cube,meshes.map(m=>({matrix:new T.Matrix4().multiplyMatrices(inv,m.matrixWorld),color:(m.material as T.MeshLambertMaterial).color})),'Lagerdetail · Farbinstanzen');
+   meshes.forEach(m=>m.parent?.remove(m));continue;
+  }
   const inst=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide}),meshes.length);
   inst.name='Lagerdetail · Farbinstanzen';
   meshes.forEach((m,i)=>{inst.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,m.matrixWorld));inst.setColorAt(i,(m.material as T.MeshLambertMaterial).color);});
@@ -223,7 +219,6 @@ export function buildCampusStorage(parent:T.Group,s:Sector,webgl:boolean){
  const statics:T.Object3D[]=[],zones=storageZones.filter(z=>z.sector===s);
  for(const [i,z] of zones.entries()){
   const pad=new T.Group();pad.name=z.id+' '+z.title;pad.position.set(z.x,0,z.z);root.add(pad);
-  floor(pad,z.w+.03,z.d+.03,s.paint);
   const goods=new T.Group();goods.name=z.id+' · Lagergut';pad.add(goods);
   // The occupied part is 1.1 m shorter than the marked apron so the
   // real collision follows the stock, not the whole painted work area.
@@ -240,7 +235,7 @@ export function buildCampusStorage(parent:T.Group,s:Sector,webgl:boolean){
   }
   // The painted bay surface is flush with yard terrain; use actual bounds
   // of the fixed solids for matching walking / vehicle / scrap collisions.
-  goods.position.y=.024;
+  goods.position.y=.006;
   pad.updateWorldMatrix(true,true);
   const units=goods.children.filter(m=>m.name==='Lagerteil');
   for(const [index,unit] of (units.length?units:[goods]).entries()){
@@ -249,10 +244,11 @@ export function buildCampusStorage(parent:T.Group,s:Sector,webgl:boolean){
    storageFootprints.push({sector:s,id:z.id+'-'+(index+1),x:center.x,z:center.z,w:size.x,d:size.z,height:b.max.y});
   }
   // Flush painted bay code: no extra stand, collision or floating sign.
-  if(webgl)fixedNameplate(pad,z.id+' · '+z.title,0,.033,-z.d/2+.28,Math.min(z.w-.18,2.6),.24,0,true);
+
   statics.push(pad);
  }
  root.updateWorldMatrix(true,true);
  if(webgl)pack(root,statics);
+ else {const boxes:T.Mesh[]=[];root.traverse(o=>{if(o instanceof T.Mesh&&o.geometry===cube)boxes.push(o);});stableFallbackBoxes(root,boxes);}
  return root;
 }

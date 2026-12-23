@@ -20,7 +20,7 @@ export class SimpleRenderer {
   const list:Face[]=[];
   const a=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]];
   const sides=[[3,2,1,0],[4,5,6,7],[0,4,7,3],[5,1,2,6],[7,6,2,3],[0,1,5,4]];
-  const shadow=[.68,.85,.72,.91,1.09,.63],near=-.047;
+  const shadow=[.68,.85,.72,.91,1.09,.63],near=-camera.near;
   const fogColor=new T.Color('#637677'), ink=new T.Color(), n=new T.Vector3(), e=new T.Vector3(), light=new T.Vector3(-.36,.79,.49);
   const realCanvas=typeof CanvasRenderingContext2D!=='undefined'&&c instanceof CanvasRenderingContext2D;
   const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -75,6 +75,24 @@ export class SimpleRenderer {
    const base=material.color??new T.Color('#91a09f');
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
    const pass=playerPart?2:obj.userData.shell?0:1;
+   if(realCanvas&&obj.userData.stableFaces&&box.index){
+    // Stable box fragments contain explicit four-vertex rectangles.
+    // Keep a rectangle intact in the painter pass. Sorting its two
+    // triangles separately can reveal a triangular seam on a fascia
+    // when another surface is nearly parallel to the view direction.
+    const verts=box.getAttribute('position'),colors=box.getAttribute('color'),normals=box.getAttribute('normal');
+    for(let i=0;i<verts.count;i+=4){
+     const shape=Array.from({length:4},(_,j)=>new T.Vector3().fromBufferAttribute(verts,i+j).applyMatrix4(model));
+     const ni=new T.Vector3().fromBufferAttribute(normals,i).transformDirection(model);
+     if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
+     if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
+     const points=clip(shape);if(points.length<3)continue;
+     const d=distance(points),shade=.66+.29*Math.max(0,ni.dot(light));
+     const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
+     list.push({points,depth:d,paint,pass,wire:false,noStroke:true});
+    }
+    return;
+   }
    if(realCanvas&&obj.userData.fallbackMaterial&&box.index){
     const depth=-center.clone().applyMatrix4(model).z;
     if(depth<32||obj.userData.flatSign){

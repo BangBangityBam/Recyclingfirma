@@ -37,7 +37,7 @@ const wallPaint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 const wallFallback=new T.MeshLambertMaterial({color:paint});
 export class RoofFeedArt{
  readonly root=new T.Group();readonly extension=new T.Group();readonly control=new T.Group();
- readonly shutters:{group:T.Mesh;closedZ:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
+ readonly shutters:{group:T.Mesh;closedZ:number;heightBias:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
  private previous=0;private tail=0;private flowAge=1;private bonus=0;private motion=0;
  private button:T.Mesh;private pressed=0;
  constructor(scene:T.Scene,box:Box){
@@ -55,8 +55,8 @@ export class RoofFeedArt{
    box(root,sign*(topX+.004),roof-.044,0,.105,.088,2*topZ,trim).name='Dachflansch';
    box(root,0,lip+.055,sign*(halfDepth+.055),2*(gap+.11),.11,.11,trim).name='Auslauf · Flansch';
    box(root,sign*(gap+.055),lip+.055,0,.11,.11,2*halfDepth,trim).name='Auslauf · Flansch';
-   box(root,0,lip+.016,sign*(halfDepth+.058),2*(gap+.08),.024,.035,0xc59747).name='Mündung · Sicherheitskante';
-   box(root,sign*(gap+.058),lip+.016,0,.035,.024,2*halfDepth,0xc59747).name='Mündung · Sicherheitskante';
+   box(root,0,lip-.001,sign*(halfDepth+.058),2*(gap+.08),.006,.035,0xc59747).name='Mündung · Sicherheitskante';
+   box(root,sign*(gap+.058),lip-.001,0,.035,.006,2*halfDepth-.006,0xc59747).name='Mündung · Sicherheitskante';
    // Short guide profiles mounted inside the rim, not below the mouth.
    box(root,sign*(gap+.035),lip+.147,0,.07,.085,2*halfDepth,steel).name='Innenführung';
   }
@@ -65,8 +65,9 @@ export class RoofFeedArt{
   // the real release lip, and disappears entirely from the open aperture.
   for(let n=0;n<slatCount;n++){
    const closedZ=-halfDepth+(n+.5)*slatPitch;
-   const group=box(root,0,slatY,closedZ,2*gap+.014,.034,slatPitch+.002,n%2?0x65767d:0x708087);
-   group.name='Innenrollschieber · Lamelle '+(n+1);this.shutters.push({group,closedZ});
+   const heightBias=n%2?.006:0;
+   const group=box(root,0,slatY+heightBias,closedZ,2*gap+(n%2?.008:.014),.034,slatPitch+.002,n%2?0x65767d:0x708087);
+   group.name='Innenrollschieber · Lamelle '+(n+1);this.shutters.push({group,closedZ,heightBias});
   }
   // Compact rolled-sheet cassette behind the square aperture; solid
   // bearings reach the welded throat/guide flange. No large shutter boxes.
@@ -127,10 +128,10 @@ export class RoofFeedArt{
    const pos=panel.closedZ+f*(2*halfDepth+.37);
    const mesh=panel.group;
    if(pos<=halfDepth){
-    mesh.visible=true;mesh.position.set(0,slatY,pos);mesh.rotation.x=0;
+    mesh.visible=true;mesh.position.set(0,slatY+panel.heightBias,pos);mesh.rotation.x=0;
    }else{
     const rolled=Math.min(1,(pos-halfDepth)/.30);
-    mesh.position.set(0,slatY+(drumY-slatY)*rolled,halfDepth+(drumZ-halfDepth)*rolled);
+    mesh.position.set(0,slatY+panel.heightBias+(drumY-slatY-panel.heightBias)*rolled,halfDepth+(drumZ-halfDepth)*rolled);
     mesh.rotation.x=-rolled*Math.PI/2;
     // Hide lamellas only as they enter the cylinder, never midway over
     // the material opening. Their stored pose stays outside the mouth.
