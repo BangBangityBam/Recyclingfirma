@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {factoryModel} from './factory-art';
+import {CargoLayout,cargoBounds,type Support} from './cargo-layout';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Freight={volume:number,mesh:T.Object3D,material?:string,kind?:number};
 export class Utility<S extends Freight>{
@@ -32,6 +33,7 @@ export class Utility<S extends Freight>{
  set driving(value:boolean){this.inDriverSeat=value;this.syncAppearance();}
  speed=0;
  private wheels:T.Group[]=[];
+ private cargoLayout=new CargoLayout();
  constructor(scene:T.Scene,box:Shape){
   scene.add(this.model);this.model.visible=false;this.model.position.set(16.25,0,6.86);this.model.rotation.y=Math.PI/2;
   this.model.add(this.originalBed,this.expandedBed,this.pickupBody,this.vanCab);this.expandedBed.visible=false;this.pickupBody.visible=false;this.pickupBody.add(this.pickupHood,this.parkedPickup);this.model.add(this.parkedVan);
@@ -126,20 +128,21 @@ export class Utility<S extends Freight>{
  point(){return this.model.position.clone().add(new T.Vector3(0,.96,0));}
  sync(){
   this.model.updateMatrixWorld(true);
-  for(const [i,item] of this.cargo.entries()){
-   if(item.material==='bulk'){
-    const [x,z,angle]=this.bedPose??[0,.9,Math.PI/2];
-    item.mesh.position.copy(this.model.localToWorld(new T.Vector3(x,this.bedHeight??this.bedLevel(item),z)));
-    if(this.bedRotation)item.mesh.quaternion.fromArray(this.bedRotation).premultiply(this.model.quaternion);
-    else item.mesh.rotation.set(0,this.model.rotation.y+angle,0);
-    continue;
-   }
-   const wide=this.hasClawBed, columns=wide?4:3, rows=wide?3:2;
-   const x=(i%columns-(columns-1)/2)*(wide?.37:.40);
-   const z=.32+(Math.floor(i/columns)%rows)*(wide?.58:.55);
-   const y=.79+Math.floor(i/(columns*rows))*.16+(item.volume>=4?.20:0);
+  const reserved:Support[]=[];
+  for(const item of this.cargo){
+   if(item.material!=='bulk')continue;
+   const [x,z,angle]=this.bedPose??[0,.9,Math.PI/2],y=this.bedHeight??this.bedLevel(item);
+   const rotation=this.bedRotation?new T.Quaternion().fromArray(this.bedRotation):new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle);
    item.mesh.position.copy(this.model.localToWorld(new T.Vector3(x,y,z)));
-   item.mesh.rotation.set(0,this.model.rotation.y+(i%2?.09:-.13),0);
+   item.mesh.quaternion.copy(rotation).premultiply(this.model.quaternion);
+   const box=cargoBounds(item.mesh).clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),rotation,new T.Vector3(1,1,1)));
+   reserved.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,top:box.max.y});
+  }
+  const bed=this.hasClawBed?{minX:-.80,maxX:.80,minZ:.105,maxZ:1.79,floor:.735}:this.pickup?
+   {minX:-.64,maxX:.64,minZ:.21,maxZ:1.14,floor:.665}:{minX:-.64,maxX:.64,minZ:.25,maxZ:1.12,floor:.685};
+  for(const p of this.cargoLayout.arrange(this.cargo.filter(item=>item.material!=='bulk'),bed,reserved)){
+   p.mesh.position.copy(this.model.localToWorld(new T.Vector3(p.x,p.y,p.z)));
+   p.mesh.rotation.set(0,this.model.rotation.y+p.yaw,0);
   }
  }
  update(dt:number,throttle:number,steer:number,available:(x:number,z:number)=>boolean){

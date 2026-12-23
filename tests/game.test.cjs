@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+  showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -57,11 +57,11 @@ function el(tag){
 }
 const els=new Map(), events=new Map(), callbacks=[], writes=new Map(), audioPlays=[];
 const get=id=>{if(!els.has(id)){const e=el(id);e.append(el('i'));els.set(id,e);}return els.get(id)};
-const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(){}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);this.onended?.();}});
+const node=()=>({connect(){},disconnect(){},gain:{value:1,setTargetAtTime(v){if(process.argv[2]==='--audio-lifecycle')this.value=v;}},pan:{},threshold:{},ratio:{},attack:{},release:{},playbackRate:{setTargetAtTime(){}},start(){audioPlays.push(this.buffer.name);if(process.argv[2]!=='--audio-lifecycle')this.onended?.();},stop(){this.onended?.();}});
 class AudioContext {
  state='running';destination=node();currentTime=0;
  createGain(){return node();}createDynamicsCompressor(){return node();}createBufferSource(){return node();}createStereoPanner(){return node();}
- async resume(){} async decodeAudioData(b){return {name:b.name}}
+ async resume(){this.state='running';} async decodeAudioData(b){return {name:b.name}}
 }
 let releaseAudio,releaseLateSound;
 const audioGate=new Promise(resolve=>{releaseAudio=resolve;});
@@ -102,8 +102,38 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const tick=n=>{for(let i=0;i<n;i++){time+=1000/(campaign?30:60);assert(queue.length);queue.shift()(time);}};
   tick(2);await byId('start').onclick();
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
-  return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
+  return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--audio-lifecycle'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,m=g.mix;
+  await m.decoding;run.document.hidden=false;run.flushLock();
+  // Seed active effects to drive actual user-facing pause/visibility handlers
+  // without needing to navigate to all three separate machines in one frame.
+  const startEffects=()=>{m.wheels(2,.02);m.drive(3,false);m.belt(.11);m.play('press_manual');};
+  const silent=()=>{
+   assert.equal(m.cartGain.gain.value,0);
+   assert.equal(m.driveLoops.get('electric').level.gain.value,0);
+   assert.equal(m.beltLoop.gain.value,0);
+   assert.equal(m.playing,0);
+  };
+  startEffects();assert(m.cartGain.gain.value>0);assert(m.playing>0);
+  run.document.hidden=true;run.dispatchDoc('visibilitychange');silent();
+  m.play('step_0');assert.equal(m.playing,0);assert.equal(m.master.gain.value,0);
+  run.document.hidden=false;run.dispatchDoc('visibilitychange');assert(m.master.gain.value>0);silent();
+  startEffects();run.byId('pauseButton').onclick();silent(); // no animation frame required
+  run.byId('resume').onclick();startEffects();m.context.state='suspended';
+  m.drive(0,false);m.wheels(0);m.belt(0);assert.equal(m.cartGain.gain.value,0);assert.equal(m.driveLoops.get('electric').level.gain.value,0);assert.equal(m.beltLoop.gain.value,0);
+  run.document.hidden=true;run.dispatchDoc('visibilitychange');silent();
+  run.document.hidden=false;run.dispatchDoc('visibilitychange');run.key('KeyW');
+  assert.equal(m.context.state,'running');silent();
+  startEffects();run.byId('mute').onclick();assert.equal(m.master.gain.value,0);assert.equal(m.playing,0);
+  run.byId('mute').onclick();assert(m.master.gain.value>0);
+  startEffects();run.dispatchWindow('pagehide');silent();assert.equal(m.master.gain.value,0);
+  run.dispatchWindow('pageshow');assert(m.master.gain.value>0);
+  console.log('PASS: actual game pause, hidden tab, pagehide, mute, and audio context recovery without stale effects');
+  return;
+ }
  if(process.argv[2]==='--pointer-lock-resume'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
@@ -239,6 +269,79 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: three press widths, separated roller frame and adjustable receiver, unobstructed rear opening, removal of decorative ghost machines, live metal and carton sorting');
   return;
  }
+ if(process.argv[2]==='--cart-gate'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  const push=(x,z,yaw,key,n)=>{
+   g.cart.pushing=false;g.pos.set(x,0,z);g.aim(yaw,0);
+   g.cart.root.position.set(x-Math.sin(yaw)*1.42,0,z-Math.cos(yaw)*1.42);
+   g.cart.root.rotation.y=yaw;g.cart.sync();run.tick(2);
+   run.face(g.cart.handle.x,g.cart.handle.y,g.cart.handle.z);
+   run.byId('action').onclick();assert(g.cart.pushing,'engage actual cart');
+   g.aim(yaw,0);g.keys.add(key);run.tick(n);g.keys.clear();
+  };
+  push(8.7,6.85,-Math.PI/2,'KeyW',110);
+  assert(g.pos.x>12&&g.cart.root.position.x>13.4,'forward through gate');
+  push(13.5,6.85,Math.PI/2,'KeyW',110);
+  assert(g.pos.x<9&&g.cart.root.position.x<7.6,'return through gate');
+  push(9.0,6.8,0,'KeyD',85);
+  assert(g.pos.x>12.7&&g.cart.root.position.x>12.7,'sideways through gate next to terminal');
+  console.log('PASS: actual cart engagement and travel through gate in both directions, including lateral approach');
+  return;
+ }
+ if(process.argv[2]==='--cargo-visuals'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  const bb=m=>new g.T.Box3().setFromObject(m,true);
+  const clear=vehicle=>{for(const s of vehicle.cargo.splice(0)){g.scene.remove(s.mesh);s.gone=true;}};
+  const nonIntersect=(cargo,bed,label)=>{
+   const boxes=cargo.map(s=>bb(s.mesh));
+   for(const [i,a] of boxes.entries()){
+    assert(a.min.x>=bed[0]-.002&&a.max.x<=bed[1]+.002,label+' cargo extends beyond side rail '+i);
+    assert(a.min.z>=bed[2]-.002&&a.max.z<=bed[3]+.002,label+' cargo extends beyond platform '+i);
+    assert(a.min.y>=bed[4]-.002,label+' cargo clips bed '+i);
+    for(let j=i+1;j<boxes.length;j++){
+     const b=boxes[j];
+     const depth=['x','y','z'].map(k=>Math.min(a.max[k],b.max[k])-Math.max(a.min[k],b.min[k]));
+     assert(depth.some(d=>d<=.001),label+' interpenetrating scrap '+i+','+j+' overlap '+depth.join(','));
+    }
+    if(a.min.y>bed[4]+.01){
+     const center=a.getCenter(new g.T.Vector3()),supported=boxes.some((b,j)=>i!==j&&Math.abs(a.min.y-b.max.y)<.011&&center.x>=b.min.x-.001&&center.x<=b.max.x+.001&&center.z>=b.min.z-.001&&center.z<=b.max.z+.001);
+     // Some irregular shapes bridge two neighboring loads; test the
+     // geometry overlap condition separately, not their exact vertices.
+     assert(supported||boxes.some((b,j)=>i!==j&&Math.abs(a.min.y-b.max.y)<.011&&a.min.x<b.max.x&&a.max.x>b.min.x&&a.min.z<b.max.z&&a.max.z>b.min.z)||label==='cart-tray',label+' scrap floating without support');
+    }
+   }
+  };
+  g.cart.root.position.set(0,0,0);g.cart.root.rotation.y=0;
+  for(let step=0;step<16;step++){
+   for(const w of g.cart.wheels)w.rotation.x=step*Math.PI/32;
+   g.cart.sync();for(const w of g.cart.wheels){const b=bb(w);assert(b.min.y>=-.0001&&b.min.y<.004,'rolling tyre penetrates floor: '+b.min.y);}
+  }
+  const fill=(kinds,receive)=>{for(const k of kinds)assert(receive(g.spawn(k,-25,-10,1)));};
+  for(const [isTray,kinds] of [[false,[4,4,4,0]],[false,[3,2,1,0]],[false,Array(10).fill(5)],[true,Array(12).fill(1)]]){
+   g.cart.setTray(isTray);fill(kinds,g.receiveInCart);g.cart.sync();
+   nonIntersect(g.cart.cargo,[-.47,.47,-.61,.64,.38],isTray?'cart-tray':'cart');
+   assert(g.cart.volume<=g.cart.capacity);
+   clear(g.cart);
+  }
+  g.utility.model.position.set(0,0,0);g.utility.model.rotation.y=0;g.utility.setPickup(false);g.utility.setBed(false);
+  fill([4,4,4,4,3,0],g.loadUtility);g.utility.sync();
+  nonIntersect(g.utility.cargo,[-.64,.64,.25,1.12,.685],'van');clear(g.utility);
+  assert(g.utility.setPickup(true));fill([3,4,4],g.loadUtility);g.utility.sync();
+  nonIntersect(g.utility.cargo,[-.64,.64,.21,1.14,.665],'pickup');clear(g.utility);
+  assert(g.utility.setPickup(false));g.utility.setBed(true);
+  fill([4,4,4,4,3,3,0,0,0,0,0,0],g.loadUtility);g.utility.sync();
+  nonIntersect(g.utility.cargo,[-.8,.8,.105,1.79,.735],'van-xl');
+  assert.equal(g.utility.volume,30);
+  const first=g.utility.cargo[0],before=first.mesh.position.clone();
+  g.utility.model.position.set(10,0,2);g.utility.sync();
+  assert(first.mesh.position.distanceTo(before.clone().add(new g.T.Vector3(10,0,2)))<.001,'load must follow vehicle');
+  console.log('PASS: round cart tyres stay above floor at 16 roll angles, mixed cargo no clipping in cart/base+tray, van, pickup, XL; load follows vehicle');
+  return;
+ }
+
  if(process.argv[2]==='--cart-audio'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;

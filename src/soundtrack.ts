@@ -47,6 +47,7 @@ export class Soundtrack {
   }
   setMuted(value:boolean){this.muted=value;this.sync();}
   setVisible(value:boolean){this.visible=value;this.sync();}
+  retry(){if(this.started)this.sync();}
   private sync(){
     const audio=this.audio;if(!audio)return;
     const audible=this.started&&this.visible&&!this.muted&&this.volume>0;

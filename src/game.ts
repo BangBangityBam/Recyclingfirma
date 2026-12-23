@@ -955,7 +955,8 @@ stationScreen(scene,5.6,-8.2,0,'Sortierband',{belt:'Bauen'});
 stationScreen(scene,8.25,-8.5,0,'Sammler',{collector:'Roboter'});
 stationScreen(scene,-7.5,-7.8,0,'Förderband',{bandbau:'Werkbank'});
 stationScreen(scene,-9.23,-1.12,-west,'Werkzeuge',{magnet:'Magnetstärke',tablet:'Tablet'});
-stationScreen(scene,9.35,5.15,west,'Rollwagen',{cart:'Kaufen'});
+// Keep the gate approach clear of the cart purchase terminal.
+stationScreen(scene,9.35,1.8,west,'Rollwagen',{cart:'Kaufen'});
 stationScreen(scene,-7.9,9.22,back,'Gully',{trap:'Lebendfalle'});
 stationScreen(yardScene,16.72,10,back,'Fuhrpark',{utility:'Transporter',pickup:'Pickup',utilityBed:'Ladefläche'});
 stationScreen(yardScene,13.46,10,back,'Hofhelfer',{helper:'Einstellen',helperRack:'Doppelgriff'});
@@ -1232,7 +1233,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.3.1';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.4';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1249,7 +1250,7 @@ function clearInput(){sprint.reset();keys.clear();resetStick();dragLook=null;fre
 // Pointer lock requires a fresh user gesture, so reacquire during the close
 // button/key/cancel handler, never in the later asynchronous 'close' event.
 function resumeGameplayLook(){
- clearInput();
+ clearInput();sound.resume();soundtrack.retry();
  if(running&&!touch&&!paused()&&!document.hidden)lock();
 }
 function closeGameplayDialog(dialog:HTMLDialogElement){
@@ -1369,7 +1370,7 @@ function showPause(){
 }
 q('pauseButton').onclick=showPause;
 q('resume').onclick=()=>closeGameplayDialog(pause);
-q('toMenu').onclick=()=>{pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();persist();};
+q('toMenu').onclick=()=>{pause.close();q('overlay').hidden=false;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=true;q('start').textContent='Weiterspielen';clearInput();sound.interrupt();persist();};
 function dialogButton(selector:string,dialog:HTMLDialogElement){
  document.querySelectorAll<HTMLButtonElement>(selector).forEach(b=>b.onclick=()=>{clearInput();dialog.showModal();});
 }
@@ -1436,6 +1437,7 @@ bobInput.onchange=()=>{prefs.bob=bobInput.checked;refreshPrefs(true);};
 lowResInput.onchange=()=>{prefs.lowRes=lowResInput.checked;resize();refreshPrefs(true);};refreshPrefs();
 let hadPointer=false,expectedPointerRelease=false;
 function releasePointerLock(){
+ sound.interrupt();
  // Unlocking for a dialog is not the same as escaping gameplay. A delayed
  // pointerlockchange must not reopen pause after the dialog has closed.
  if(document.pointerLockElement===q('view'))expectedPointerRelease=true;
@@ -3700,6 +3702,7 @@ q('start').onclick=async()=>{
  starting=true;
  const b=q<HTMLButtonElement>('start');b.disabled=true;
  if(!touch)lock(); // Keep this synchronous with the desktop click.
+ sound.setVisible(!document.hidden);sound.resume();soundtrack.retry();
  if(!playStarted){
   q('startupTitle').textContent='Schicht wird vorbereitet';
   q('startupStatus').textContent='Spielgeräusche werden geladen …';
@@ -3730,6 +3733,7 @@ const view=q('view');
 view.oncontextmenu=e=>{if(running&&!paused())e.preventDefault();};
 view.onpointerdown=e=>{
  if(!running||paused())return;
+ sound.resume();soundtrack.retry();
  if(e.pointerType==='mouse'||(!touch&&!e.pointerType)){
   if(e.button!==0&&e.button!==2)return;
   e.preventDefault();
@@ -3767,6 +3771,7 @@ view.onpointerleave=()=>{freeLookX=null;};
 view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;freeLookX=null;};
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
 addEventListener('keydown',e=>{
+ if(playStarted&&!e.repeat){sound.resume();soundtrack.retry();}
  if(mini.open){
   if(e.repeat)return;
   if(e.code==='Escape'){e.preventDefault();closeMini();return;}
@@ -3802,10 +3807,11 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyH')openAchievements();
 });
 addEventListener('keyup',e=>{keys.delete(e.code);sprint.release(e.code);});
-addEventListener('blur',()=>{clearInput();sound.wheels(0);});
-document.addEventListener('visibilitychange',()=>{prev=performance.now();soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();sound.wheels(0);persist();}});
-addEventListener('pagehide',()=>{soundtrack.setVisible(false);sound.wheels(0);persist();});
-addEventListener('pageshow',()=>soundtrack.setVisible(!document.hidden));
+document.addEventListener('click',()=>{if(playStarted){sound.resume();soundtrack.retry();}},true);
+addEventListener('blur',()=>{clearInput();sound.interrupt();});
+document.addEventListener('visibilitychange',()=>{prev=performance.now();sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();persist();}});
+addEventListener('pagehide',()=>{sound.setVisible(false);soundtrack.setVisible(false);persist();});
+addEventListener('pageshow',()=>{sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);});
 let airborne=false,verticalSpeed=0;
 function jump(){
  if(!running||paused()||airborne||reveal.active||utility.driving||cart.pushing||activeRig()||buildingBelt)return;

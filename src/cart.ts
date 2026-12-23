@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {CargoLayout} from './cargo-layout';
 type Freight={volume:number,mesh:T.Object3D};
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export class Cart<S extends Freight> {
@@ -9,6 +10,7 @@ export class Cart<S extends Freight> {
  readonly wheels:T.Group[]=[];
  pushing=false;
  readonly handle=new T.Vector3();
+ private cargoLayout=new CargoLayout();
  constructor(scene:T.Scene,shape:Shape){
   const green=0x709d65, dark=0x2e4440, rubber=0x292f32;
   this.root.position.set(8.15,0,4.35);this.root.rotation.y=-.25;this.root.visible=false;scene.add(this.root);
@@ -20,8 +22,18 @@ export class Cart<S extends Freight> {
   shape(this.root,0,.985,.74,.97,.085,.087,green);
   for(const x of [-.43,.43])for(const z of [-.49,.48]){
    const w=new T.Group();w.position.set(x,.14,z);this.root.add(w);this.wheels.push(w);
-   shape(w,0,0,0,.17,.28,.28,rubber).rotation.x=Math.PI/4;
-   shape(w,0,0,0,.19,.24,.24,rubber);
+   // The cylindrical tyre maintains ground contact as it turns. In the
+   // Canvas renderer the vertex colour path also renders the actual circles.
+   const cylinder=(radius:number,width:number,x:number,color:number)=>{
+    const g=new T.CylinderGeometry(radius,radius,width,16);
+    g.rotateZ(Math.PI/2);g.translate(x,0,0);
+    const rgb=new T.Color(color),data=new Float32Array(g.attributes.position.count*3);
+    for(let i=0;i<data.length;i+=3)rgb.toArray(data,i);
+    g.setAttribute('color',new T.BufferAttribute(data,3));
+    const material=new T.MeshLambertMaterial({color});
+    const wheel=new T.Mesh(g,material);wheel.userData.fallbackMaterial=material;w.add(wheel);
+   };
+   cylinder(.14,.18,0,rubber);cylinder(.055,.035,Math.sign(x)*.095,0x9ba6a2);
   }
  }
  setTray(active:boolean){this.tray.visible=active;this.capacity=active?12:10;}
@@ -49,10 +61,10 @@ export class Cart<S extends Freight> {
  }
  sync(){
   this.root.updateMatrixWorld(true);
-  for(const [i,s] of this.cargo.entries()){
-   const y=.56+Math.floor(i/6)*.20+(s.volume>=4?.22:0);
-   s.mesh.position.copy(this.root.localToWorld(new T.Vector3(((i%3)-1)*.31,y,(Math.floor(i/3)%2)*.54-.27)));
-   s.mesh.rotation.set(0,this.root.rotation.y+(i%2?.16:-.12),0);
+  const raised=this.tray.visible?[{minX:-.405,maxX:.405,minZ:-.075,maxZ:.555,top:.465}]:[];
+  for(const p of this.cargoLayout.arrange(this.cargo,{minX:-.47,maxX:.47,minZ:-.61,maxZ:.64,floor:.38},raised)){
+   p.mesh.position.copy(this.root.localToWorld(new T.Vector3(p.x,p.y,p.z)));
+   p.mesh.rotation.set(0,this.root.rotation.y+p.yaw,0);
   }
   this.handle.copy(this.root.position).add(new T.Vector3(0,.78,0));
  }
