@@ -148,7 +148,7 @@ export class SimpleRenderer {
       if(n.dot(p)>=0||p.z>near&&q.z>near&&r.z>near)continue;
       const points=clip([p,q,r]);if(points.length<3)continue;
       const d=obj.userData.flatSign?depth:distance(points),shade=obj.userData.flatSign?1:.66+.29*Math.max(0,n.normalize().dot(light));
-      const paint=ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
+      const paint=(col?ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)):ink.copy(base)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
       list.push({points,depth:d,paint,pass,wire:false});
      }
      return;

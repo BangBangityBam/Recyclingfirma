@@ -1,3 +1,5 @@
+import {streetGaps,streetPaint,streetPaintMesh,streetShoulders} from './street-finish';
+import {TERRAIN} from './landscape';
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
 import type {Rect,Point} from './campus';
@@ -115,23 +117,13 @@ type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,
 export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,webgl=false){
  root.name='Industriepark · Masterplan';parkMotion.length=0;
  const slab=(r:Rect,c:number)=>{const m=solid(r.x+r.w/2,-.20,r.z+r.d/2,r.w,.4,r.d,c).mesh;root.add(m);m.userData.shell=true;};
- // Keep the base landscape below the pavement. No z-fighting and no voids.
- box(root,PARK.x+PARK.cols*PARK.dx/2,-.67,PARK.z+PARK.rows*PARK.dz/2,PARK.cols*PARK.dx+36,.45,PARK.rows*PARK.dz+36,0x849578).userData.shell=true;
- box(root,PARK_ACCESS_X,-.67,-113,24,.45,234,0x849578).userData.shell=true;
+ // One continuous landscape is rendered globally below these slabs.
  for(const r of PARK_ROADS){
   slab(r,0x4d595e);
-  const horizontal=r.w>r.d,len=horizontal?r.w:r.d;
-  // One restrained line along each road edge; intersection paint stops.
-  if(horizontal){
-   for(let col=0;col<PARK.cols;col++){
-    const a=roadX(col)+half,b=roadX(col+1)-half,c=(a+b)/2;
-    for(const side of [-1,1])box(root,c,.008,r.z+r.d/2+side*5.35,b-a,.012,.12,0xd8d7cb).userData.shell=true;
-    for(let u=a+5;u<b-2;u+=9)box(root,u,.008,r.z+r.d/2,3,.012,.13,0xd8d7cb).userData.shell=true;
-   }
-  }else{
-   for(const side of [-1,1])box(root,r.x+r.w/2+side*5.35,.008,r.z+len/2,.12,.012,len,0xd8d7cb).userData.shell=true;
-   for(let u=5;u<len-2;u+=9)box(root,r.x+r.w/2,.008,r.z+u,.13,.012,3,0xd8d7cb).userData.shell=true;
-  }
+  const driveways=PARK_PLOTS.map(p=>({x:p.entry.x-5,z:p.lot.z,w:10,d:p.lot.d}));
+  const gaps=streetGaps(r,PARK_ROADS,driveways);
+  streetPaintMesh(root,r,streetPaint(r,gaps),webgl,'Industriepark · Fahrbahnmarkierungen');
+  streetShoulders(root,r,streetGaps(r,PARK_ROADS,PARK_PLOTS.map(p=>p.lot)),TERRAIN.top,webgl);
  }
  const categoryColor:Record<string,number>={'Verwaltung':0x56788c,'Service':0x617d72,'Logistik':0x977942,'Verarbeitung':0x587c82,'Produktion':0x736687};
  for(const p of PARK_PLOTS){

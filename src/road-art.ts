@@ -1,5 +1,7 @@
 import * as T from 'three';
-import {HALL} from './hall';
+import {addVergeTrees,safeVergeTree,type VergeTree} from './tree-art';
+import {sectors} from './campus';
+import {splitMarking} from './park-detail';
 import {GATE_Z,GATE_X,DEPOT_GATE_X,INDUSTRY_GATE_X} from './yard';
 type Surface={x:number,z:number,w:number,d:number,index:number};
 export const roadSurface=(floor:T.Mesh,index:number):Surface=>{
@@ -15,6 +17,7 @@ export function roadBands(s:Surface){
 }
 export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],webgl=true){
  const slab=new T.BoxGeometry(1,1,1);
+ const trees:VergeTree[]=[];
  for(const [i,floor] of floors.entries()){
   // Collision floor boxes deliberately overlap for reliable driving across
   // the gates. Trim only the meshes to meeting seams, otherwise their
@@ -24,6 +27,11 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   const right=i===0?DEPOT_GATE_X:i===1?INDUSTRY_GATE_X:previous.x+previous.w;
   floor.position.x=(left+right)/2;floor.scale.x=right-left;
   const s=roadSurface(floor,i),{x,z,w,d}=s,band=roadBands(s);
+  const branch=i<2?sectors[i].road:null;
+  const branchSide=i===0?-1:1;
+  const gap=branch?[[Math.max(x,branch.x),Math.min(x+w,branch.x+branch.w)] as const]:[];
+  const edgeSegments=(side:number)=>splitMarking(x,x+w,side===branchSide?gap:[]);
+  const join=branch?{x:Math.max(x,branch.x),w:Math.min(x+w,branch.x+branch.w)-Math.max(x,branch.x),z:branchSide<0?z:band.hi,d:branchSide<0?band.lo-z:z+d-band.hi}:null;
   const road=(u:number,v:number,a:number,b:number,c:number,name:string)=>{
    const mesh=new T.Mesh(slab,new T.MeshBasicMaterial({color:c}));
    const top=name==='Fahrbahn'?.0008:.0016;
@@ -35,8 +43,9 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   // Existing loading-zone paints and dashed center markings remain above it.
   if(!webgl){
    road(x,band.lo,w,coreWidth,asphalt,'Fahrbahn');
-   for(const edge of [band.lo,band.hi]){
-    road(x,edge+(edge===band.lo?.035:-.115),w,.08,white,'Randlinie');
+   if(join&&join.w>0)road(join.x,join.z,join.w,join.d,asphalt,'Abzweig');
+   for(const edge of [band.lo,band.hi])for(const [a,b] of edgeSegments(edge===band.lo?-1:1)){
+    road(a,edge+(edge===band.lo?.035:-.115),b-a,.08,white,'Randlinie');
    }
    continue;
   }
@@ -54,12 +63,13 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
    }
   }
   rect(x,band.lo,w,coreWidth,hex(asphalt));
+  if(join&&join.w>0)rect(join.x,join.z,join.w,join.d,hex(asphalt));
   for(let j=0;j<14500;j++){
    const u=x+(j*3.9451)%w,v=band.lo+(j*2.231)%coreWidth;
    rect(u,v,.024+(j%3)*.014,.026,j%3?'#182e3a28':'#ccd7d214');
   }
   for(const edge of [band.lo,band.hi]){
-   rect(x,edge+(edge===band.lo?.035:-.115),w,.08,hex(white));
+   for(const [a,b] of edgeSegments(edge===band.lo?-1:1))rect(a,edge+(edge===band.lo?.035:-.115),b-a,.08,hex(white));
    // Wheel paths offset symmetrically from the actual gate center.
    const laneCenter=GATE_Z+(edge===band.lo?-1:1)*1.29;
    for(const offset of [-.60,.60])rect(x,laneCenter+offset-.10,w,.20,'#152b3524');
@@ -68,20 +78,17 @@ export function roadArt(floors:T.Mesh[],vehicles:T.Object3D[],groups:T.Group[],w
   const top=new T.MeshBasicMaterial({map}),base=new T.MeshBasicMaterial({color:concrete});
   // Only the upward face has road UVs; vertical exposed edges are concrete.
   floor.material=[base,base,top,base,base,base];
-  // Trees beyond the perimeter, leaving both side roads open.
-  const trees=new T.InstancedMesh(new T.ConeGeometry(1,1,7),new T.MeshLambertMaterial(),64);
-  let n=0;
-  for(const zz of [-2,15])for(let xx=Math.max(12,x);xx<x+w;xx+=2.6){
-   if(n+2>64||(zz<0?xx<24:xx>32&&xx<48)||xx-1.8<HALL.maxX+.16&&xx+1.8>HALL.minX&&zz+1.8>HALL.minZ&&zz-1.8<HALL.maxZ)continue;
-   const h=3.8+1.6*Math.sin(xx*4+zz);
-   for(const j of [0,1]){
-    const r=1.8-j*.48;
-    trees.setMatrixAt(n,new T.Matrix4().makeScale(r,h*.79,r).setPosition(xx,h*(.35+j*.26),zz+Math.sin(xx)));
-    trees.setColorAt(n++,new T.Color(j?0x4a9378:0x25665a));
-   }
-  }
-  trees.count=n;groups[i].add(trees);
  }
+ // One global placement pass retains gaps at gates and avoids the
+ // duplicated crowns formerly generated independently for each road slab.
+ for(const zz of [-3,15.5])for(let x=12;x<73;x+=4.8){
+  const z=zz+Math.sin(x)*.4,radius=1.32+.20*Math.cos(x*1.3);
+  if(!safeVergeTree(x,z,radius)||trees.some(t=>Math.hypot(t.x-x,t.z-z)<t.radius+radius+.5))continue;
+  trees.push({x,z,radius,height:4.35+.65*Math.sin(x*4+zz)});
+ }
+ addVergeTrees(groups[2],trees.filter(t=>t.x>=INDUSTRY_GATE_X),webgl);
+ addVergeTrees(groups[1],trees.filter(t=>t.x>=DEPOT_GATE_X&&t.x<INDUSTRY_GATE_X),webgl);
+ addVergeTrees(groups[0],trees.filter(t=>t.x<DEPOT_GATE_X),webgl);
  if(!webgl)return;
  const c=document.createElement('canvas');c.width=c.height=128;
  const g=c.getContext('2d')!,fade=g.createRadialGradient(64,64,26,64,64,64);

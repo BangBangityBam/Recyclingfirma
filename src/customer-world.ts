@@ -2,8 +2,11 @@
 // a menu. Distances are kilometres along its axis-aligned centreline.
 import type * as T from 'three';
 import type {Rect} from './campus';
-import {parkSurface,parkBlocked} from './empire-campus';
-import {industrialFacade,pitchedRoof,splitMarking,details,type BuildingForm} from './park-detail';
+import {parkSurface,parkBlocked,PARK_ROADS,PARK_PLOTS} from './empire-campus';
+import {streetGaps,streetPaint,streetPaintMesh,streetShoulders} from './street-finish';
+import {TERRAIN} from './landscape';
+import {safeVergeTree,addVergeTrees,type VergeTree} from './tree-art';
+import {industrialFacade,pitchedRoof,details,type BuildingForm} from './park-detail';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
 import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
@@ -81,12 +84,7 @@ type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:numbe
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
 export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false){
  root.name='Außenwelt · Kundenstrecken';root.userData.exterior=true;
- // Continuous land under the visible travel corridor (rendering only;
- // traffic and loose-item physics are confined to actual paved surfaces).
- for(let x=261;x<1440;x+=80){
-  const land=box(root,x,-.67,15,80,.5,440,0x829a74);land.userData.shell=true;
- }
- for(let x=901;x<1440;x+=80){const land=box(root,x,-.67,315,80,.5,160,0x829a74);land.userData.shell=true;}
+ // The shared continuous landscape supplies the verge beneath every road.
  function floor(r:Rect,c:number){
   const x=r.x+r.w/2,z=r.z+r.d/2;
   const mesh=solid?solid(x,-.20,z,r.w,.4,r.d,c).mesh:box(root,x,-.20,z,r.w,.4,r.d,c);
@@ -145,17 +143,12 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
  // Satellite receiving desk and marked physical storage racks.
  const desk=SATELLITE_PANEL;box(root,desk.x,.79,desk.z,desk.w,desk.h,desk.d,0x536d73);box(root,desk.x,1.37,desk.z-.325,.63,.29,.02,0x75aaac);
  for(const r of SATELLITE_RACKS){box(root,r.x,.22,r.z,r.w,.44,r.d,0x544b36);box(root,r.x,1.32,r.z,r.w,1.76,r.d,0x687f80);for(const x of [-2.85,0,2.85])box(root,r.x+x,1.32,r.z,r.w*.035,1.76,r.d+.02,0xb9a070);}
- // Real shoulder stripes along both main roads. Clip around every actual
- // access and both ring intersections, so the painted edges never cross a turn.
+ // One depth-stable road paint layer; connect the actual customer,
+ // depot and industrial park driveways rather than painting across them.
  for(const r of roadRects){
-  const horizontal=r.w>r.d,len=horizontal?r.w:r.d,centerX=r.x+r.w/2,centerZ=r.z+r.d/2;
-  if(horizontal){
-   const from=r.x+1,to=r.x+r.w-1,branchGaps=CUSTOMER_SITES.filter(s=>s.roadZ===centerZ&&s.access).map(s=>[s.x-7.2,s.x+7.2] as const);
-   const gaps=[...branchGaps,...[CUSTOMER_RING.west,CUSTOMER_RING.east].map(x=>[x-7.2,x+7.2] as const)];
-   details(root,box,'Straße · Seitenmarkierung',centerX,centerZ,webgl,p=>{for(const [a,b] of splitMarking(from,to,gaps))for(const side of [-1,1])p((a+b)/2-centerX,.010,side*(r.d/2-.45),b-a,.016,.14,0xcbd0c4);});
-  }else if(r.d>=12){
-   details(root,box,'Zufahrt · Seitenmarkierung',centerX,centerZ,webgl,p=>{for(const side of [-1,1])p(side*(r.w/2-.45),.010,0,.14,.016,len-2,0xcbd0c4);});
-  }
+  const neighbours=[...roadRects,...PARK_ROADS],gaps=streetGaps(r,neighbours,[...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT,DRIVER_DEPOT_2_LOT]);
+  streetPaintMesh(root,r,streetPaint(r,gaps),webgl,'Straße · Fahrbahnmarkierungen');
+  streetShoulders(root,r,gaps,TERRAIN.top,webgl);
  }
  // Roadside reflector posts create a legible speed reference without
  // placing any object on a drivable lane or inside an existing customer lot.
@@ -165,16 +158,26 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
    const posts:{x:number;z:number}[]=[];
    for(let t=start;t<end;t+=28)for(const side of [-1,1]){const x=horizontal?r.x+t:r.x+r.w/2+side*(r.w/2+.83),z=horizontal?r.z+r.d/2+side*(r.d/2+.83):r.z+t;
     if(onSurface(x,z)||onSurface(x+.45,z)||onSurface(x-.45,z)||onSurface(x,z+.45)||onSurface(x,z-.45))continue;posts.push({x,z});}
-   if(posts.length)details(root,box,'Straßenrand · Leitpfosten',cx,cz,webgl,p=>{for(const q of posts){p(q.x-cx,.43,q.z-cz,.17,.85,.17,0xd7d9d1);p(q.x-cx,.68,q.z-cz,.18,.21,.18,0x3f5054);p(q.x-cx,.70,q.z-cz,.19,.08,.19,0xe6d3a2);}});
+   if(posts.length)details(root,box,'Straßenrand · Leitpfosten',cx,cz,webgl,p=>{for(const q of posts){p(q.x-cx,TERRAIN.top+.425,q.z-cz,.17,.85,.17,0xd7d9d1);p(q.x-cx,TERRAIN.top+.68,q.z-cz,.18,.21,.18,0x3f5054);p(q.x-cx,TERRAIN.top+.70,q.z-cz,.19,.08,.19,0xe6d3a2);}});
   }
  }
- // Sparse dashed centreline, no per-frame animated art.
- for(let x=229;x<CUSTOMER_RING.east-4;x+=12){if(x>logistics.x-5&&x<logistics.x+logistics.w+5||[CUSTOMER_RING.west,CUSTOMER_RING.east].some(b=>Math.abs(x-b)<9))continue;
-  box(root,x,.007,FACTORY_EXIT.z,4,.014,.12,0xd7d5c4);
+ // Low-poly tree clusters beyond the rural roads. Keep every crown
+ // outside all existing pavement and the master-plan campus; cluster by
+ // road section for ordinary frustum culling, not one world-wide batch.
+ const exclusion=[...surfaces,...PARK_ROADS,...PARK_PLOTS.map(p=>p.lot)];
+ const planted:VergeTree[]=[];
+ for(const r of roadRects.slice(0,5)){
+  const horizontal=r.w>r.d,len=horizontal?r.w:r.d;
+  for(let start=15;start<len-15;start+=105){
+   const grove:VergeTree[]=[];
+   for(let t=start;t<Math.min(len-15,start+105);t+=14)for(const side of [-1,1]){
+    const seed=Math.sin((t+r.x)*1.93+r.z+side),gap=4.5+2.5*(1+seed),radius=1.5+.24*seed;
+    const x=horizontal?r.x+t:r.x+r.w/2+side*(r.w/2+gap),z=horizontal?r.z+r.d/2+side*(r.d/2+gap):r.z+t;
+    if(!safeVergeTree(x,z,radius,exclusion)||planted.some(p=>Math.hypot(p.x-x,p.z-z)<p.radius+radius+1))continue;
+    const tree={x,z,radius,height:4.8+1.1*seed};grove.push(tree);planted.push(tree);
+   }
+   addVergeTrees(root,grove,webgl);
+  }
  }
- for(const x of [CUSTOMER_RING.west,CUSTOMER_RING.east])for(let z=FACTORY_EXIT.z+12;z<CUSTOMER_RING.z-10;z+=12)box(root,x,.007,z,.12,.014,4,0xd7d5c4);
- for(let x=CUSTOMER_RING.west+12;x<CUSTOMER_RING.east-10;x+=12)if(!CUSTOMER_SITES.some(s=>s.roadZ===CUSTOMER_RING.z&&Math.abs(s.x-x)<9))box(root,x,.007,CUSTOMER_RING.z,4,.014,.12,0xd7d5c4);
- for(const s of CUSTOMER_SITES)if(s.access)for(let z=s.access.z+4;z<s.access.z+s.access.d-2;z+=12)
-  box(root,s.x,.007,z,.12,.014,4,0xd7d5c4);
  return root;
 }

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type {Rect,Sector} from './campus';
 import {storageZones} from './campus-storage';
+import {FACTORY_EXIT} from './customer-network';
 type Dock={x:number,z:number,label:string};
 export type GroundMark={kind:string;paint:string;points:readonly number[]};
 export const ROAD_WIDTH=7.1;
@@ -76,7 +77,7 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
     if(end<=start)continue;
     const entryAtStart=access.from<access.to,atEntry=horizontal===access.horizontal&&Math.abs(center-access.center)<.9&&
       (entryAtStart?i===0:i===cross.length);
-    if(atEntry)continue; // one aligned approach marking, not two offset sets
+    if(atEntry||s.key==='industry'&&horizontal&&Math.abs(center-FACTORY_EXIT.z)<.9&&i===cross.length)continue; // one aligned gate marking
     for(const side of [-1,1]){
      axis('edge-line',white,horizontal,center+side*3.20,start,end-start,.13);
     }
@@ -96,6 +97,19 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
  const entryLo=Math.min(access.from,access.to)+(access.from>access.to?3.55:0),entryHi=Math.max(access.from,access.to)-(access.from<access.to?3.55:0);
  for(const side of [-1,1])axis('entry-edge',white,access.horizontal,access.center+side*3.2,entryLo,entryHi-entryLo,.13);
  for(let p=entryLo+.75;p<entryHi-1;p+=4)axis('entry-dash',cream,access.horizontal,access.center,p,Math.min(1.8,entryHi-p-.6),.17);
+ // The public exit is wider than the internal lane. Use a tapered
+ // approach aligned with the outside road; no walkway crosses the gate.
+ if(s.key==='industry'){
+  const X=xs[2]+3.55,end=x+w,Z=zs[1],exit=FACTORY_EXIT.z,half=FACTORY_EXIT.halfWidth;
+  poly('public-exit-road',asphalt,X,Z-3.55,end,exit-half,end,exit+half,X,Z+3.55);
+  for(const side of [-1,1])poly('public-exit-edge',white,
+   X,Z+side*3.20-.065,end,exit+side*(half-.45)-.065,end,exit+side*(half-.45)+.065,X,Z+side*3.20+.065);
+  const start=X+.6,stop=end-.6;
+  for(let u=start;u+1.5<stop;u+=3.5){
+   const a=Z+(exit-Z)*(u-X)/(end-X),b=Z+(exit-Z)*(u+1.5-X)/(end-X);
+   poly('public-exit-dash',white,u,a-.07,u+1.5,b-.07,u+1.5,b+.07,u,a+.07);
+  }
+ }
  // Along perimeter, low painted walking strips and concrete gutters;
  // keep the actual open gate clear. Gutter/grates are flush markings.
  for(const side of [-1,1]){
@@ -114,7 +128,7 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
  }
  for(const side of [-1,1]){
   const X=side<0?x+.30:x+w-1.85;
-  const segments=s.key==='industry'&&side<0?[[z+.3,s.road.z-.3],[s.road.z+s.road.d+.3,z+d-.3]]:[[z+.3,z+d-.3]];
+  const segments=s.key==='industry'?(side<0?[[z+.3,s.road.z-.3],[s.road.z+s.road.d+.3,z+d-.3]]:[[z+.3,FACTORY_EXIT.z-FACTORY_EXIT.halfWidth-.3],[FACTORY_EXIT.z+FACTORY_EXIT.halfWidth+.3,z+d-.3]]):[[z+.3,z+d-.3]];
   for(const [lo,hi] of segments)if(hi>lo){
     rect('walkway','#c4c9bc',X,lo,1.55,hi-lo);
     rect('walk-edge',accent,X+.08,lo,.13,hi-lo);

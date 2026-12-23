@@ -27,6 +27,13 @@ for(const {s,islands,docks} of districts){
  for(const kind of ['slab','joint','entry-road','entry-dash','lane-dash','crosswalk','walkway','drain','service-apron','dock-floor','dock-arrow'])assert(kinds.includes(kind),kind);
  assert.equal(kinds.filter(k=>k==='dock-floor').length,3);
  for(const m of plan)for(let i=0;i<m.points.length;i+=2){assert(m.points[i]>=x-1e-6&&m.points[i]<=x+w+1e-6);assert(m.points[i+1]>=z-1e-6&&m.points[i+1]<=z+d+1e-6);}
+ if(s.key==='industry'){
+  const exit=plan.find(m=>m.kind==='public-exit-road');assert(exit&&exit.points.includes(1.5)&&exit.points.includes(13.5),'exit aligns to public road');
+  for(const mark of plan.filter(m=>m.kind==='walkway')){
+   const X=mark.points.filter((_,i)=>i%2===0),Z=mark.points.filter((_,i)=>i%2===1);
+   assert(!(Math.max(...X)>219&&Math.min(...Z)<13.5&&Math.max(...Z)>1.5),'walkway crosses public gate');
+  }
+ }
  const scene=new T.Scene(),fallback=paving(scene,s,islands,docks,false);
  assert.equal(scene.children.length,1);assert.equal(fallback.userData.groundPaint.length,plan.length);
  const webglScene=new T.Scene(),webgl=paving(webglScene,s,islands,docks,true);

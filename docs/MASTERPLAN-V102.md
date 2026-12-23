@@ -211,3 +211,6 @@ Konkrete Morphing-/Flicker-Ursachen beseitigt: koplanare Flächen, massive Porta
 
 ### V102.29 – Spielgefühl und kleine erreichbare Ziele
 Fünf abgestimmte Verbesserungen: sichtbare Produktverdichtung und tatsächlicher Verkaufserlös, Haufenabbau und kurze Hallenschicht-Meilensteine, vor Ausnutzung geschützte Handsortierserie, spürbar unterschiedliche Magnetstufen, echte seltene Kupfermotor-Fundstücke. Keine Änderung der bisherigen Grafikrichtung. Neue Boni ausschließlich als begrenzte verdiente Spielwährung. Siehe QA-V102.md.
+
+### V102.30 – Straßenoberflächen, Baumstandorte und Flackerfehler
+Die bisherigen Fahr-/Kollisionsflächen bleiben unverändert. Ein einziges durchgehendes Gelände, synchronisierte Fahrbahnmarkierungen mit Abzweig-Aussparungen, die verbreiterte C-Ausfahrt sowie Kiesbankette und geerdete, von Fahrflächen getrennte Baumgruppen ersetzen die problematischen Außenflächen. Statische gleichliegende Boxflächen werden bereinigt; dynamische Mechanik bleibt unverändert.

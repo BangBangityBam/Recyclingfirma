@@ -2,7 +2,7 @@ import * as T from 'three';
 // An uninterrupted terrain silhouette beneath all buildings, roads, and lots.
 // The accessible ground's original collision planes remain unchanged; this
 // low landscape fills the otherwise sky-coloured gaps visible over a fence.
-export const TERRAIN={minX:-180,maxX:390,minZ:-235,maxZ:265,top:-.425};
+export const TERRAIN={minX:-180,maxX:1460,minZ:-500,maxZ:405,top:-.425};
 export function landscape(scene:T.Scene,webgl:boolean){
  const w=TERRAIN.maxX-TERRAIN.minX,d=TERRAIN.maxZ-TERRAIN.minZ;
  const material=new T.MeshLambertMaterial({color:0x879780});

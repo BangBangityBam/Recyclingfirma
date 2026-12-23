@@ -1,7 +1,7 @@
+import {safeVergeTree,addVergeTrees,type VergeTree} from './tree-art';
 import {lineFor,workshops,stages} from './yard-lines';
 import type {Dock} from './campus';
 import {paving} from './paving';
-import {HALL} from './hall';
 import {buildCampusStorage,storageFootprints} from './campus-storage';
 import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 import {buildDockIndicator,type DockIndicator} from './dock-status';
@@ -71,7 +71,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    root.add(plane);
   }
   const {x,z,w,d}=s.lot,r=s.road,midX=x+w/2,midZ=z+d/2;
-  solid(s.lot,-.2,.4,s.ground,false);solid(r,-.205,.4,0x526877);
+  solid(s.lot,-.2,.4,s.ground,false);solid(r,-.205,.4,0x526877,false);
+  const roadVisual={...r};
+  if(i===0)roadVisual.d=2.05-r.z;
+  if(i===1){roadVisual.z=11.01;roadVisual.d=r.z+r.d-roadVisual.z;}
+  if(i===2){roadVisual.x=73.115;roadVisual.w=r.x+r.w-roadVisual.x;}
+  block(roadVisual.x+roadVisual.w/2,-.205,roadVisual.z+roadVisual.d/2,roadVisual.w,.4,roadVisual.d,0x526877,true);
   for(const edge of edges){
    solid(edge,1.3,2.6,steel);
    block(edge.x+edge.w/2,2.55,edge.z+edge.d/2,edge.w+.06,.23,edge.d+.06,s.paint,true);
@@ -89,12 +94,12 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   paving(root,s,islands,docks,webgl);
   buildCampusStorage(root,s,webgl);
   // Continuous markings on the feeder road, including the long approach to C.
-  const length=east?r.w:r.d;
+  const length=east?roadVisual.w:roadVisual.d;
   for(const side of [-1,1]){
    const offset=side*(span/2-.55);
-   block(r.x+r.w/2+(east?0:offset),.016,r.z+r.d/2+(east?offset:0),east?length:.2,.02,east?.2:length,s.paint,true);
+   block(roadVisual.x+roadVisual.w/2+(east?0:offset),.016,roadVisual.z+roadVisual.d/2+(east?offset:0),east?length:.2,.02,east?.2:length,s.paint,true);
   }
-  for(let n=1;n<length;n+=3)block(r.x+(east?n:r.w/2),.018,r.z+(east?r.d/2:n),east?1.55:.13,.022,east?.13:1.55,cream,true);
+  for(let n=1;n+.775<length;n+=3)block(roadVisual.x+(east?n:roadVisual.w/2),.018,roadVisual.z+(east?roadVisual.d/2:n),east?1.55:.13,.022,east?.13:1.55,cream,true);
   for(const e of edges){
    const horizontal=e.w>e.d;
    for(let t=1.5;t<Math.max(e.w,e.d);t+=4){
@@ -463,26 +468,21 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     }
    }
   }
-  if(webgl){
-   // Keep foliage beyond the outer walls, clear of all adjoining roads.
-   for(const side of [-1,1]){
-    for(let n=0;n<w/5-1;n++){
-     const t=3+n*5.1,seed=Math.sin(n*43+i*7+side);
-     if(seed<-.8)continue;
-     const crown=(X:number,Z:number)=>{
-      // Sector A west perimeter used to plant its crown inside the hall.
-      if(X+2.3>HALL.minX&&X-2.3<HALL.maxX&&Z+2.3>HALL.minZ&&Z-2.3<HALL.maxZ)return;
-      const h=5+seed*1.6;
-      tube(X,2,Z,.34,4,0x784736);
-      tube(X,h-.95,Z,2.15,2.3,0x238061);
-      tube(X,h+.53,Z,1.76,1.9,n%2?0x55b648:0x79c84b);
-      tube(X,h+1.7,Z,1.09,.93,0xb0dd57);
-     };
-     if(i===2||side===(i===0?-1:1))crown(x+t,midZ+side*(d/2+3.2+seed));
-     if(side===(i===2?1:-1)&&!(i===2&&Math.abs(z+t-7.5)<10))crown(midX+side*(w/2+3.2+seed),z+t);
-    }
-   }
+  // Only off-road terrain can receive a tree. The former cylinders
+  // floated above the terrain and clipped neighbouring yards' pavements.
+  const trees:VergeTree[]=[];
+  for(const side of [-1,1])for(let n=0;n<w/5-1;n++){
+   const t=3+n*5.1,seed=Math.sin(n*43+i*7+side);
+   if(seed<-.8)continue;
+   const crown=(X:number,Z:number)=>{
+    const radius=1.68+.15*seed;
+    if(!safeVergeTree(X,Z,radius)||trees.some(p=>Math.hypot(p.x-X,p.z-Z)<p.radius+radius+.4))return;
+    trees.push({x:X,z:Z,radius,height:5+seed*1.25});
+   };
+   if(i===2||side===(i===0?-1:1))crown(x+t,midZ+side*(d/2+3.2+seed));
+   if(side===(i===2?1:-1)&&!(i===2&&Math.abs(z+t-7.5)<10))crown(midX+side*(w/2+3.2+seed),z+t);
   }
+  addVergeTrees(root,trees,webgl);
   // Industrial exhaust/utility pipe bridges instead of decorative party
   // pennants. The pipes end above roof footprints and their support feet
   // are fixed on those buildings, not in the vehicle road below.

@@ -1,3 +1,4 @@
+import {stableBoxBatch} from './stable-box-faces';
 import {magnetTiers} from './magnet-tier';
 import {initializeSortingShift,advanceSortingShift,sortingCombo,observeHeap} from './sorting-progress';
 import {ProductionReceipt} from './production-receipt';
@@ -821,10 +822,18 @@ const plasticLever=makeLever(industryScene,PLASTIC_DOCK.x-.83,.88,PLASTIC_DOCK.z
 const dockLevers=lines.map(l=>makeLever([yardScene,depotScene,industryScene][l.tier],l.dock.x-2.5,1.045,l.dock.z+.29,0,.66));
 // Immutable coloured parts share a draw call. Keep interactive parts separate.
 const batchPaint=new T.MeshLambertMaterial({color:0xffffff});
-function batchBoxes(group:T.Object3D,exclude:T.Object3D[]=[]){
+function batchBoxes(group:T.Object3D,exclude:T.Object3D[]=[],stable=false){
  if(!fullHall)return;
  const parts=group.children.filter(m=>m instanceof T.Mesh&&m.geometry===cube&&m.visible&&!exclude.includes(m)) as T.Mesh<T.BoxGeometry,T.MeshLambertMaterial>[];
  if(parts.length<3)return;
+ // The static decorative groups previously batched overlapping surfaces
+ // without eliminating coincident faces. Do not alter animated mechanisms.
+ if(stable){
+  const boxes=parts.map(part=>{part.updateMatrix();return {matrix:part.matrix.clone(),color:part.material.color.clone()};});
+  parts.forEach(part=>group.remove(part));
+  stableBoxBatch(group,cube,boxes,'Außenanlage · entflackerte Bauteile');
+  return;
+ }
  const batch=new T.InstancedMesh(cube,batchPaint,parts.length);
  parts.forEach((part,i)=>{
   part.updateMatrix();batch.setMatrixAt(i,part.matrix);batch.setColorAt(i,part.material.color);
@@ -909,7 +918,7 @@ function showHopper(){
 showHopper();
 batchBoxes(cartonStationArt);
 for(const group of [yardScene,depotScene,industryScene,arrivalArt,depotArt,industryArt,carConsole,bulkPad,bulkDecor,depotPressReinforcement])
- batchBoxes(group,[xlLamp,depotGate.mesh,industryGate.mesh,outFloor.mesh,depotFloor.mesh,industryFloor.mesh]);
+ batchBoxes(group,[xlLamp,depotGate.mesh,industryGate.mesh,outFloor.mesh,depotFloor.mesh,industryFloor.mesh],true);
 batchBoxes(depotPressModel,[depotJaw]);
 batchBoxes(carPressModel,[carRam]);
 for(const line of [fiberLine,plasticLine])batchBoxes(line.root,[line.ram]);
@@ -1585,7 +1594,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.29';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.30';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
