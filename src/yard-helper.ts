@@ -6,13 +6,21 @@ type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c
 type Load={mesh:T.Object3D};
 export const HELPER_PANEL={x:12.52,z:9.80};
 export const HELPER_PICKUP={x:19.43,z:6.41};
+// Walk around the marked default vehicle parking bay instead of directly
+// through its XL rear. Pickup and the hall-side route are unchanged.
 const path=[
- [HELPER_PICKUP.x,HELPER_PICKUP.z],[17.1,GATE_Z],[GATE_X+1.6,GATE_Z],[GATE_X-1.42,GATE_Z],
- [7.07,5.47],[6.84,-6.70],[BELT_IN.x,BELT_IN.z+1.13]
+ [HELPER_PICKUP.x,HELPER_PICKUP.z],[19.43,8.75],[13.80,8.75],[GATE_X+1.6,GATE_Z],
+ [GATE_X-1.42,GATE_Z],[7.07,5.47],[6.84,-6.70],[BELT_IN.x,BELT_IN.z+1.13]
 ];
-const edges=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]));
+const physicalEdges=path.slice(1).map(([x,z],i)=>Math.hypot(x-path[i][0],z-path[i][1]));
+// The old save stores travelled progress in metres along its original path.
+// Reparameterise only the changed outdoor segment within the identical
+// legacy progress budget: saved cargo, endpoint and hall positions stay valid.
+const yardProgress=Math.hypot(HELPER_PICKUP.x-17.1,HELPER_PICKUP.z-GATE_Z)+(17.1-(GATE_X+1.6));
+const yardScale=yardProgress/(physicalEdges[0]+physicalEdges[1]+physicalEdges[2]);
+const edges=physicalEdges.map((n,i)=>i<3?n*yardScale:n);
 export const HELPER_PATH_LENGTH=edges.reduce((sum,n)=>sum+n,0);
-export type HelperState='paused'|'seeking'|'returning'|'carrying'|'blocked'|'waiting';
+export type HelperState='paused'|'seeking'|'returning'|'carrying'|'blocked'|'waiting'|'obstructed';
 
 export class YardHelper<S extends Load>{
  readonly root=new T.Group();
@@ -43,11 +51,22 @@ export class YardHelper<S extends Load>{
  }
  restoreProgress(value:number){this.progress=Math.max(0,Math.min(HELPER_PATH_LENGTH,value));this.sync(false);}
  restoreCargo(item:S){this.load.push(item);this.phase='walking';this.sync(false);}
- update(dt:number,active:boolean,pick:()=>S[],deliver:(item:S)=>boolean,player?:T.Vector3){
+ update(dt:number,active:boolean,pick:()=>S[],deliver:(item:S)=>boolean,player?:T.Vector3,clear?:(x:number,z:number)=>boolean){
+  // Older saves can already have a truck parked on the route. Recover once
+  // to the nearest unobstructed point, keeping cargo and route progress.
+  if(clear&&!clear(this.root.position.x,this.root.position.z)){
+   const start=this.progress;
+   for(let d=.2;d<=6.01;d+=.2)for(const sign of [-1,1]){
+    const candidate=Math.max(0,Math.min(HELPER_PATH_LENGTH,start+sign*d));
+    const p=this.pathPoint(candidate);
+    if(clear(p.x,p.z)){this.progress=candidate;this.state='obstructed';this.sync(false);return;}
+   }
+   this.state='obstructed';this.sync(false);return;
+  }
   if(!active){this.state='paused';this.sync(false);return;}
   if(this.cargo){
    if(this.progress<HELPER_PATH_LENGTH){
-    this.walk(dt,1,2.25,player);this.state='carrying';return;
+    this.state=this.walk(dt,1,2.25,player,clear)?'carrying':'obstructed';return;
    }
    this.state='blocked';this.sync(false);
    if(this.phase==='walking'){this.phase='handoff';this.pickWait=.30;}
@@ -61,7 +80,7 @@ export class YardHelper<S extends Load>{
    }
    return;
   }
-  if(this.progress>0){this.walk(dt,-1,2.55,player);this.state='returning';this.pickWait=.40;return;}
+  if(this.progress>0){this.state=this.walk(dt,-1,2.55,player,clear)?'returning':'obstructed';this.pickWait=.40;return;}
   this.state='waiting';this.sync(false);
   this.pickWait-=dt;
   if(this.pickWait>0)return;
@@ -69,21 +88,30 @@ export class YardHelper<S extends Load>{
   this.load.push(...pick());this.pickWait=this.cargo?.25:.60;
   if(this.cargo){this.phase='walking';this.state='carrying';this.sync(false);}
  }
- private walk(dt:number,dir:1|-1,speed:number,player?:T.Vector3){
-  const previous=this.progress,x=this.root.position.x,z=this.root.position.z;
-  this.progress=Math.max(0,Math.min(HELPER_PATH_LENGTH,this.progress+dir*speed*dt));
-  this.face=dir;this.stride+=dt*8;this.sync(true);
-  if(player){
-   const distance=Math.hypot(player.x-this.root.position.x,player.z-this.root.position.z);
-   if(distance<.8&&distance<Math.hypot(player.x-x,player.z-z)){this.progress=previous;this.sync(false);}
+ private walk(dt:number,dir:1|-1,speed:number,player?:T.Vector3,clear?:(x:number,z:number)=>boolean){
+  const x=this.root.position.x,z=this.root.position.z;
+    // Convert the physical walking speed to canonical save progress along
+  // the longer outside detour (no sudden increase in walking speed).
+  const factor=this.progress<yardProgress||(dir<0&&this.progress===yardProgress)?yardScale:1;
+  const next=Math.max(0,Math.min(HELPER_PATH_LENGTH,this.progress+dir*speed*dt*factor));
+  const p=this.pathPoint(next);
+  this.face=dir;
+  if((clear&&!clear(p.x,p.z))||(player&&Math.hypot(player.x-p.x,player.z-p.z)<.8&&
+      Math.hypot(player.x-p.x,player.z-p.z)<Math.hypot(player.x-x,player.z-z))){
+   this.sync(false);return false;
   }
+  this.progress=next;this.stride+=dt*8;this.sync(true);return true;
  }
- private sync(moving:boolean){
-  let left=this.progress,index=0;
+ private pathPoint(progress:number){
+  let left=progress,index=0;
   while(index<edges.length-1&&left>edges[index])left-=edges[index++];
   const a=path[index],b=path[index+1],t=left/edges[index],dx=b[0]-a[0],dz=b[1]-a[1];
-  this.root.position.set(a[0]+dx*t,0,a[1]+dz*t);
-  this.root.rotation.y=Math.atan2(-dx,-dz)+(this.face<0?Math.PI:0);
+  return {x:a[0]+dx*t,z:a[1]+dz*t,yaw:Math.atan2(-dx,-dz)};
+ }
+ private sync(moving:boolean){
+  const p=this.pathPoint(this.progress);
+  this.root.position.set(p.x,0,p.z);
+  this.root.rotation.y=p.yaw+(this.face<0?Math.PI:0);
   for(let i=0;i<4;i++){
    const swing=moving?Math.sin(this.stride+i*.5)*.41*(i<2?1:-1):0;
    this.limbs[i].rotation.x=i%2&&this.cargo?Math.PI*.36:swing;

@@ -25,6 +25,8 @@ export class Utility<S extends Freight>{
  private readonly parkedVan=new T.Group();
  private readonly parkedPickup=new T.Group();
  private readonly pickupHood=new T.Group();
+ private readonly pickupInterior=new T.Group();
+ private readonly driverControls=new T.Group();
  private readonly tires:{carrier:T.Group,front:boolean,van:T.Mesh,pickup:T.Mesh}[]=[];
  private pickup=false;
  private large=false;
@@ -38,7 +40,7 @@ export class Utility<S extends Freight>{
  private cargoLayout=new CargoLayout();
  constructor(scene:T.Scene,box:Shape){
   scene.add(this.model);this.model.visible=false;this.model.position.set(16.25,0,6.86);this.model.rotation.y=Math.PI/2;
-  this.model.add(this.originalBed,this.expandedBed,this.pickupBody,this.vanCab);this.expandedBed.visible=false;this.pickupBody.visible=false;this.pickupBody.add(this.pickupHood,this.parkedPickup);this.model.add(this.parkedVan);
+  this.model.add(this.originalBed,this.expandedBed,this.pickupBody,this.vanCab);this.expandedBed.visible=false;this.pickupBody.visible=false;this.pickupBody.add(this.pickupHood,this.pickupInterior,this.parkedPickup);this.model.add(this.parkedVan,this.driverControls);
   const orange=0xcb8d38, charcoal=0x344644;
   box(this.model,0,.33,0,1.62,.23,2.55,charcoal);
   box(this.vanCab,0,.61,-.82,1.35,.32,.83,orange);
@@ -50,7 +52,7 @@ export class Utility<S extends Freight>{
    box(this.vanCab,side*.60,1.22,.08,.06,1.13,.059,charcoal);
    box(this.vanCab,side*.49,.67,-1.25,.26,.17,.08,0xe7dab1);
    for(const z of [-.82,.85]){
-    const w=new T.Group();w.position.set(side*.79,.27,z);this.model.add(w);this.wheels.push(w);
+    const w=new T.Group();w.position.set(side*.79,.24502,z);this.model.add(w);this.wheels.push(w);
     const yaw=side<0?Math.PI:0;
     this.tires.push({carrier:w,front:z<0,van:factoryModel(w,'car-wheel-truck',0,-.245,0,.23,.49,.49,yaw,0x34383d),
      pickup:factoryModel(w,'car-wheel-pickup',0,-.245,0,.23,.49,.49,yaw,0x33383c)});
@@ -68,12 +70,29 @@ export class Utility<S extends Freight>{
    box(this.expandedBed,side*.64,.79,1.913,.11,.056,.021,0xe87946);
   }
   box(this.vanCab,0,1.80,-.20,1.29,.065,.71,charcoal);
-  box(this.model,0,.91,.025,.65,.22,.089,charcoal);
-  box(this.model,0,.64,-.12,.65,.11,.37,charcoal);
-  box(this.model,0,1.05,-.56,.092,.30,.092,charcoal);
-  box(this.model,0,1.18,-.60,.27,.048,.13,0x3e5255);
+  // Interior pieces are only visible from the interior camera: the licensed
+  // exterior shell must not have a second dashboard sticking through it.
+  box(this.driverControls,0,.91,.025,.65,.22,.089,charcoal);
+  box(this.driverControls,0,.64,-.12,.65,.11,.37,charcoal);
+  box(this.driverControls,0,1.05,-.56,.092,.30,.092,charcoal);
+  const steering=new T.Group();steering.position.set(0,1.18,-.60);steering.rotation.x=-.63;this.driverControls.add(steering);
+  const rim=new T.Mesh(new T.TorusGeometry(.135,.021,6,18),new T.MeshLambertMaterial({color:0x3e5255}));steering.add(rim);
+  box(steering,0,0,0,.255,.035,.038,charcoal);
+  box(steering,0,-.057,0,.033,.13,.04,charcoal);
+  box(steering,0,0,0,.083,.077,.042,0x536668);
   const teal=0x39948c;
   box(this.pickupHood,0,.65,-.86,1.45,.50,.77,teal);
+  // Lightweight cabin frame for the inward view. No opaque window glass
+  // between the driver camera and the road; the full imported cab is outside.
+  box(this.pickupInterior,0,1.655,-.17,1.29,.06,.83,teal);
+  box(this.pickupInterior,0,1.60,-.57,1.29,.085,.055,charcoal);
+  for(const side of [-1,1]){
+   box(this.pickupInterior,side*.60,1.20,-.52,.064,.87,.064,charcoal).rotation.x=-.08;
+   box(this.pickupInterior,side*.60,1.20,.18,.064,.87,.066,charcoal);
+   box(this.pickupInterior,side*.61,.84,-.15,.055,.22,.71,teal);
+  }
+  box(this.pickupInterior,0,.86,-.46,1.20,.16,.21,charcoal);
+
   box(this.pickupBody,0,.60,.68,1.34,.13,1.08,teal);
   box(this.pickupBody,0,.79,1.20,1.36,.29,.065,teal);
   for(const side of [-1,1]){
@@ -91,12 +110,15 @@ export class Utility<S extends Freight>{
   // Keep the old unobstructed cab/hood in the driver camera.
   const inside=this.driving&&!this.externalView;
   this.vanCab.visible=!this.pickup&&inside;
-  this.pickupHood.visible=inside;
+  this.pickupHood.visible=this.pickup&&inside;
+  this.pickupInterior.visible=this.pickup&&inside;
+  this.driverControls.visible=inside;
   this.parkedVan.visible=!this.pickup&&!inside;
   this.parkedPickup.visible=this.pickup&&!inside;
   for(const tire of this.tires){
    tire.van.visible=!this.pickup;tire.pickup.visible=this.pickup;
-   if(tire.front)tire.carrier.position.z=inside?-.82:this.pickup?-.768:-.555;
+   // Axles belong to the vehicle, not the chosen camera mode.
+   if(tire.front)tire.carrier.position.z=this.pickup?-.768:-.555;
   }
  }
  get isPickup(){return this.pickup;}
@@ -148,7 +170,7 @@ export class Utility<S extends Freight>{
    p.mesh.rotation.set(0,this.model.rotation.y+p.yaw,0);
   }
  }
- update(dt:number,throttle:number,steer:number,available:(x:number,z:number)=>boolean){
+ update(dt:number,throttle:number,steer:number,available:(x:number,z:number)=>boolean,clearHelper?:(x:number,z:number,yaw:number)=>boolean){
   const before=this.speed,goal=throttle>=0?throttle*(this.pickup?7.4:5.4):throttle*(this.pickup?3.2:2.7);
   const rate=(Math.abs(throttle)>.02?(this.pickup?5.9:4.3):9.0)*dt;
   this.speed+=Math.max(-rate,Math.min(rate,goal-this.speed));
@@ -156,7 +178,7 @@ export class Utility<S extends Freight>{
   const yaw=this.model.rotation.y-turning;
   const x=this.model.position.x-Math.sin(yaw)*this.speed*dt;
   const z=this.model.position.z-Math.cos(yaw)*this.speed*dt;
-  if(this.fits(x,z,yaw,available)){
+  if(this.fits(x,z,yaw,available)&&(!clearHelper||clearHelper(x,z,yaw))){
    this.model.position.set(x,0,z);this.model.rotation.y=yaw;
    for(const w of this.wheels)w.rotation.x-=this.speed*dt/.24;
   }else this.speed=0;

@@ -14,7 +14,8 @@
     "test:bugfixes": "node tests/game.test.cjs --station-approach && node tests/game.test.cjs --cart-gate && node tests/game.test.cjs --cargo-visuals && node tests/game.test.cjs --audio-lifecycle",
     "test:outdoor": "node tests/game.test.cjs --safe-cab-exit && node tests/game.test.cjs --crane-traffic && node tests/game.test.cjs --late-economy && node tests/game.test.cjs --outdoor-audio && node tests/game.test.cjs --yard-machine-loads && node tests/workshop-geometry.test.cjs",
     "test:cameras": "node tests/game.test.cjs --vehicle-cameras",
-    "test:long-shift": "node tests/game.test.cjs --long-shift-stock && node tests/game.test.cjs --vehicle-entry-target && node tests/game.test.cjs --carton-feed-geometry"
+    "test:long-shift": "node tests/game.test.cjs --long-shift-stock && node tests/game.test.cjs --vehicle-entry-target && node tests/game.test.cjs --carton-feed-geometry",
+    "test:graphics": "node tests/campus-buildings.test.cjs && node tests/game.test.cjs --sorter-grounding && node tests/game.test.cjs --vehicle-graphics && node tests/workshop-geometry.test.cjs && node tests/game.test.cjs --depot-console && node tests/game.test.cjs --helper-vehicle-clearance && node tests/game.test.cjs --helper-standard-parking"
   },
   "keywords": [],
   "author": "",

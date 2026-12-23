@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
 globalThis.inspect = { acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,
-  liveStock,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+  liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -104,6 +104,114 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,byId,tick,face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--helper-standard-parking'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,v=g.utility,h=g.helper;
+  run.flushLock();run.tick(6);
+  g.save.helperTask=1;g.save.helperSupply=0;g.save.helperFeed=0;g.save.yardLines=0;g.rats.timer=1000;
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.pos.set(12.2,0,10.1);
+  v.setBed(true);v.model.position.set(16.25,0,6.86);v.model.rotation.y=Math.PI/2;v.sync();g.obstacles.sync();
+  h.restoreProgress(0);const stock=g.spawn(0,19.43,6.41,.15);
+  stock.body.velocity.setZero();stock.body.angularVelocity.setZero();stock.body.sleep();
+  const delivered=g.save.helperDelivered;
+  for(let i=0;i<1500&&g.save.helperDelivered===delivered;i++)run.tick(1);
+  assert.equal(g.save.helperDelivered,delivered+1,'standard parked XL transporter must not indefinitely block the yard helper');
+  assert(v.model.position.distanceTo(new g.T.Vector3(16.25,0,6.86))<.001,'delivery without moving default van');
+  // Canonical progress remains stable across the detour: old save positions
+  // beyond the outdoor section keep the same location on the hall route.
+  const originalYardLength=Math.hypot(19.43-17.1,6.41-6.85)+(17.1-(10.35+1.6));
+  const saved=originalYardLength+1.1;h.restoreProgress(saved);
+  assert.equal(h.progress,saved);
+  assert(Math.abs(h.root.position.x-(10.35+1.6-1.1))<.001&&Math.abs(h.root.position.z-6.85)<.001);
+  console.log('PASS: helper completes real delivery with default parked XL van, legacy canonical progress preserved');
+  return;
+ }
+ if(process.argv[2]==='--helper-vehicle-clearance'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,v=g.utility,h=g.helper;
+  run.flushLock();run.tick(8);g.save.helperSupply=0;g.save.helperTask=1;g.save.yardLines=0;g.rats.timer=1000;
+  for(const item of g.items){item.gone=true;item.mesh.visible=false;}
+  g.pos.set(13.1,0,8.8);
+  v.setBed(true);v.model.position.set(17.5,0,6.85);v.model.rotation.y=0;v.sync();g.obstacles.sync();
+  h.restoreProgress(0);
+  const stock=g.spawn(0,19.43,6.41,.15);stock.body.velocity.setZero();stock.body.angularVelocity.setZero();stock.body.sleep();
+  const gap=(x,z)=>{
+   const d=new g.T.Vector3(x-v.model.position.x,0,z-v.model.position.z).applyQuaternion(v.model.quaternion.clone().invert());
+   return Math.max(Math.abs(d.x)-.94,-1.31-d.z,d.z-(v.hasClawBed?1.98:1.31));
+  };
+  let nearest=Infinity;for(let i=0;i<130;i++){run.tick(1);nearest=Math.min(nearest,gap(h.root.position.x,h.root.position.z));}
+  assert.equal(h.cargo,stock);assert(nearest>.45,'helper never intersects parked truck along its route');
+  assert(gap(h.root.position.x,h.root.position.z)>.45,'helper must not walk through parked truck');
+  assert.equal(h.state,'obstructed');const blocked=h.progress;run.tick(35);assert.equal(h.progress,blocked);
+  v.model.position.set(22.8,0,10.1);v.sync();g.obstacles.sync();run.tick(40);assert(h.progress>blocked+.5);assert.equal(h.cargo,stock);
+  // Loaded helper can also be parked without losing cargo; an old invalid
+  // saved position has to snap to a safe point on its existing route.
+  g.save.helperTask=0;h.restoreProgress(0);
+  v.model.position.set(19.43,0,6.41);v.model.rotation.y=0;v.sync();g.obstacles.sync();
+  run.tick(2);assert(gap(h.root.position.x,h.root.position.z)>.45);assert.equal(h.cargo,stock);
+  // The rear of a reversing XL truck may not pass through a paused helper.
+  v.model.position.set(16.5,0,6.41);v.model.rotation.y=Math.PI/2;v.sync();g.obstacles.sync();h.restoreProgress(0);
+  g.pos.set(16.5,0,8.3);run.face(16.5,.96,6.41);run.byId('action').onclick();assert(v.driving);
+  g.keys.add('KeyS');run.tick(115);g.keys.clear();run.tick(25);
+  assert(gap(h.root.position.x,h.root.position.z)>.45,'XL rear cannot reverse into helper');
+  assert(v.model.position.x>16.5,'truck can still approach instead of being frozen');
+  console.log('PASS: helper waits for parked transporter, resumes with same cargo, safe migration of old overlap, actual XL reverse stops before helper');
+  return;
+ }
+ if(process.argv[2]==='--vehicle-graphics'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,v=g.utility;
+  run.flushLock();run.tick(4);
+  const bb=o=>new g.T.Box3().setFromObject(o,true);
+  v.model.position.set(0,0,4);v.model.rotation.y=0;v.sync();
+  for(const pickup of [false,true]){
+   assert(v.setPickup(pickup));const axle=v.tires.map(t=>t.carrier.position.z);
+   v.driving=true;
+   assert.deepEqual(v.tires.map(t=>t.carrier.position.z),axle,'axles cannot shift when entering cab');
+   v.setExternalView(true);
+   assert.deepEqual(v.tires.map(t=>t.carrier.position.z),axle,'axles cannot shift in chase/orbit');
+   for(let i=0;i<32;i++){
+    for(const t of v.tires)t.carrier.rotation.x=i*Math.PI/16;
+    for(const t of v.tires){const b=bb(pickup?t.pickup:t.van);assert(b.min.y>=-.001&&b.min.y<.014,'tyre floor contact: '+b.min.y);}
+   }
+   v.setExternalView(false);
+   if(pickup){assert(v.pickupInterior.visible,'pickup cab has physical roof and pillars');v.setExternalView(true);assert(!v.pickupInterior.visible);}
+   v.driving=false;v.setExternalView(false);
+  }
+  assert(v.setPickup(false));v.setBed(true);
+  const deck=g.scene.getObjectByName('Ladezone Anlieferhof · Boden');
+  assert(deck&&bb(deck).max.y<.006,'drive-through pad flush with physics floor');
+  const cones=[];g.scene.traverse(o=>{if(o.name==='Ladezone · Schutzkegel')cones.push(o)});
+  assert.equal(cones.length,4);
+  for(const cone of cones){const b=bb(cone);assert(b.max.z<2.2||b.min.z>11,'cones must stay beyond the fence');}
+  // Actual game entry, orbit selection and backwards driving onto the pad.
+  g.save.helper=0;g.fitObstacles(); // park the helper so the test isolates fixed scenery
+  v.model.position.set(16.65,0,7.10);v.model.rotation.y=Math.PI/2;v.sync();
+  g.pos.set(16.65,0,8.75);run.face(16.65,.96,7.10);run.byId('action').onclick();assert(v.driving);
+  run.key('KeyV');run.key('KeyV');assert.equal(g.vehicleCameras.mode,'orbit');
+  g.keys.add('KeyS');run.tick(68);g.keys.clear();run.tick(30);
+  assert(v.model.position.x>17.74,'XL transporter can back into loading zone');
+  // A chase camera clipped by the west hall wall must select a safe outside
+  // position, not sit inside the cab or bed.
+  const p=new g.T.Vector3(-32.4,0,4);
+  const view=g.vehicleCameras.update({position:p,heading:-Math.PI/2},g.camera.aspect,g.cameraClear);
+  assert(view.position.distanceTo(p.clone().setY(1.05))>2.1,'wall-safe outside camera must stay outside vehicle');
+  console.log('PASS: fixed axles and grounded tyres in all camera modes, pickup cab roof, flush yard deck, relocated cones, actual XL reversing, wall-safe outside view');
+  return;
+ }
+ if(process.argv[2]==='--depot-console'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
+  assert(g.depotPanel.distanceTo(g.depotControl)>3,'console must not stand in actual loading bay');
+  g.pos.set(g.depotPanel.x,0,g.depotPanel.z-1.65);run.face(g.depotPanel.x,g.depotPanel.y,g.depotPanel.z);
+  const start=g.liveStock();run.byId('action').onclick();
+  assert.equal(g.liveStock()-start,14,'physical moved console still calls the delivery');
+  assert(g.obstacles.allows(g.depotControl.x,g.depotControl.z,.30));
+  assert(!g.obstacles.allows(g.depotPanel.x,g.depotPanel.z,.30),'console solid outside driving lane');
+  console.log('PASS: moved depot console physically outside full truck loading area; actual interaction and delivery still work');
+  return;
+ }
  if(process.argv[2]==='--vehicle-entry-target'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -454,6 +562,39 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: exact mouse pickup, independent two-arm reach and return, immediate per-hand drop and station deposit, legacy lever reach, mobile rapid interruption with no duplicate');
   return;
  }
+ if(process.argv[2]==='--sorter-grounding'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1'),m=run.runtime;
+  const bb=o=>new m.T.Box3().setFromObject(o);
+  const post=m.sorter.root.children.filter(o=>o.name==='Sortierband · Stütze');
+  assert(post.length>=12,'the middle of the sorter has no supports');
+  for(const p of post){const b=bb(p);assert(Math.abs(b.min.y)<1e-6&&b.max.y>.55,'post must meet floor and conveyor frame');}
+  const paths=m.sorter.outPaths;
+  for(const path of [paths.metal,paths.paper])for(const curve of path.curves){
+   const d=curve.v2.clone().sub(curve.v1),p=curve.v1.clone().lerp(curve.v2,.5);
+   const frame=m.sorter.root.children.find(o=>o.type==='Group'&&o.position.distanceTo(p)<1e-6);
+   assert(frame);const up=new m.T.Vector3(0,1,0).applyQuaternion(frame.quaternion);
+   assert(up.y>.97&&Math.abs(up.dot(d))<1e-6,'sloped track must follow cargo and face up');
+  }
+  const checkAt=(kind,t,material)=>{
+   const item=m.spawn(kind,4.56,-8.68,1);assert(m.loadSorter(item));
+   const entry=m.sorter.queue[0];entry.t=t;m.sorter.update(0,()=>false);
+   const path=material==='paper'&&t>1.75?paths.paper:paths.metal;
+   const common=paths.metal.curves[0].getLength()/paths.metal.getLength();
+   const u=t<=1.75?t/1.75*common:material==='paper'?(t-1.75)/(4.35-1.75):common+(1-common)*(t-1.75)/(2.55-1.75);
+   const point=path.getPointAt(u),tangent=path.getTangentAt(u).normalize(),across=tangent.clone().cross(new m.T.Vector3(0,1,0)).normalize(),up=across.clone().cross(tangent);
+   item.mesh.updateWorldMatrix(true,true);
+   let min=Infinity,max=-Infinity;
+   item.mesh.traverse(obj=>{if(obj.type!=='Mesh')return;const b=obj.geometry.boundingBox??(obj.geometry.computeBoundingBox(),obj.geometry.boundingBox);
+    for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=obj.localToWorld(new m.T.Vector3(x,y,z));const h=p.sub(point).dot(up);min=Math.min(h,min);max=Math.max(h,max);}
+   });
+   assert(Math.abs(min+.041)<.01,`kind ${kind}, t=${t}: support gap/penetration ${min+.041}`);
+   assert(max>min);m.sorter.queue.splice(0);item.gone=true;
+  };
+  for(const t of [.4,1.3,1.92,2.42])for(const k of [0,2,3,4])checkAt(k,t,'metal');
+  for(const t of [.4,1.3,2.5,3.9,4.2])for(const k of [5,7])checkAt(k,t,'paper');
+  console.log('PASS: supported sorter frames, upward facing sloped geometry, six material silhouettes grounded through both physical branches');return;
+ }
  if(process.argv[2]==='--machine-geometry'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),m=run.runtime;
@@ -583,7 +724,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const box=m=>new g.T.Box3().setFromObject(m,true);
   const near=(a,b,t=.012)=>Math.abs(a-b)<=t;
   if(!process.argv.includes('--residue-only')&&!process.argv.includes('--car-only')&&!process.argv.includes('--depot-only')){
-   const ramp={x:[17.74,22.66],z:[5.22,8.22],y:.075};
+   const ramp={x:[17.74,22.66],z:[5.22,8.22],y:.002};
    const stripeClear=(stripe,isYard)=>{
     const b=box(stripe),c=b.getCenter(new g.T.Vector3());
     const raised=isYard&&c.x>ramp.x[0]&&c.x<ramp.x[1]&&c.z>ramp.z[0]&&c.z<ramp.z[1];
@@ -1290,7 +1431,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(d.utility.model.position.x>43&&d.utility.model.position.x<46);assert(Math.abs(d.utility.speed)<.15);
  depot.byId('action').onclick();assert(!d.utility.driving);
  const stock=d.items.length;
- d.pos.set(44.7,0,10.16);depot.face(44.7,.86,6.85);depot.byId('action').onclick();assert.equal(d.items.length-stock,14);
+ d.pos.set(44.7,0,8.3);depot.face(44.7,.86,9.95);depot.byId('action').onclick();assert.equal(d.items.length-stock,14);
  d.utility.driving=true;depot.tick(2);depot.byId('drop').onclick();assert.equal(d.utility.cargo.length,14);assert.equal(d.utility.volume,19);
  depot.tick(154);
  const depotReload=await boot(depotStorage);

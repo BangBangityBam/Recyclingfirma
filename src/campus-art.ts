@@ -171,14 +171,25 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      sign(workshops[i][id].toUpperCase(),X+f*7.04,1.43,Z,6,1.36,f*Math.PI/2);
     }
     if(i===0){
-     for(let j=0;j<146;j++){
-      const u=5.83*Math.sin(j*9.32),v=3.86*Math.cos(j*3.77);
-      const h=2.76+(3.25-Math.abs(u)*.23-Math.abs(v)*.39)*(.6+.39*Math.cos(j*63));
-      slope(X+u,h,Z+v,1.32,.78,1.43,[0xaa5938,0x579294,0xb28553,0x557183,0xa3baca][j%5],j);
+     // The old independent random heights left chunks hanging in the
+     // air. Build a dense, uneven heap from supported stacks. Only the
+     // exposed top pieces tilt, and their lowest corners meet the stack.
+     const bins=Array.from({length:54},(_,j)=>({
+      u:(j%9-4)*1.28+.1*Math.sin(j*4.7),v:(Math.floor(j/9)-2.5)*1.35+.1*Math.cos(j*5.1),n:1,
+      rank:Math.hypot((j%9-4)*.22,(Math.floor(j/9)-2.5)*.3)+.11*Math.sin(j*63)
+     })).sort((a,b)=>a.rank-b.rank);
+     for(let k=0;k<bins.length;k++)bins[k].n=1+(k<36?2:0)+(k<20?1:0);
+     let j=0;
+     for(const {u,v,n} of bins)for(let layer=0;layer<n;layer++,j++){
+      const angle=layer===n-1?.32*Math.sin(j*7.9):0;
+      const h=(Math.abs(Math.sin(angle))*1.32+Math.abs(Math.cos(angle))*.78)/2;
+      slope(X+u,2.56+layer*.78+h,Z+v,1.32,.78,1.43,[0xaa5938,0x579294,0xb28553,0x557183,0xa3baca][j%5],angle);
      }
     }else{
      for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)for(let n=0;n<2+((j+3+k)%3);n++){
-      const u=X+j*2.56,v=Z+k*2.92,h=3.18+n*1.26;
+      // Rest each crate on the stockyard or the crate below, with no
+      // visible air between the horizontal layers.
+      const u=X+j*2.56,v=Z+k*2.92,h=2.56+.595+n*1.19;
       block(u,h,v,2.47,1.19,2.8,i===1?((j+k)%2?0xd9a356:0xbc8348):((n+j)%2?0x477484:0xa8c7d2),true);
       for(const f of [-1,1])block(u+f*.71,h,v,.11,1.23,2.84,dark);
      }
@@ -258,8 +269,15 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      slope(X+f*3.57,9.69,Z+5.53,7.75,.24,.27,s.paint,-f*.26);
      slope(X+f*3.57,9.69,Z-5.53,7.75,.24,.27,s.paint,-f*.26);
     }
-    block(X,9.01,Z,8,1.01,10.18,color);
-    block(X,9.81,Z,3.38,.65,10.18,color);
+    // Close the actual triangular gable, not two stepped blocks. Their
+    // rectangular outlines left openings to the sky beneath both eaves.
+    if(webgl){
+     const shape=new T.Shape();
+     shape.moveTo(-6.95,8.48);shape.lineTo(0,10.32);
+     shape.lineTo(6.95,8.48);shape.closePath();
+     const gable=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:10.18,bevelEnabled:false}),new T.MeshLambertMaterial({color}));
+     gable.name=s.code+(id+1)+' · Giebel';gable.position.set(X,0,Z-5.09);root.add(gable);
+    }
     for(const f of [-1,1]){
      block(X,10.14,Z+f*3.3,2.21,1.6,1.8,0x91a9af);
      block(X,10.93,Z+f*3.3,2.39,.18,1.98,steel);
@@ -305,7 +323,10 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    for(const side of [-1,1]){
     const center=midX+side*w*.2,reach=d*.2-4;
     for(const end of [-1,1]){
-     tube(center,9,midZ+end*reach,.11,6,steel);
+     // One shared pole length previously started at y=6 even on
+     // low halls and the open stockyard. Extend through their footprints
+     // to ground so the visible section always emerges from a structure.
+     tube(center,6,midZ+end*reach,.11,12,steel);
      tube(center,12,midZ+end*reach,.26,.38,gold);
     }
     const point=(t:number,y=0)=>[center,9.5+2.4*t*t+y,midZ+reach*t];
@@ -334,7 +355,9 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     sign(i===1?'B   SORTIERUNG':'C   RAFFINATION',X,7.05,Z+side*.96,7.22,1.33,side>0?0:Math.PI);
     if(i===2){
      const u=X+side*(span/2-.22);
-     block(u,5.77,Z,.68,3,.74,steel);
+     // These are structural supports, not optional decoration:
+     // retain them in the simplified renderer as well as the bridge.
+     block(u,5.77,Z,.68,3,.74,steel,true);
      for(let k=-1;k<=1;k++)block(X,7.91,Z+k*.48,span,.34,.34,k===0?gold:0xacc2cd);
     }
    }

@@ -179,8 +179,9 @@ for(const y of [.38,.86]){
  box(yardScene,17.40,y,10.94,13.1,.075,.085,0x5b6969);
  for(const z of [3.2,10.25])box(yardScene,23.95,y,z,.09,.075,1.44,0x5b6969);
 }
-box(yardScene,20.20,.038,6.72,4.92,.074,3.00,0x354758);
-for(const z of [5.21,8.22])box(yardScene,20.20,.088,z,4.92,.036,.073,0xe5b955);
+// The loading area is painted on the collision floor, not a raised shelf.
+box(yardScene,20.20,-.001,6.72,4.92,.006,3.00,0x354758).name='Ladezone Anlieferhof · Boden';
+for(const z of [5.21,8.22])box(yardScene,20.20,.006,z,4.92,.006,.073,0xe5b955);
 box(yardScene,JOB_BOARD.x,1.13,JOB_BOARD.z,1.06,.65,.16,0x42605a);
 box(yardScene,JOB_BOARD.x,.51,JOB_BOARD.z,.08,1.00,.08,0x4e5454);
 const arrivalArt=new T.Group();arrivalArt.name='Anlieferhof · Kenney';yardScene.add(arrivalArt);
@@ -197,10 +198,11 @@ for(const side of [-1,1]){
  }
 }
 // Run the paint over each matching floor height (concrete, pallet bay, concrete).
-laneDashes(arrivalArt,box,GATE_Z,[[10.81,17.52,0],[17.82,22.51,.075],[22.54,23.83,0]]);
-// Mark the pallet bay and the site information board without altering their hitboxes.
-for(const [x,z] of [[17.77,5.13],[17.76,8.33],[22.68,5.15],[22.68,8.35]] as const)
- arrival('cone',x,.08,z,.32,.5,.32,0,0xf39947);
+laneDashes(arrivalArt,box,GATE_Z,[[10.81,17.52,0],[17.82,22.51,.002],[22.54,23.83,0]]);
+// Loading-area corners use paint. Keep the decorative safety cones beyond
+// the side fence so even the expanded truck bed cannot pass through one.
+for(const [x,z] of [[17.77,1.60],[17.76,11.55],[22.68,1.60],[22.68,11.55]] as const)
+ arrival('cone',x,0,z,.32,.5,.32,0,0xf39947).name='Ladezone · Schutzkegel';
 arrival('screen-panel-flat',JOB_BOARD.x,1.45,JOB_BOARD.z-.035,.95,.43,.17,0,0x478a87);
 for(const [x,z] of [[12.05,1.03],[21.83,12.08]] as const){
  arrival('box-wide',x,0.02,z,1.08,.73,.8,.17,0xc18d5b);
@@ -224,11 +226,13 @@ box(depotScene,36,.82,2.24,24,.10,.09,0x4c585a);
 box(depotScene,29.5,.82,10.96,11,.10,.09,0x4c585a);
 box(depotScene,46.5,.82,10.96,3,.10,.09,0x4c585a);
 for(const z of [3.21,10.29])box(depotScene,DEPOT_LIMIT-.07,.82,z,.11,.10,1.49,0x4c585a);
-laneDashes(depotScene,box,GATE_Z,[[24.42,40.98,0],[41.22,46.95,.074]]);
-box(depotScene,44.2,.037,6.85,6.1,.074,5.05,0x68716a);
-for(const z of [4.35,9.35])box(depotScene,44.2,.08,z,6.10,.025,.095,0xf2c56d);
-box(depotScene,DEPOT_CONTROL.x,.43,DEPOT_CONTROL.z,.27,.86,.27,0x5f684d);
-box(depotScene,DEPOT_CONTROL.x,.86,DEPOT_CONTROL.z,.36,.11,.30,0xffc76d);
+laneDashes(depotScene,box,GATE_Z,[[24.42,40.98,0],[41.22,46.95,.002]]);
+box(depotScene,44.2,-.001,6.85,6.1,.006,5.05,0x68716a);
+for(const z of [4.35,9.35])box(depotScene,44.2,.006,z,6.10,.006,.095,0xf2c56d);
+// Keep the command console outside the vehicle's actual loading area.
+const DEPOT_PANEL={x:DEPOT_CONTROL.x,z:9.95};
+box(depotScene,DEPOT_PANEL.x,.43,DEPOT_PANEL.z,.27,.86,.27,0x5f684d);
+box(depotScene,DEPOT_PANEL.x,.86,DEPOT_PANEL.z,.36,.11,.30,0xffc76d);
 // Roof and facades are scenery. Keep supports behind the side fences and
 // leave the delivery pad, both gates and the original vehicle envelope clear.
 const depotArt=new T.Group();depotArt.name='Umschlaglager · Kenney';depotScene.add(depotArt);
@@ -270,7 +274,7 @@ for(const z of [4.57,9.13]){
 for(const x of [29.3,36.05,39.5])
  depotProp('indicator-special-arrow',x,.025,6.85,.84,.052,.57,Math.PI,0xd9a845).userData.shell=true;
 for(const z of [4.01,9.67])depotProp('structure-yellow-medium',47.78,.015,z,.31,2.07,.43,0,0xe7a24b);
-const depotControl=V(DEPOT_CONTROL.x,.86,DEPOT_CONTROL.z);let depotReady=0;
+const depotControl=V(DEPOT_CONTROL.x,.86,DEPOT_CONTROL.z),depotPanel=V(DEPOT_PANEL.x,.86,DEPOT_PANEL.z);let depotReady=0;
 const depotMachine=V(31.8,1.0,9.75), depotDock=V(31.8,0,7.20);
 const depotPress=new DepotPress<Scrap>(), depotPressModel=new T.Group();
 depotScene.add(depotPressModel);depotPressModel.position.copy(depotMachine).setY(0);
@@ -299,7 +303,7 @@ function truckBay(parent:T.Object3D,x:number,z:number,w:number,d:number,raised?:
  }
  return {group,stripes};
 }
-const yardBay=truckBay(yardScene,19.00,7.1,3.45,2.03,{minX:17.74,maxX:22.66,minZ:5.22,maxZ:8.22,top:.075});
+const yardBay=truckBay(yardScene,19.00,7.1,3.45,2.03,{minX:17.74,maxX:22.66,minZ:5.22,maxZ:8.22,top:.002});
 const pressBay=truckBay(depotPressModel,0,-2.55,3.75,2.26);pressBay.group.visible=!!save.depotPress;
 
 box(depotPressModel,0,.27,0,2.32,.54,1.60,0x455653);
@@ -337,13 +341,13 @@ const industryScene=new T.Group();scene.add(industryScene);
 const industryFloor=solid(60.55,-.2,7.66,25.13,.40,10.98,0x747e78);industryScene.add(industryFloor.mesh);
 const industryGate=solid(INDUSTRY_GATE_X,2.65,GATE_Z,.30,5.3,5.2,0x596155);
 depotScene.add(industryGate.mesh);gateSigns(depotScene,INDUSTRY_GATE_X,'INDUSTRIEHOF','UMSCHLAGLAGER');
-laneDashes(industryScene,box,GATE_Z,[[48.4,53.14,0],[53.37,57.85,.05]]);
+laneDashes(industryScene,box,GATE_Z,[[48.4,53.14,0],[53.37,57.85,.002]]);
 for(const z of [3.14,10.96])box(depotScene,INDUSTRY_GATE_X,2.65,z,.27,5.25,1.94,0x4b5957);
 for(const z of [2.23,13.09])box(industryScene,60.55,.79,z,24.86,.12,.13,0x4d5b56);
 for(const z of [2.23,13.09])for(let x=49;x<=73;x+=4)box(industryScene,x,.5,z,.14,1,.14,0x4d5b56);
 
-box(industryScene,STEEL_BAY.x,.035,STEEL_BAY.z,3,.07,3.2,0x637f56);
-for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ])box(industryScene,STEEL_BAY.x,.085,z,3,.025,.098,0xa6d28d);
+box(industryScene,STEEL_BAY.x,-.001,STEEL_BAY.z,3,.006,3.2,0x637f56);
+for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ])box(industryScene,STEEL_BAY.x,.007,z,3,.006,.098,0xa6d28d);
 const fiberLine=new ResidueLine<Scrap>(industryScene,box,'paper',FIBER_DOCK.x,FIBER_DOCK.z,0x4d789d);
 const plasticLine=new ResidueLine<Scrap>(industryScene,box,'plastic',PLASTIC_DOCK.x,PLASTIC_DOCK.z,0x5e894b);
 plaque(fiberLine.root,box,'PAPIER',0,.44,.724,.028);
@@ -357,8 +361,8 @@ box(industryScene,51.6,.56,10.85,.13,1.12,.14,0x4b5f57);
 box(industryScene,51.6,1.17,10.85,.20,.66,1.22,0x365854);
 for(const z of [10.54,10.85,11.16])box(industryScene,51.714,1.21,z,.027,.26,.20,0xc4b783);
 const industrialJobsAimed=()=>!!save.industry&&aimed(industrialJobs,2.75);
-box(industryScene,55.6,.025,6.85,4.65,.05,4.30,0x776c54);
-for(const z of [4.71,8.99])box(industryScene,55.6,.068,z,4.67,.024,.09,0xe5b968);
+box(industryScene,55.6,-.001,6.85,4.65,.006,4.30,0x776c54);
+for(const z of [4.71,8.99])box(industryScene,55.6,.006,z,4.67,.006,.09,0xe5b968);
 const carPressModel=new T.Group();industryScene.add(carPressModel);
 const carPanel=V(CAR_PANEL.x,1.05,CAR_PANEL.z);
 carPressModel.position.set(CAR_BAY.x,0,CAR_BAY.z);
@@ -404,9 +408,9 @@ const industryArt=new T.Group();industryArt.name='Industriehof · Markierungen';
 // Color the two work areas differently without drawing over either clear
 // lane. All lines are above the terrain and below any material/vehicle.
 for(const z of [STEEL_BAY.minZ,STEEL_BAY.maxZ]){
- box(industryArt,STEEL_BAY.x,.090,z,2.96,.014,.045,0x95dfba).userData.shell=true;
+ box(industryArt,STEEL_BAY.x,.012,z,2.96,.006,.045,0x95dfba).userData.shell=true;
 }
-box(industryArt,STEEL_BAY.minX,.081,STEEL_BAY.z,.081,.022,3.12,0x82cfab).userData.shell=true;
+box(industryArt,STEEL_BAY.minX,.007,STEEL_BAY.z,.081,.006,3.12,0x82cfab).userData.shell=true;
 for(const z of [CAR_BAY.z-1.65,CAR_BAY.z+1.65]){
  for(const x of [67.22,67.82,68.42,69.02])box(industryArt,x,.016,z,.36,.023,.105,0xf5ad4e).userData.shell=true;
 }
@@ -431,8 +435,8 @@ const bulkReceiving=V(BULK_RECEIVING.x,.095,BULK_RECEIVING.z);
 const bulkDecor=new T.Group(),bulkPad=new T.Group();industryScene.add(bulkDecor);depotScene.add(bulkPad);
 box(bulkDecor,SOFA_ORDER.x,.42,SOFA_ORDER.z,.20,.84,.23,0x566b63);
 box(bulkDecor,SOFA_ORDER.x,.91,SOFA_ORDER.z,.41,.20,.37,0xcaba73);
-box(bulkPad,BULK_RECEIVING.x,.035,BULK_RECEIVING.z,2.86,.072,1.68,0x607e66);
-for(const dx of [-1.40,1.40])box(bulkPad,BULK_RECEIVING.x+dx,.087,BULK_RECEIVING.z,.08,.024,1.71,0xb5c77f);
+box(bulkPad,BULK_RECEIVING.x,-.001,BULK_RECEIVING.z,2.86,.006,1.68,0x607e66);
+for(const dx of [-1.40,1.40])box(bulkPad,BULK_RECEIVING.x+dx,.006,BULK_RECEIVING.z,.08,.006,1.71,0xb5c77f);
 const miniPanel=V(MINI_PANEL.x,1.02,MINI_PANEL.z);
 box(industryScene,MINI_PANEL.x,.12,MINI_PANEL.z,1.24,.24,.80,0x535d54);
 box(industryScene,MINI_PANEL.x,.60,MINI_PANEL.z,.93,1.04,.56,0x46655e);
@@ -1024,13 +1028,14 @@ fixedNameplate(helperDesk,'HELFER',helperPanel.x,.91,helperPanel.z-.154,.54,.16,
 fixedNameplate(helperFeedMark,'ÜBERGABE',0,.019,.36,1.14,.24,0,true);
 fixedNameplate(yardScene,'AUFTRÄGE',JOB_BOARD.x,1.13,JOB_BOARD.z-.084,.98,.43,Math.PI);
 fixedNameplate(yardScene,'FAHRZEUG',fleetPanel.x,.92,fleetPanel.z-.079,.48,.18,Math.PI);
+fixedNameplate(depotScene,'LIEFERUNG',DEPOT_PANEL.x,.91,DEPOT_PANEL.z-.154,.36,.13,Math.PI);
 fixedNameplate(yardScene,'XL-LIEFERUNG',XL_PAD.x,1.19,XL_PAD.z-.150,.42,.13,Math.PI);
 fixedNameplate(industryScene,'LIEFERUNG',INDUSTRY_SUPPLY.x,1.02,INDUSTRY_SUPPLY.z+.229,.43,.15);
 fixedNameplate(industryScene,'AUFTRÄGE',51.725,1.43,10.85,1.05,.14,Math.PI/2);
 fixedNameplate(industryScene,'SORTIEREN',MINI_PANEL.x,1.24,MINI_PANEL.z+.299,.77,.25);
 fixedNameplate(bulkDecor,'SPERRGUT',SOFA_ORDER.x,.91,SOFA_ORDER.z+.19,.38,.15);
-fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,.073,STEEL_BAY.z,1.07,.40,0,true);
-fixedNameplate(bulkPad,'SPERRGUT',BULK_RECEIVING.x,.076,BULK_RECEIVING.z,1.24,.35,0,true);
+fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,.005,STEEL_BAY.z,1.07,.40,0,true);
+fixedNameplate(bulkPad,'SPERRGUT',BULK_RECEIVING.x,.005,BULK_RECEIVING.z,1.24,.35,0,true);
 const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
@@ -1069,6 +1074,7 @@ function fitObstacles(){
  if(save.helper){add(helperPanel.x,helperPanel.z,.6,.3,1);add(0,0,.61,.48,1.84,helper.root,false);}
  if(save.cart)add(0,0,1.11,1.48,.65,cart.root);
  if(save.utility)add(0,0,1.64,3.15,1.15,utility.model,false);
+ if(save.depot)add(DEPOT_PANEL.x,DEPOT_PANEL.z,.36,.30,.92);
  if(save.depotPress)add(depotMachine.x,depotMachine.z,2.35,1.55,.85);
  if(save.industry){
   for(const dock of [FIBER_DOCK,PLASTIC_DOCK])add(dock.x,dock.z,1.92,1.63,.8);
@@ -1274,7 +1280,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLINGHALLE · v100.7';
+q('gameTitle').textContent='RECYCLINGHALLE · v100.8';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
@@ -1777,6 +1783,27 @@ const depotClear=(x:number,z:number)=>!save.depotPress||Math.abs(x-depotMachine.
 const vanSpace=(x:number,z:number)=>obstacles.allows(x,z,.12,utility.model.position,utility.model)&&bulkPile.height(x,z)<.16&&yardInside(x,z,!!save.yard,.12,!!save.depot,!!save.industry)&&beltClear(x,z)&&depotClear(x,z)&&
  !((Math.abs(x)<1.29+save.size*.275&&Math.abs(z+6.2)<1.05+save.size*.18)||
  (Math.abs(x-PAPER_BIN.x)<.82&&Math.abs(z-PAPER_BIN.z)<.71));
+// Vehicle corner samples alone can miss a person against the middle of
+// the long XL tailgate. Check the actual rotated hull against the helper's
+// entire envelope, including the load held out in front.
+function helperVehicleGap(x:number,z:number,vehicleX:number,vehicleZ:number,heading:number){
+ const dx=x-vehicleX,dz=z-vehicleZ,c=Math.cos(heading),s=Math.sin(heading);
+ const lx=dx*c-dz*s,lz=dx*s+dz*c;
+ return Math.max(Math.abs(lx)-.94,-1.31-lz,lz-(utility.hasClawBed?1.98:1.31));
+}
+const helperMargin=()=>helper.cargo?.75:.45;
+function helperCanWalk(x:number,z:number){
+ const m=utility.model;
+ return !save.utility||helperVehicleGap(x,z,m.position.x,m.position.z,m.rotation.y)>=helperMargin();
+}
+function vehicleClearOfHelper(x:number,z:number,heading:number){
+ if(!save.helper||!helper.root.visible)return true;
+ const h=helper.root.position,m=utility.model;
+ const gap=helperVehicleGap(h.x,h.z,x,z,heading);
+ const previous=helperVehicleGap(h.x,h.z,m.position.x,m.position.z,m.rotation.y);
+ // Allow an older invalid overlap to separate, never to deepen.
+ return gap>=helperMargin()||gap>previous+1e-8;
+}
 let driveLook=0;
 const fleetAimed=()=>!!save.pickup&&aimed(fleetPanel,2.65);
 function swapFleet(){
@@ -1960,7 +1987,7 @@ const inYard=()=>stockIn(GATE_X+.28,DEPOT_GATE_X);
 const inDepot=()=>stockIn(DEPOT_GATE_X,INDUSTRY_GATE_X);
 const yardAimed=()=>!!save.yard&&aimed(yardControl,3.5);
 const xlAimed=()=>!!save.yard&&aimed(xlControl,2.6);
-const depotAimed=()=>!!save.depot&&aimed(depotControl,3.5);
+const depotAimed=()=>!!save.depot&&aimed(depotPanel,2.85);
 const jobAimed=()=>!!save.yard&&aimed(jobBoard,2.75);
 q('achievementBack').onclick=()=>closeGameplayDialog(achievementsMenu);
 q('quickClose').onclick=closeQuickMenu;
@@ -2617,7 +2644,7 @@ function checkBulkReceiving(){
 }
 const helperAimed=()=>!!save.helper&&aimed(helperPanel,2.65);
 const helperJobs=['Pause','Metall zum Sortierband','Karton zum Sortierband','Gemischte Lieferung'] as const;
-const helperLabels={paused:'Pausiert',seeking:'Sucht Teile',returning:'Läuft zum Anlieferplatz',carrying:'Unterwegs mit Ladung',blocked:'Wartet an der Übergabe',waiting:'Wartet auf Kleinteile'};
+const helperLabels={paused:'Pausiert',seeking:'Sucht Teile',returning:'Läuft zum Anlieferplatz',carrying:'Unterwegs mit Ladung',blocked:'Wartet an der Übergabe',waiting:'Wartet auf Kleinteile',obstructed:'Weg blockiert'};
 function openHelper(){
  if(!save.helper||!helperAimed()||held.length||mag.length)return;
  const heldTypes=helper.load.map(item=>item.material==='metal'?'Metall':'Karton');
@@ -4342,7 +4369,7 @@ function frame(t:number){
   movement.applyAxisAngle(V(0,1,0),yaw);const old=pos.clone();
   if(clawActive){updateClaw(dt,x,z);}
   else if(crane.working){updateIndustrial(dt,x,z);}
-  else if(utility.driving){utility.update(dt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
+  else if(utility.driving){utility.update(dt,-T.MathUtils.clamp(z,-1,1),T.MathUtils.clamp(x,-1,1),vanSpace,vehicleClearOfHelper);pos.copy(utility.model.position);yaw=utility.model.rotation.y+driveLook;}else{
   const step=(cart.pushing?2.75:sprint.active?(held.length?5.45:6.50):held.length||tabletHeld?3.25:4.0)*dt;
   const walkable=(x:number,z:number)=>yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)&&
    obstacles.allows(x,z,.245,pos,cart.pushing?cart.root:undefined);
@@ -4448,7 +4475,7 @@ function frame(t:number){
   if(save.helper){
    tryHelperSupply();
    const before=helper.load.length;
-   helper.update(dt,!!save.helperTask,pickForHelper,deliverForHelper,pos);
+   helper.update(dt,!!save.helperTask,pickForHelper,deliverForHelper,pos,helperCanWalk);
    if(before!==helper.load.length)persist();
   }
   if(save.belt)sorter.update(dt,s=>s.material==='paper'?depositPaper(s):deposit(s),()=>emit('tick_2',V(1.15,1,-8.68),.74,1.27));

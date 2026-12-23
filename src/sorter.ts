@@ -1,8 +1,13 @@
 import {indicator} from './machine-motion';
 import * as T from 'three';
+import {cargoBounds} from './cargo-layout';
 import type {Material} from './intake';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Cargo={material:Material,volume:number,mesh:T.Object3D};
+function trackOrientation(tangent:T.Vector3){
+ const along=tangent.clone().normalize(), across=along.clone().cross(new T.Vector3(0,1,0)).normalize(), up=across.clone().cross(along);
+ return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(along,up,across));
+}
 export const BELT_IN=new T.Vector3(4.56,.88,-8.68);
 // Straight outlet ends outside even the largest press casing. A separate,
 // adjustable transfer chute bridges the space to its rear opening.
@@ -32,12 +37,24 @@ export class Sorter<S extends Cargo>{
    for(let i=0;i+1<raw.length;i++){
     const a=new T.Vector3(...raw[i]),b=new T.Vector3(...raw[i+1]);
     const d=b.clone().sub(a),center=a.clone().lerp(b,.5);
-    const frame=new T.Group();frame.position.copy(center);frame.rotation.y=Math.atan2(-d.z,d.x);this.root.add(frame);
-    box(frame,0,-.15,0,Math.hypot(d.x,d.z)+.12,.12,.63,0x2d3439);
-    for(const z of [-.35,.35])box(frame,0,-.07,z,Math.hypot(d.x,d.z)+.12,.12,.054,color);
+    const frame=new T.Group();frame.position.copy(center);frame.quaternion.copy(trackOrientation(d));this.root.add(frame);
+    box(frame,0,-.15,0,d.length()+.12,.12,.63,0x2d3439);
+    for(const z of [-.35,.35])box(frame,0,-.07,z,d.length()+.12,.12,.054,color);
+    // Legs follow the actual floor-to-track height, not a single
+    // pedestal at the far end of a floating multi-metre conveyor.
+    if(d.length()>.85){
+     const direction=d.clone().setY(0).normalize(),normal=new T.Vector3(-direction.z,0,direction.x);
+     const count=Math.max(1,Math.ceil(d.length()/1.65));
+     for(let j=0;j<count;j++)for(const side of [-1,1]){
+      const p=a.clone().lerp(b,(j+.5)/count).addScaledVector(normal,side*.255);
+      const top=p.y-.155;
+      const post=box(this.root,p.x,top/2,p.z,.12,top,.12,color);post.name='Sortierband · Stütze';
+      box(this.root,p.x,.025,p.z,.24,.05,.24,0x344653);
+     }
+    }
     const n=Math.ceil(d.length()/.29);
     for(let j=0;j<n;j++){
-     const wheel=box(frame,(j/n-.5)*Math.hypot(d.x,d.z),-.081,0,.09,.08,.56,0x7f8992);this.rollers.push(wheel);
+     const wheel=box(frame,(j/n-.5)*d.length(),-.081,0,.09,.08,.56,0x7f8992);this.rollers.push(wheel);
     }
     out.add(new T.LineCurve3(a,b));
    }
@@ -87,10 +104,20 @@ export class Sorter<S extends Cargo>{
    const max=paper?4.35:2.55,turn=1.75;
    if(entry.t<turn&&entry.t+dt>=turn)click?.();
    if(entry.t<max){entry.t=Math.min(max,entry.t+dt);moving=true;}
-   const point=paper&&entry.t>turn?
-    this.outPaths.paper.getPointAt(Math.min(1,(entry.t-turn)/(max-turn))):
-    this.outPaths.metal.getPointAt(paper?Math.max(0,entry.t)/turn*(this.outPaths.metal.curves[0].getLength()/this.outPaths.metal.getLength()):Math.max(0,entry.t)/max);
-   entry.item.mesh.position.copy(point).add(new T.Vector3(0,.045+(entry.item.volume>=4?.26:0),0));
+   const track=paper&&entry.t>turn?this.outPaths.paper:this.outPaths.metal;
+   const common=this.outPaths.metal.curves[0].getLength()/this.outPaths.metal.getLength();
+   const u=entry.t<=turn?Math.max(0,entry.t)/turn*common:
+    paper?Math.min(1,(entry.t-turn)/(max-turn)):common+(1-common)*Math.min(1,(entry.t-turn)/(max-turn));
+   const point=track.getPointAt(u),tangent=track.getTangentAt(u);
+   // Align the longitudinal axis of the real item to the track. The old
+   // fixed centre height made paper hover and tall scrap sink into rollers.
+   const mesh=entry.item.mesh,bounds=cargoBounds(mesh),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+   const trackRotation=trackOrientation(tangent);
+   const turnItem=size.z>size.x?Math.PI/2:0;
+   mesh.quaternion.copy(trackRotation).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),turnItem));
+   mesh.scale.setScalar(1);
+   const support=new T.Vector3(0,-.041-bounds.min.y,0).applyQuaternion(trackRotation);
+   center.y=0;mesh.position.copy(point).add(support).sub(center.applyQuaternion(mesh.quaternion));
    if(entry.t>=max){
     if(accept(entry.item)){this.queue.splice(i,1);continue;}
     if(paper)paperWaiting++;else metalWaiting++;

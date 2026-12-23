@@ -39,7 +39,7 @@ export class MobileCrane<S>{
    box(this.carrier,side*.97,.44,0,.43,.72,2.81,0x182530);
    for(const dz of [-.96,0,.96]){
     const wheel=new T.Mesh(new T.CylinderGeometry(.43,.43,.5,12).rotateZ(Math.PI/2),new T.MeshLambertMaterial({color:0x24303a}));
-    wheel.position.set(side*.97,.44,dz);this.carrier.add(wheel);this.wheels.push(wheel);
+    wheel.position.set(side*.97,.43002,dz);this.carrier.add(wheel);this.wheels.push(wheel);
     box(wheel,side*.26,0,0,.06,.32,.32,paint);
    }
   }
