@@ -96,10 +96,10 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
   // Continuous markings on the feeder road, including the long approach to C.
   const length=east?roadVisual.w:roadVisual.d;
   for(const side of [-1,1]){
-   const offset=side*(span/2-.55);
-   block(roadVisual.x+roadVisual.w/2+(east?0:offset),.016,roadVisual.z+roadVisual.d/2+(east?offset:0),east?length:.2,.02,east?.2:length,s.paint,true);
+   const offset=side*(span/2-.45);
+   block(roadVisual.x+roadVisual.w/2+(east?0:offset),.016,roadVisual.z+roadVisual.d/2+(east?offset:0),east?length:.13,.02,east?.13:length,0xe4ded0,true);
   }
-  for(let n=1;n+.775<length;n+=3)block(roadVisual.x+(east?n:roadVisual.w/2),.018,roadVisual.z+(east?roadVisual.d/2:n),east?1.55:.13,.022,east?.13:1.55,cream,true);
+  for(let n=1;n+.775<length;n+=3)block(roadVisual.x+(east?n:roadVisual.w/2),.018,roadVisual.z+(east?roadVisual.d/2:n),east?1.55:.13,.022,east?.13:1.55,0xe4ded0,true);
   for(const e of edges){
    const horizontal=e.w>e.d;
    for(let t=1.5;t<Math.max(e.w,e.d);t+=4){

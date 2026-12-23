@@ -117,7 +117,7 @@ export class SimpleRenderer {
    const material=(obj.userData.fallbackMaterial??obj.material) as T.MeshLambertMaterial;
    const base=material.color??new T.Color('#91a09f');
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
-   const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.shell?0:1);
+   const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.floorPaint?.55:obj.userData.shell?0:1);
    const intensity=obj.userData.emissiveFixture?1:illumination;
    if(realCanvas&&obj.userData.stableFaces&&box.index){
     // Stable box fragments contain explicit four-vertex rectangles.

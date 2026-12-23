@@ -66,7 +66,7 @@ type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:n
 export function laneDashes(parent:T.Object3D,box:Box,z:number,sections:readonly (readonly [number,number,number])[]){
  for(const [from,to,surface] of sections){
   for(let x=from+.72;x+.55<=to;x+=2.44){
-   const mark=box(parent,x,surface+.012,z,1.13,.008,.135,0xe9be71);
+   const mark=box(parent,x,surface+.012,z,1.13,.008,.135,0xe4ded0);
    mark.name='Markierung Fahrweg';
   }
  }

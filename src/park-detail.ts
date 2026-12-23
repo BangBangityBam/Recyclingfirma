@@ -20,11 +20,77 @@ export function details(parent:T.Object3D,box:Box,name:string,x:number,z:number,
  group.userData.staticDetailDistance=180;return group;
 }
 export type BuildingForm='office'|'research'|'fleet'|'logistics'|'production'|'residential'|'market'|'farm'|'workshop';
+type DetailPart=(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>void;
+// Flat industrial roofs follow the plan image's visible metal roof bays,
+// long glazed daylight bands and distinct office utility roofs. Their
+// deck is recessed into the original roof slab so even the tallest rim
+// and skylight stay within the already-existing physical building height.
+const roofStyles:Record<string,{base:number,panels:[number,number],frame:number,glass:number,kind:string}>={
+ office:{base:0x647681,panels:[0x78878e,0x6d7e87],frame:0x51626c,glass:0x4d839a,kind:'carefully arranged office HVAC'},
+ research:{base:0x657783,panels:[0x7c8990,0x71818a],frame:0x405662,glass:0x315b7c,kind:'research rooftop panels'},
+ fleet:{base:0x536773,panels:[0x718089,0x657984],frame:0x3e5867,glass:0x82a6b3,kind:'garage roof lights'},
+ logistics:{base:0x66737a,panels:[0x839197,0x74838a],frame:0x445861,glass:0x88aab3,kind:'warehouse daylight ribbons'},
+ production:{base:0x5c6d77,panels:[0x788990,0x6d7d85],frame:0x4c606c,glass:0x81a7b4,kind:'industrial skylight bands'},
+ market:{base:0x677783,panels:[0x899699,0x78898c],frame:0x53646d,glass:0x5f8a98,kind:'market ventilation'},
+ workshop:{base:0x576c76,panels:[0x76868d,0x667a83],frame:0x405662,glass:0x82a8b2,kind:'workshop roof lights'}
+};
+function flatRoofDetails(p:DetailPart,w:number,d:number,h:number,form:BuildingForm){
+ const style=roofStyles[form];if(!style)return;
+ // Four independent parapet strips, joined at their ends, with no
+ // overlapping horizontal caps or surface coplanarity.
+ const rim=.23;
+ for(const sign of [-1,1]){
+  p(0,h-.092,sign*(d/2-rim/2),w-.12,.184,rim,style.frame);
+  p(sign*(w/2-rim/2),h-.092,0,rim,.184,d-2*rim-.12,style.frame);
+ }
+ // Each panel occupies its own bay; the gaps expose the recessed deck
+ // as real standing seams rather than a second overlapping roof plane.
+ const X=w-1.30,Z=d-1.26,col=Math.min(8,Math.max(3,Math.floor(w/5))),row=3,cw=X/col,rd=Z/row;
+ for(let j=0;j<row;j++)for(let k=0;k<col;k++){
+  const x=-X/2+(k+.5)*cw,z=-Z/2+(j+.5)*rd;
+  p(x,h-.146,z,cw-.09,.074,rd-.11,style.panels[(k+j)%2]);
+ }
+ const vent=(x:number,z:number,ww:number,dd:number)=>{
+  // Distinct silver housing and charcoal louver slots, fully contained
+  // in an angular equipment cassette. This is roof art, not a new machine.
+  p(x,h-.090,z,ww,.12,dd,style.frame);
+  p(x,h-.043,z,ww-.10,.052,dd-.11,palette.steel);
+  for(let k=-1;k<=1;k++)p(x+k*ww*.24,h-.010,z,.11,.02,dd*.70,palette.dark);
+ };
+ if(form==='office'||form==='market'){
+  const ww=Math.min(2.8,w*.23),dd=Math.min(2.2,d*.24);
+  for(const side of [-1,1])vent(w*.22*side,d*.18,ww,dd);
+  // Group the utility access strips toward the rear instead of uniformly
+  // spamming rooftop detail on drinking/parking space.
+  p(0,h-.068,-d*.23,Math.min(w*.34,4),.105,Math.min(d*.19,1.5),style.frame);
+  p(0,h-.024,-d*.23,Math.min(w*.30,3.82),.04,Math.min(d*.15,1.30),palette.steel);
+ }else if(form==='research'){
+  // Two rows of dark glazed roof collectors and a visible service lane.
+  const cellW=Math.min(3.2,w*.16),cellD=Math.min(2.4,d*.19),columns=w>=24?5:3;
+  for(const z of [-d*.19,d*.19])for(let i=0;i<columns;i++){
+   const x=(i-(columns-1)/2)*(cellW+.36);
+   p(x,h-.073,z,cellW,.114,cellD,style.frame);
+   p(x,h-.018,z,cellW-.12,.03,cellD-.12,style.glass);
+  }
+  vent(0,0,Math.min(2.3,w*.17),Math.min(1.6,d*.11));
+ }else{
+  // Long skylights have alternating sills and individual dark mullions,
+  // matching the industrial plan without changing a roof's silhouette.
+  const length=Math.min(w*.74,w-2),width=Math.min(1.38,d*.17),n=Math.max(2,Math.min(5,Math.floor(length/4))),span=length/n;
+  for(const z of [-d*.22,d*.22]){
+   p(0,h-.076,z,length,.12,width,style.frame);
+   for(let i=0;i<n;i++)p(-length/2+(i+.5)*span,h-.024,z,span-.12,.042,width-.14,style.glass);
+  }
+  const ww=Math.min(2.7,w*.15),dd=Math.min(1.8,d*.17);
+  for(const side of [-1,1])vent(side*w*.32,0,ww,dd);
+ }
+}
 export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:number;h:number;d:number},form:BuildingForm,color:number,webgl:boolean,front=1){
  const {x,z,w,h,d}=b,office=form==='office'||form==='research'||form==='residential',retail=form==='market',farm=form==='farm';
  // Walls are inset 6 cm and trim occupies the original physical volume.
  const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;
- const roof=box(root,x,h-.12,z,w,.24,d,form==='residential'||farm?0x775b49:0x354d5b);roof.name='Dach · '+form;
+ const style=roofStyles[form];
+ const roof=box(root,x,h-(style ? .25 : .12),z,w,style ? .14 : .24,d,style?.base??0x775b49);roof.name='Dach · '+form;
  const g=details(root,box,'Fassade · '+form,x,z,webgl,p=>{
   const f=(dx:number,y:number,w:number,h:number,c:number,layer=0)=>p(dx,y,front*(d/2-.052+layer*.013),w,h,.012,c);
   const s=(side:number,dz:number,y:number,w:number,h:number,c:number,layer=0)=>p(side*(b.w/2-.052+layer*.013),y,dz,.012,h,w,c);
@@ -55,8 +121,8 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
     s(side,dz,y,.055,office?1.07:.65,palette.rail,3);
    }
   }
-  // Small roof service fixtures, all below the original roof tolerance.
-  for(const dx of [-w*.29,w*.29]){p(dx,h+.04,0,Math.min(4.2,w*.23),.08,Math.min(3.6,d*.24),palette.steel);p(dx,h+.13,0,Math.min(3.8,w*.20),.12,Math.min(3.1,d*.20),palette.dark);}
+  // Roofs are recognisably different across the seven flat-roof forms.
+  flatRoofDetails(p,w,d,h,form);
   if(office||retail){
    const count=w>20?5:3,cell=w/(count+1),ww=Math.min(cell*.80,5.3);
    for(let k=0;k<count;k++){
@@ -74,6 +140,10 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
    f(0,1.08,2.4,2.12,palette.dark,2);f(0,1.15,2.06,1.85,0x496b77,3);f(0,1.15,.08,1.85,palette.steel,4);
    f(.23,1.02,.09,.30,palette.light,4);f(-.23,1.02,.09,.30,palette.light,4);
    if(retail)f(0,h-.92,w*.78,.55,0xe9b353,2);
+   else if(form==='office'||form==='research'){
+    // Horizontal coloured fascia, with breaks for the recessed piers.
+    for(const side of [-1,1])f(side*w*.27,h-.91,w*.40,.32,form==='research'?0x4b8299:0x75929e,2);
+   }
   }else{
    const count=w>20?3:1,cell=w/(count+1),doorWidth=Math.min(6.1,cell*.69),doorHeight=Math.min(3.85,h*.66);
    for(let k=0;k<count;k++){
@@ -86,6 +156,9 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
     for(const side of [-1,1]){f(dx+side*(doorWidth/2+.13),.8,.12,1.35,palette.amber,3);f(dx+side*(doorWidth/2+.19),doorHeight+.44,.24,.17,palette.light,3);}
    }
    if(h>5.0){for(let k=-2;k<=2;k++){const dx=k*w*.16;f(dx,h*.72,w*.13,.95,palette.dark,1);f(dx,h*.72,w*.13-.15,.72,palette.glass,2);f(dx,h*.72,.06,.72,palette.rail,3);}}
+   // Loading doors and coloured fascia show the separate use of each hall.
+   const fascia=form==='fleet'?0x547f9b:form==='logistics'?0x82939a:form==='workshop'?0xa98451:0x668a91;
+   for(const side of [-1,1])f(side*w*.26,Math.max(1.0,h-.91),w*.35,.34,fascia,2);
    // Distinct structural trim, not an identical colored cube.
    for(const dx of [-w*.43,w*.43]){f(dx,h*.48,.22,h-.92,palette.rail,1);f(dx,.62,.32,.75,palette.concrete,2);}
   }
@@ -93,7 +166,7 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
   p(-w*.29,1.16,-front*(d/2-.035),1.15,2.22,.036,palette.dark);
   for(const dx of [-w*.25,w*.25])p(dx,h*.68,-front*(d/2-.035),w*.22,.85,.036,palette.glass);
  });
- g.name='Fassade · '+form;return g;
+ g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';return g;
 }
 const rollerGeo=/* @__PURE__ */ new T.CylinderGeometry(.5,.5,1,12);
 const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});
@@ -104,6 +177,36 @@ export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:
  if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
  else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
 }
+// Distinct service-panel shapes echo the individual processes, not
+// just a recolour of one press. These are fixed low panels on the chassis:
+// no part extends into moving material/head travel above the conveyor.
+const serviceColors:Record<string,number>={glass:0x73b4be,electronics:0x6d9e9d,rubble:0xe2b25c,tires:0x829495,hazardous:0xf2ca65,bio:0x8db96f,wood:0xc59b64,plastic:0x70ab9f,sorting:0x6eacb3};
+function machineServiceFace(p:DetailPart,side:number,d:number,kind:string,stage:number){
+ const depth=.03,z=side*(d/2-depth/2),accent=serviceColors[kind]??[0x80aab5,0xceb06f,0x82a29a,0xb496bc][stage%4];
+ const mark=(x:number,y:number,w:number,h:number,c:number)=>p(x,y,z,w,h,depth,c);
+ // Each process has a recognizable pattern and physical inserts in its
+ // low centre maintenance opening: inspection windows, filters or guards.
+ if(kind==='glass'){
+  for(const x of [-.59,0,.59])mark(x,.53,.40,.35,accent);
+  // Small separated horizontal bottom guard below all three windows.
+  mark(0,.28,1.60,.075,palette.steel);
+ }else if(kind==='electronics'||kind==='sorting'){
+  for(let k=0;k<5;k++){const x=(k-2)*.32;mark(x,.63,.23,.105,accent);mark(x,.36,.19,.15,k===stage%5?palette.amber:0x637d89);}
+  mark(0,.49,1.69,.07,palette.steel);
+ }else if(kind==='rubble'||kind==='hazardous'){
+  for(let k=0;k<5;k++){const x=(k-2)*.30;mark(x,.61,.19,.23,k%2?palette.steel:accent);mark(x+.10,.31,.19,.17,k%2?accent:palette.steel);}
+ }else if(kind==='bio'||kind==='plastic'){
+  // Three prominent removable filter cartridges with clamps.
+  for(const x of [-.59,0,.59]){mark(x,.49,.35,.44,accent);mark(x,.76,.43,.055,palette.steel);}
+ }else if(kind==='wood'||kind==='tires'){
+  for(let k=0;k<6;k++)mark((k-2.5)*.27,.51,.14,.46,k%2?palette.steel:accent);
+  mark(0,.24,1.55,.055,palette.amber);
+ }else{
+  // The four original production recipes receive individual stage strips.
+  mark(-.42,.58,.70,.20,accent);mark(-.42,.33,.64,.14,palette.steel);
+  for(let k=0;k<3;k++)mark(.52,.31+k*.17,.40,.095,k<=stage%3?accent:palette.steel);
+ }
+}
 export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:number;d:number;h?:number},kind:string,stage:number,webgl:boolean){
  // Structural service panels occupy only the existing chassis and guards.
  const color=({glass:0x448bad,electronics:0x718a9e,rubble:0xc28b45,tires:0x5b777b,hazardous:0xc39b40,bio:0x678b5c,wood:0xba884b,plastic:0x428a78,sorting:0x438f8d,production:0x3b7f98} as Record<string,number>)[kind]??0x597b87;
@@ -111,7 +214,12 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
   const w=m.w,d=m.d;
   for(const side of [-1,1]){
    const z=side*(d/2-.065);
-   p(0,.49,z,w-.24,.73,.115,color);
+   // Split the wide apron into two removable covers and a dark middle
+   // service recess. Panels never overrun the chassis.
+   const serviceWidth=2.06,cover=(w-.24-serviceWidth)/2;
+   for(const dx of [-1,1])p(dx*(serviceWidth/2+cover/2),.49,z,cover,.73,.105,color);
+   p(0,.49,z,serviceWidth,.73,.105,palette.dark);
+   machineServiceFace(p,side,d,kind,stage);
    for(const dx of [-w*.38,w*.38]){p(dx,.46,z+side*.018,.62,.46,.08,palette.dark);for(let k=0;k<4;k++)p(dx,.32+k*.09,z+side*.052,.45,.035,.018,palette.steel);}
    for(const dx of [-w*.22,w*.22]){p(dx,.49,z+side*.035,.42,.42,.052,palette.rail);p(dx,.49,z+side*.064,.11,.20,.018,palette.light);}
    // Non-overlapping bolted guard end caps. The centre feed remains open.

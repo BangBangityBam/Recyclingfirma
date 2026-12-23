@@ -13,24 +13,24 @@ export function streetGaps(r:Rect,adjacent:readonly Rect[],extra:readonly Rect[]
  const horizontal=r.w>r.d,from=horizontal?r.x:r.z,to=from+(horizontal?r.w:r.d);
  const low=horizontal?r.z:r.x,high=low+(horizontal?r.d:r.w);
  const negative:Gap[]=[],positive:Gap[]=[],center:Gap[]=[];
- for(const a of [...adjacent,...extra]){
+ for(const [a,through] of [...adjacent.map(a=>[a,true] as const),...extra.map(a=>[a,false] as const)]){
   if(a===r)continue;
   const u=horizontal?a.x:a.z,v=u+(horizontal?a.w:a.d);
   const lo=horizontal?a.z:a.x,hi=lo+(horizontal?a.d:a.w);
   if(v<=from+EPS||u>=to-EPS)continue;
   const gap:Gap=[Math.max(from,u-.32),Math.min(to,v+.32)];
-  if(hi>=low-EPS&&lo<low-EPS){negative.push(gap);center.push(gap);}
-  if(lo<=high+EPS&&hi>high+EPS){positive.push(gap);center.push(gap);}
+  if(hi>=low-EPS&&lo<low-EPS){negative.push(gap);if(through)center.push(gap);}
+  if(lo<=high+EPS&&hi>high+EPS){positive.push(gap);if(through)center.push(gap);}
  }
  return {negative,positive,center};
 }
-export function streetPaint(r:Rect,gaps:StreetGaps):StreetMark[]{
+export function streetPaint(r:Rect,gaps:StreetGaps,endInset=.1):StreetMark[]{
  const h=r.w>r.d,from=h?r.x:r.z,len=h?r.w:r.d,to=from+len,across=h?r.z:r.x,width=h?r.d:r.w;
  const marks:StreetMark[]=[];
  const add=(a:number,b:number,c:number,w:number,color:number)=>{if(b-a>.015)marks.push(h?{x:a,z:c-w/2,w:b-a,d:w,color}:{x:c-w/2,z:a,w,d:b-a,color});};
  // A continuous smooth edge with a real gap only at a branching road.
  for(const [side,g] of [[-1,gaps.negative],[1,gaps.positive]] as const)
-  for(const [a,b] of splitMarking(from+.1,to-.1,g))add(a,b,across+width/2+side*(width/2-.45),.14,WHITE);
+  for(const [a,b] of splitMarking(from+endInset,to-endInset,g))add(a,b,across+width/2+side*(width/2-.45),.14,WHITE);
  // Clip rather than drawing partial dashes into intersection rectangles.
  for(const [a,b] of splitMarking(from+1,to-1,gaps.center))
   for(let u=a+2;u+3<=b;u+=9)add(u,u+3,across+width/2,.14,WHITE);

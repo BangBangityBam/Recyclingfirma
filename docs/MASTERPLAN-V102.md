@@ -214,3 +214,6 @@ Fünf abgestimmte Verbesserungen: sichtbare Produktverdichtung und tatsächliche
 
 ### V102.30 – Straßenoberflächen, Baumstandorte und Flackerfehler
 Die bisherigen Fahr-/Kollisionsflächen bleiben unverändert. Ein einziges durchgehendes Gelände, synchronisierte Fahrbahnmarkierungen mit Abzweig-Aussparungen, die verbreiterte C-Ausfahrt sowie Kiesbankette und geerdete, von Fahrflächen getrennte Baumgruppen ersetzen die problematischen Außenflächen. Statische gleichliegende Boxflächen werden bereinigt; dynamische Mechanik bleibt unverändert.
+
+### V102.31 – Klarere Referenzplan-Straßen und industrielle Gebäude
+Die drei Ursprungshöfe erhalten ein geschlossenes, gut lesbares Straßennetz mit angemessenen weißen Markierungen, abgerundeten Außenlinien, echten Tor- und Ladezufahrten. Die 21 Industriepark-Grundstücke erhalten die Grundstücksgliederung, Grün- und Fußgängerstreifen und strukturierten Industrie-Dächer der Referenz, ohne die erprobte Positionierung und Routen zu ändern. Individuellere Anlagenfronten bleiben innerhalb der bestehenden Kollisions- und Bewegungsgrenzen.

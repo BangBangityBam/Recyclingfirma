@@ -1,3 +1,4 @@
+global.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})};
 const assert=require('node:assert/strict'),esbuild=require('esbuild');
 const source=esbuild.buildSync({stdin:{contents:`export * from './empire-campus';export * from './customer-world';export * from './park-detail';export * as T from 'three';`,resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text;
 const mod={exports:{}};new Function('module','require',source)(mod,require);

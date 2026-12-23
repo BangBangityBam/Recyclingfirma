@@ -1,3 +1,4 @@
+global.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})};
 const assert=require('node:assert/strict'),esbuild=require('esbuild');
 const src=esbuild.buildSync({stdin:{contents:`export * from './empire-campus';export * from './park-plants';export * as T from 'three';`,resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text;const mod={exports:{}};new Function('module','require',src)(mod,require);const A=mod.exports,{T}=A;
 const root=new T.Group(),cube=new T.BoxGeometry(1,1,1),box=(p,x,y,z,w,h,d,c)=>{const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.scale.set(w,h,d);p.add(m);return m;};

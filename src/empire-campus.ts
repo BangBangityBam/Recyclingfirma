@@ -1,4 +1,5 @@
-import {streetGaps,streetPaint,streetPaintMesh,streetShoulders} from './street-finish';
+import {streetGaps,streetPaint,streetPaintMesh,streetShoulders,type StreetMark} from './street-finish';
+import {parkLotPaint,parkLotSurface} from './park-lot-finish';
 import {TERRAIN} from './landscape';
 // V102: one authoritative site plan. Geometry, road access and overview use
 // the same coordinates; future departments occupy plots, not random props.
@@ -114,28 +115,43 @@ export function parkBlocked(x:number,z:number,margin:number){
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
 type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,yaw:number,flat?:boolean)=>void;
+// The planting and access rectangles refer to the actual plot frontage
+// (south), not the rear walls. Private driveways only break the adjacent
+// edge line; junctions break the centreline too.
+export const parkDriveways=()=>PARK_PLOTS.map(p=>{const w=p.status==='parking'?p.lot.w-5:18;return {x:p.entry.x-w/2,z:p.lot.z+p.lot.d-3,w,d:3};});
+export function parkRoadPaint(r:Rect):StreetMark[]{
+ const marks=streetPaint(r,streetGaps(r,PARK_ROADS,parkDriveways()),0);
+ const left=PARK.x-half+.45,right=roadX(PARK.cols)+half-.45,top=roadZ(0)-half+.45,bottom=roadZ(PARK.rows)+half-.45,stroke=.14;
+ if(r.w>r.d){
+  // Continue the exterior perimeter line through all edge intersections.
+  // Interior lanes stay blank at crosses instead of meeting offset stubs.
+  for(const m of marks)if((Math.abs(m.z+stroke/2-top)<.001||Math.abs(m.z+stroke/2-bottom)<.001)&&m.d===stroke){
+   const a=Math.max(m.x,left),b=Math.min(m.x+m.w,right);m.x=a;m.w=Math.max(0,b-a);
+  }
+  for(const X of [left,right]){
+   const a=Math.max(r.z,top+stroke/2),b=Math.min(r.z+r.d,bottom-stroke/2);
+   if(b>a)marks.push({x:X-stroke/2,z:a,w:stroke,d:b-a,color:0xd8d7cb});
+  }
+ }
+ return marks.filter(m=>m.w>.01&&m.d>.01);
+}
 export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,webgl=false){
  root.name='Industriepark · Masterplan';parkMotion.length=0;
  const slab=(r:Rect,c:number)=>{const m=solid(r.x+r.w/2,-.20,r.z+r.d/2,r.w,.4,r.d,c).mesh;root.add(m);m.userData.shell=true;};
  // One continuous landscape is rendered globally below these slabs.
  for(const r of PARK_ROADS){
   slab(r,0x4d595e);
-  const driveways=PARK_PLOTS.map(p=>({x:p.entry.x-5,z:p.lot.z,w:10,d:p.lot.d}));
-  const gaps=streetGaps(r,PARK_ROADS,driveways);
-  streetPaintMesh(root,r,streetPaint(r,gaps),webgl,'Industriepark · Fahrbahnmarkierungen');
+  streetPaintMesh(root,r,parkRoadPaint(r),webgl,'Industriepark · Fahrbahnmarkierungen');
   streetShoulders(root,r,streetGaps(r,PARK_ROADS,PARK_PLOTS.map(p=>p.lot)),TERRAIN.top,webgl);
  }
  const categoryColor:Record<string,number>={'Verwaltung':0x56788c,'Service':0x617d72,'Logistik':0x977942,'Verarbeitung':0x587c82,'Produktion':0x736687};
  for(const p of PARK_PLOTS){
   const {lot,apron,building:b,entry}=p;
   slab(lot,0xa3aaa4);
-  // Aprons and walk lanes are flush paint, not raised steps.
-  box(root,apron.x+apron.w/2,.004,apron.z+apron.d/2,apron.w,.006,apron.d,0x909b99).userData.shell=true;
-  box(root,p.walk.x+p.walk.w/2,.004,p.walk.z+p.walk.d/2,p.walk.w,.006,p.walk.d,0xc6c9bb).userData.shell=true;
+  parkLotSurface(root,p,parkLotPaint(p,p.status==='parking'?PARK_FLEET_SLOTS:[]),webgl);
   const color=categoryColor[p.category];
   if(p.status==='parking'){
    sign(root,'04 · FAHRZEUGPARKPLATZ',entry.x,.024,b.z+2,24,1.45,0,true);
-   for(const slot of PARK_FLEET_SLOTS){for(const side of [-1,1])box(root,slot.x+side*4,.008,slot.z,.10,.012,10,0xd6c486);box(root,slot.x,.008,slot.z-5,8,.012,.10,0xd6c486);}
   }else if(p.status!=='reserved'){
    const x=b.x+b.w/2,z=b.z+b.d/2,h=p.status==='office'?5.5:8.5;
    const form:BuildingForm=p.status==='office'?'office':p.status==='research'?'research':p.status==='fleet'?'fleet':p.category==='Logistik'?'logistics':'production';
@@ -151,16 +167,6 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    }
    sign(root,String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase()+' · RESERVIERT',entry.x,.024,entry.z,24,1.45,0,true);
   }
-  // Remove the old full-apron parking stripes that led nowhere. Subtle
-  // concrete joints in four side service strips leave the real marked bays
-  // and loading routes completely unchanged.
-  if(p.status!=='parking')details(root,box,'Beton · Fugen und Randstreifen',entry.x,apron.z+apron.d/2,webgl,part=>{
-   const z0=apron.d/2;
-   for(const side of [-1,1]){
-    for(const x of [17.8,23.8])part(side*x,.009,0,.075,.012,apron.d-2,0x798886);
-    for(let z=-z0+5;z<z0-1;z+=6)part(side*20.8,.009,z,6,.012,.08,0x798886);
-   }
-  });
 
  }
  // Visible production equipment on each active hall's service apron.
@@ -197,7 +203,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.
  for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME'],[PARK_WRECK_BAY,'12 · ALTFAHRZEUGE'],[PARK_WOOD_BAY,'14 · SPERRGUT'],...[8,10,19,20,21].map(i=>[STOCK_BAYS[i],i+' · LAGERFRACHT'] as const),...plantMaterials.map(m=>[PARK_PLANTS[m].bay,PLANTS[m].plot+' · '+PLANTS[m].input.toUpperCase()] as const)] as const){
-  box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.shell=true;
+  box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.floorPaint=true;
   for(const side of [-1,1]){box(root,bay.x+side*bay.w/2,.025,bay.z,.14,.013,bay.d,0xdcc370);box(root,bay.x,.025,bay.z+side*bay.d/2,bay.w,.013,.14,0xdcc370);}
   sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
  }
@@ -380,7 +386,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  parkResearchMotion=(owned,active,progress)=>{researchLamps.forEach((v,i)=>v.visible=!!(owned&(1<<i))||i===active);meter.visible=active>=0;meter.scale.x=Math.max(.001,progress);meter.position.x=rb.x-2.1+2.1*progress;};
  parkResearchMotion(0,-1,0);
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
- box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.shell=true;
+ box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.floorPaint=true;
  for(const side of [-1,1]){box(root,sb.x+side*sb.w/2,.025,sb.z,.14,.013,sb.d,0xd58b51);box(root,sb.x,.025,sb.z+side*sb.d/2,sb.w,.013,.14,0xd58b51);}
  sign(root,'03 · TANKEN / WARTUNG',sb.x,.037,sb.z+5,12,1.4,0,true);
  box(root,pump.x,pump.h/2,pump.z,pump.w,pump.h,pump.d,0x4d696c);
@@ -394,11 +400,11 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(root,pump.x+.19,1.02,pump.z+.292,.13,.26,.08,0x273d44);
  sign(root,'KRAFTSTOFF',pump.x,1.96,pump.z+.344,.72,.19,0);
  const pad=PARK_VEHICLE_PAD;
- box(root,pad.x,.017,pad.z,pad.w,.010,pad.d,0x485c60).userData.shell=true;
+ box(root,pad.x,.017,pad.z,pad.w,.010,pad.d,0x485c60).userData.floorPaint=true;
  for(const side of [-1,1]){box(root,pad.x+side*pad.w/2,.025,pad.z,.14,.013,pad.d,0x77c2b5);box(root,pad.x,.025,pad.z+side*pad.d/2,pad.w,.013,.14,0x77c2b5);}
  sign(root,'FAHRZEUGWECHSEL',pad.x,.037,pad.z+5,10,1.4,0,true);
  const d=PARK_DROP;
- box(root,d.x,.017,d.z,d.w,.010,d.d,0x45595e).userData.shell=true;
+ box(root,d.x,.017,d.z,d.w,.010,d.d,0x45595e).userData.floorPaint=true;
  for(const side of [-1,1]){box(root,d.x+side*d.w/2,.025,d.z,.14,.013,d.d,0xe7c87c);box(root,d.x,.025,d.z+side*d.d/2,d.w,.013,.14,0xe7c87c);}
  sign(root,'WAAGE / ANLIEFERUNG',d.x,.037,d.z+5,10,1.4,0,true);
  // Street portal: signs face approaching drivers, with supports outside
@@ -411,17 +417,19 @@ export function renderEmpirePlan(container:HTMLElement,player:Point,route?:Trans
  const title=document.createElement('strong');title.textContent='Industriepark · Ausbauplan (21 Grundstücke)';
  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=550;canvas.style.width='100%';canvas.style.height='auto';
  const g=canvas.getContext('2d')!;
- g.fillStyle='#22353a';g.fillRect(0,0,1000,550);
+ g.fillStyle='#526e56';g.fillRect(0,0,1000,550);
  const scale=1.76,offsetX=54,offsetZ=30;
  const X=(x:number)=>offsetX+(x-PARK.x)*scale,Z=(z:number)=>offsetZ+(z-PARK.z)*scale;
  const rect=(r:Rect,c:string)=>{g.fillStyle=c;g.fillRect(X(r.x),Z(r.z),r.w*scale,r.d*scale);};
- for(const r of PARK_ROADS)if(r.z<-220)rect(r,'#75858a');
+ for(const r of PARK_ROADS)if(r.z<-220){rect(r,'#59666b');for(const m of parkRoadPaint(r))rect(m,'#dedbd0');}
  for(const p of PARK_PLOTS){
-  rect(p.lot,'#a1aaa4');rect(p.apron,'#8f9b95');
+  for(const m of parkLotPaint(p,p.status==='parking'?PARK_FLEET_SLOTS:[]))rect(m,'#'+m.color.toString(16).padStart(6,'0'));
   if(p.status==='parking'){
    for(const slot of PARK_FLEET_SLOTS)rect({x:slot.x-4,z:slot.z-5,w:8,d:10},'#3e7583');
   }else rect(p.building,p.status==='reserved'?'#657570':'#3e7583');
-  g.fillStyle='#fff';g.font='bold 25px sans-serif';g.textAlign='center';g.fillText(String(p.id),X(p.entry.x),Z(p.building.z+15));
+  const lx=X(p.entry.x),lz=Z(p.building.z+15);
+  g.fillStyle='#c3cac0';g.fillRect(lx-17,lz-23,34,28);g.fillStyle='#263a42';g.fillRect(lx-15,lz-21,30,24);
+  g.fillStyle='#fff';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText(String(p.id),lx,lz-2);
  }
  if(stockPlan){const aPlot=stockSourcePlot(stockPlan),bPlot=stockTargetPlot(stockPlan),a=STOCK_BAYS[aPlot],b=STOCK_BAYS[bPlot];const az=roadZ(Math.ceil(aPlot/PARK.cols)),bz=roadZ(Math.ceil(bPlot/PARK.cols)),cross=roadX(5);g.strokeStyle='#ffd36a';g.lineWidth=4;g.beginPath();g.moveTo(X(a.x),Z(a.z));g.lineTo(X(a.x),Z(az));if(az!==bz){g.lineTo(X(cross),Z(az));g.lineTo(X(cross),Z(bz));}g.lineTo(X(b.x),Z(bz));g.lineTo(X(b.x),Z(b.z));g.stroke();for(const p of [a,b]){g.beginPath();g.arc(X(p.x),Z(p.z),6,0,Math.PI*2);g.fillStyle='#ffd36a';g.fill();}}else if(isSatelliteRoute(route)){const b=PARK_DROP;g.beginPath();g.arc(X(b.x),Z(b.z),9,0,Math.PI*2);g.fillStyle='#ffd36a';g.fill();}else if(route){
   const a=isResidueRoute(route)?PARK_PLANTS.electronics.bay:route.startsWith('receipt-')?PARK_DROP:PARK_STORAGE_BAY,b=routePlant(route)?PARK_PLANTS[routePlant(route)!].bay:route.endsWith('-wood')?PARK_WOOD_BAY:route.endsWith('-dismantle')?PARK_WRECK_BAY:route==='receipt-storage'?PARK_STORAGE_BAY:PARK_SORT_BAY;

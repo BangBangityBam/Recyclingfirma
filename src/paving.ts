@@ -2,7 +2,8 @@ import * as T from 'three';
 import type {Rect,Sector} from './campus';
 import {storageZones} from './campus-storage';
 import {FACTORY_EXIT} from './customer-network';
-type Dock={x:number,z:number,label:string};
+import {splitMarking} from './park-detail';
+type Dock={x:number,z:number,label:string,roadZ:number,relocated:boolean};
 export type GroundMark={kind:string;paint:string;points:readonly number[]};
 export const ROAD_WIDTH=7.1;
 const lanes=[.09,.5,.91] as const;
@@ -57,58 +58,99 @@ export function groundPlan(s:Sector,islands:Rect[],docks:Dock[]):GroundMark[]{
   rect('apron-line','#e5c987',a.x,edge+sign*5.1,a.w,.12);
  }
  const xs=lanes.map(t=>x+t*w),zs=lanes.map(t=>z+t*d);
- // Main carriageways in both directions; the gate road continues to
- // the first intersection, including B's off-centre access.
- for(const X of xs){rect('road-shoulder',darkEdge,X-3.68,z,7.36,d);rect('road',asphalt,X-ROAD_WIDTH/2,z,ROAD_WIDTH,d);}
- for(const Z of zs){rect('road-shoulder',darkEdge,x,Z-3.68,w,7.36);rect('road',asphalt,x,Z-ROAD_WIDTH/2,w,ROAD_WIDTH);}
- const access=s.key==='industry'
-  ?{horizontal:true,center:s.road.z+s.road.d/2,from:x,to:xs[0]}
-  :{horizontal:false,center:s.road.x+s.road.w/2,from:s.key==='yard'?z+d:z,to:s.key==='yard'?zs[2]:zs[0]};
+ // The reference plan uses a closed perimeter loop and a legible
+ // hierarchy of public roads and private loading aprons. Keep the actual
+ // vehicle grid and all coordinates, but end the visual roads at the loop
+ // rather than putting lane paint into the surrounding fence.
+ const half=ROAD_WIDTH/2,x0=xs[0]-half,x1=xs[2]+half,z0=zs[0]-half,z1=zs[2]+half;
+ const edges=[...xs.map(X=>({x:X-half,z:z0,w:ROAD_WIDTH,d:z1-z0})),...zs.map(Z=>({x:x0,z:Z-half,w:x1-x0,d:ROAD_WIDTH}))];
+ for(const r of edges)rect('road-shoulder',darkEdge,r.x-.12,r.z-.12,r.w+.24,r.d+.24);
+ // Paint every asphalt slab after every underlay; a perpendicular
+ // shoulder must never stamp a dark stripe across the intersection.
+ for(const r of edges)rect('road',asphalt,r.x,r.z,r.w,r.d);
+ type Connector={horizontal:boolean;side:number;center:number;width:number;end:number;ring:number;target:number};
+ const connector:Connector=s.key==='industry'
+  ?{horizontal:true,side:-1,center:s.road.z+s.road.d/2,width:s.road.d,end:x,ring:xs[0],target:zs[1]}
+  :{horizontal:false,side:s.key==='yard'?1:-1,center:s.road.x+s.road.w/2,width:s.road.w,end:s.key==='yard'?z+d:z,ring:s.key==='yard'?zs[2]:zs[0],target:s.key==='yard'?xs[0]:s.road.x+s.road.w/2};
+ const connectors=[connector];
+ if(s.key==='industry')connectors.push({horizontal:true,side:1,center:FACTORY_EXIT.z,width:2*FACTORY_EXIT.halfWidth,end:x+w,ring:xs[2],target:zs[1]});
+ type Interval=readonly [number,number];
  function axis(kind:string,paint:string,horizontal:boolean,center:number,from:number,len:number,width:number){
+  if(len<=0)return;
   horizontal?rect(kind,paint,from,center-width/2,len,width):rect(kind,paint,center-width/2,from,width,len);
  }
- axis('entry-road',asphalt,access.horizontal,access.center,Math.min(access.from,access.to),Math.abs(access.to-access.from),ROAD_WIDTH);
- // Mark each lane only between intersections. The gaps keep the crossing
- // intuitively driveable instead of drawing lane lines through junctions.
- function markAxis(horizontal:boolean,centers:number[],cross:number[],lo:number,hi:number){
-  for(const center of centers){
-   for(let i=0;i<=cross.length;i++){
-    const start=i?cross[i-1]+3.55:lo,end=i<cross.length?cross[i]-3.55:hi;
+ const outer=3.20,corner=1.35;
+ // A gate widens to the real physical opening and meets its actual target
+ // centreline, without two competing sets of stripes.
+ function connectorShape(c:Connector){
+  const near=c.ring+c.side*half;
+  const at=(t:number)=>c.target+(c.center-c.target)*t;
+  const span=(t:number)=>half+(c.width/2-half)*t;
+  const point=(u:number,v:number)=>c.horizontal?[u,v]:[v,u];
+  const polygon=(kind:string,paint:string,pts:number[][])=>poly(kind,paint,...pts.flatMap(([u,v])=>point(u,v)));
+  const publicExit=s.key==='industry'&&c.side===1;
+  // Consistent winding even at reverse-oriented entrances.
+  polygon(publicExit?'public-exit-road':'entry-road',asphalt,[[near,at(0)-span(0)],[c.end,at(1)-span(1)],[c.end,at(1)+span(1)],[near,at(0)+span(0)]]);
+  for(const side of [-1,1]){
+   const a=at(0)+side*(span(0)-.35),b=at(1)+side*(span(1)-.45);
+   polygon(publicExit?'public-exit-edge':'entry-edge',white,[[near,a-.065],[c.end,b-.065],[c.end,b+.065],[near,a+.065]]);
+  }
+  const len=Math.abs(c.end-near);
+  for(let off=.6;off+1.5<len-.20;off+=4){
+   const a=near+c.side*off,b=near+c.side*(off+1.5),ca=at(off/len),cb=at((off+1.5)/len);
+   polygon(publicExit?'public-exit-dash':'entry-dash',white,[[a,ca-.07],[b,cb-.07],[b,cb+.07],[a,ca+.07]]);
+  }
+ }
+ connectors.forEach(connectorShape);
+ // Outer edge is a single continuous closed loop, with rounded corners
+ // and openings *only* where the entrance/exit joins it. Yellow is reserved
+ // for work zones, not ordinary driving lanes.
+ const ox0=xs[0]-outer,ox1=xs[2]+outer,oz0=zs[0]-outer,oz1=zs[2]+outer;
+ for(const horizontal of [true,false])for(const side of [-1,1]){
+  const along0=horizontal?ox0:oz0,along1=horizontal?ox1:oz1,across=horizontal?(side<0?oz0:oz1):(side<0?ox0:ox1);
+  const gaps:Interval[]=connectors.filter(c=>c.horizontal!==horizontal&&c.side===side).map(c=>[c.target-half-.25,c.target+half+.25]);
+  for(const [lo,hi] of splitMarking(along0+corner,along1-corner,gaps))axis('perimeter-edge',white,horizontal,across,lo,hi-lo,.13);
+ }
+ for(const sideX of [-1,1])for(const sideZ of [-1,1]){
+  // Skip the arc if a gate enters directly at this corner. The lane
+  // opening is then intentional, not a diagonal stripe across its mouth.
+  if(connectors.some(c=>!c.horizontal&&c.side===sideZ&&Math.abs(c.target-(sideX<0?xs[0]:xs[2]))<half+corner)||
+     connectors.some(c=>c.horizontal&&c.side===sideX&&Math.abs(c.target-(sideZ<0?zs[0]:zs[2]))<half+corner))continue;
+  const cx=(sideX<0?ox0+corner:ox1-corner),cz=(sideZ<0?oz0+corner:oz1-corner);
+  for(let j=0;j<8;j++){const a=j*Math.PI/16,b=(j+1)*Math.PI/16;
+   const p=(t:number,r:number)=>[cx+sideX*r*Math.cos(t),cz+sideZ*r*Math.sin(t)];
+   poly('perimeter-curve',white,...p(a,corner-.065),...p(b,corner-.065),...p(b,corner+.065),...p(a,corner+.065));
+  }
+ }
+ // Only the inner road edges and complete dashes between junctions.
+ // Dock throats cut the adjoining edge, but don't open a hole on the
+ // opposite side or create spurious duplicate centre markings.
+ function markAxis(horizontal:boolean,centers:number[],cross:number[]){
+  for(let ci=0;ci<centers.length;ci++){
+   const center=centers[ci];
+   for(let i=1;i<cross.length;i++){
+    const start=cross[i-1]+half,end=cross[i]-half;
     if(end<=start)continue;
-    const entryAtStart=access.from<access.to,atEntry=horizontal===access.horizontal&&Math.abs(center-access.center)<.9&&
-      (entryAtStart?i===0:i===cross.length);
-    if(atEntry||s.key==='industry'&&horizontal&&Math.abs(center-FACTORY_EXIT.z)<.9&&i===cross.length)continue; // one aligned gate marking
+    const branch=connectors.filter(c=>c.horizontal!==horizontal&&Math.abs(c.ring-center)<.01);
+    const branchGaps:Interval[]=branch.map(c=>[c.target-half-.25,c.target+half+.25]);
     for(const side of [-1,1]){
-     axis('edge-line',white,horizontal,center+side*3.20,start,end-start,.13);
+     if(ci===0&&side<0||ci===centers.length-1&&side>0)continue;
+     const dockGaps:Interval[]=horizontal?docks.filter(d=>d.relocated&&Math.abs(d.roadZ-center)<.08&&Math.sign(d.z-center)===side).map(d=>[d.x-2.95,d.x+2.95]):[];
+     const gaps=[...dockGaps,...branch.filter(c=>c.side===side).map(c=>[c.target-half-.25,c.target+half+.25] as Interval)];
+     for(const [lo,hi] of splitMarking(start,end,gaps))axis('edge-line',white,horizontal,center+side*outer,lo,hi-lo,.13);
     }
-    for(let p=start+.8;p<end-.6;p+=5)axis('lane-dash',cream,horizontal,center,p,Math.min(2.4,end-p-.3),.17);
+    // Crosswalk sits just after the central intersection on its selected
+    // two legs. Leave a clear buffer for pedestrians and no dash below bars.
+    const crossings:Interval[]=ci===1&&i===2?[[start,start+3.05]]:[];
+    for(const [lo,hi] of splitMarking(start+.35,end-.35,[...branchGaps,...crossings]))
+     for(let p=lo+.8;p+2.4<=hi;p+=5.5)axis('lane-dash',white,horizontal,center,p,2.4,.15);
    }
   }
  }
- markAxis(false,xs,zs,z,z+d);markAxis(true,zs,xs,x,x+w);
- // Pedestrian crossings concentrated near the interior of junctions;
- // gates and storage areas do not receive arbitrary stripes.
- for(const X of xs)for(const Z of zs){
-  for(let k=-3;k<=3;k++){
-   rect('crosswalk',white,X+k*.80-.24,Z+3.65,.48,1.24);
-   rect('crosswalk',white,X-4.89,Z+k*.80-.24,1.24,.48);
-  }
- }
- const entryLo=Math.min(access.from,access.to)+(access.from>access.to?3.55:0),entryHi=Math.max(access.from,access.to)-(access.from<access.to?3.55:0);
- for(const side of [-1,1])axis('entry-edge',white,access.horizontal,access.center+side*3.2,entryLo,entryHi-entryLo,.13);
- for(let p=entryLo+.75;p<entryHi-1;p+=4)axis('entry-dash',cream,access.horizontal,access.center,p,Math.min(1.8,entryHi-p-.6),.17);
- // The public exit is wider than the internal lane. Use a tapered
- // approach aligned with the outside road; no walkway crosses the gate.
- if(s.key==='industry'){
-  const X=xs[2]+3.55,end=x+w,Z=zs[1],exit=FACTORY_EXIT.z,half=FACTORY_EXIT.halfWidth;
-  poly('public-exit-road',asphalt,X,Z-3.55,end,exit-half,end,exit+half,X,Z+3.55);
-  for(const side of [-1,1])poly('public-exit-edge',white,
-   X,Z+side*3.20-.065,end,exit+side*(half-.45)-.065,end,exit+side*(half-.45)+.065,X,Z+side*3.20+.065);
-  const start=X+.6,stop=end-.6;
-  for(let u=start;u+1.5<stop;u+=3.5){
-   const a=Z+(exit-Z)*(u-X)/(end-X),b=Z+(exit-Z)*(u+1.5-X)/(end-X);
-   poly('public-exit-dash',white,u,a-.07,u+1.5,b-.07,u+1.5,b+.07,u,a+.07);
-  }
+ markAxis(false,xs,zs);markAxis(true,zs,xs);
+ for(let k=-3;k<=3;k++){
+  rect('crosswalk',white,xs[1]+k*.8-.24,zs[1]+half+.65,.48,1.5);
+  rect('crosswalk',white,xs[1]+half+.65,zs[1]+k*.8-.24,1.5,.48);
  }
  // Along perimeter, low painted walking strips and concrete gutters;
  // keep the actual open gate clear. Gutter/grates are flush markings.
