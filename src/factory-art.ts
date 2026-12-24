@@ -7,7 +7,7 @@ export type FactoryModel=keyof typeof meshes;
 // Reuse the source model's baked shadows for each scrap finish.
 const finishes:Partial<Record<FactoryModel,number>>={
  'cog-a':0xff9954,'piston-thin-round':0xd5f0ff,'machine-connection-hole':0x36cabb,
- 'machine-fortified':0x619eff,'pipe-large-bend':0x6fb5db
+ 'machine-fortified':0x619eff,'pipe-large-bend':0x6fb5db,'pipe-large-long':0x93a4a6
 };
 const geometryCache=new Map<FactoryModel,T.BufferGeometry>();
 const materials=new Map<number,T.MeshLambertMaterial>();
@@ -23,8 +23,8 @@ export function factoryModel(parent:T.Object3D,name:FactoryModel,x:number,y:numb
   const finish=finishes[name],paint=finish?new T.Color(finish):null;
   for(let j=0;j<c.length;j+=3){
    color.setRGB(c[j]/255,c[j+1]/255,c[j+2]/255,T.SRGBColorSpace);
-   if(paint&&c[j+2]>c[j]&&Math.abs(c[j]-c[j+1])<18){
-    const shade=Math.min(1,color.g/.28);
+   if(paint&&(name==='pipe-large-long'||c[j+2]>c[j]&&Math.abs(c[j]-c[j+1])<18)){
+    const shade=name==='pipe-large-long'?Math.max(.55,Math.min(1,(color.r+color.g+color.b)/.58)):Math.min(1,color.g/.28);
     color.copy(paint).multiplyScalar(shade);
    }
    colors.set([color.r,color.g,color.b],j);

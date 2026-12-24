@@ -64,7 +64,7 @@ for(const webgl of [true,false]){
  const entries=[];root.traverse(o=>{if(o.name.startsWith('Anlagendetails')&&o.isGroup){const p=pieces(o);assert(p.length>=50);entries.push([o,p]);}});
  assert.equal(entries.length,21);if(webgl)for(const [g] of entries)faceChecks+=verifyNoFlicker(g);
  const rollerMeshes=[];root.traverse(o=>{if(o.name==='Stahlrollen · Förderband'||o.name==='Stahlrolle · Förderband')rollerMeshes.push(o);});
- assert.equal(rollerMeshes.length,webgl?19:204);
+ assert.equal(rollerMeshes.length,webgl?21:244);
  verifyRollerFaces(rollerMeshes[0].geometry);for(const r of rollerMeshes){assert(r.geometry.getAttribute('color'));assert(r.geometry.index);assert(r.material.vertexColors);if(!webgl){assert(r.userData.fallbackMaterial);assert(r.userData.stableFaces);assert.equal(r.geometry.attributes.position.count%4,0);}}
  for(let k=0;k<=40;k++){
   const t=k/40;A.parkSortMotion(1,t,true);A.parkPlasticMotion(t,t,1,1);A.parkWoodMotion(1,t,1,t,1);

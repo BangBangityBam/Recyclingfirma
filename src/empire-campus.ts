@@ -12,6 +12,7 @@ import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
 import {industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
+import {workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware} from './park-workshop-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
@@ -108,7 +109,8 @@ const inside=(r:Rect,x:number,z:number)=>x>=r.x-1e-8&&x<=r.x+r.w+1e-8&&z>=r.z-1e
 export function parkSurface(x:number,z:number){return x>=PARK.x-half&&x<=roadX(PARK.cols)+half&&z>=PARK.z-half&&z<=1.5&&surfaces.some(r=>inside(r,x,z));}
 export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.cols)&&z>=PARK.z&&z<=roadZ(PARK.rows)?PARK_PLOTS.find(p=>inside(p.lot,x,z)):undefined;}
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
-const parkObstacles=[...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
+export const PARK_WORKSHOP_PROPS=workshopProps(PARK_PLOTS);
+const parkObstacles=[...PARK_WORKSHOP_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
  return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP,PARK_FLEET_LIGHT].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
@@ -202,6 +204,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }
 
  }
+ for(const prop of PARK_WORKSHOP_PROPS)workshopProp(root,box,prop,webgl);
  // Visible production equipment on each active hall's service apron.
  // The terminal and the machinery operate on the existing Works state:
  // no duplicate recipe, inventory, timer or money transaction.
@@ -265,11 +268,14 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  const plasticAnim:((progress:number,stock:number)=>void)[]=[];
  for(const m of PARK_PLASTIC_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie';root.add(machine);
-  box(machine,m.x,.52,m.z,m.w,1.0,m.d-.17,0x42565c);
+  box(machine,m.x,.47,m.z,m.w,.90,m.d-.17,0x42565c);
+  rollers(machine,m.x,.9725,m.z,5.50,2.04,20,.0525,webgl);
+  for(const side of [-1,1]){box(machine,m.x,1.00,m.z+side*1.05,5.63,.14,.10,0x627779);for(const dx of [-1.04,1.04])box(machine,m.x+dx,1.1625,m.z+side*1.12,.20,.485,.28,0x405f59);}
   for(const side of [-1,1]){const guard=box(machine,m.x,2.28,m.z+side*(m.d/2-.18),2.4,1.76,.32,0x53816f);guard.name='Portalstütze · Kunststoff';}
   box(machine,m.x,3.02,m.z,2.4,.29,m.d,0x53816f);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
   for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
-  const work=box(machine,m.x-2.1,1.35,m.z,.76,.65,.80,m.index?0x3b758d:0xc5bba1);work.name='Bewegte Fracht · Kunststoff';
+  plasticMachineHardware(machine,box,m,m.index);
+  const work=plasticCargo(machine,box,m.index);work.position.set(m.x-2.1,1.35,m.z);
   const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);
   const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;
   let prior=-1;
@@ -283,13 +289,14 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  const wreck=PARK_WRECK_MACHINE,lift=new T.Group();lift.name='Autoverwertung · Hebebühne';root.add(lift);
  box(lift,wreck.x,.19,wreck.z,wreck.w,.38,wreck.d,0x42565c);
  for(const side of [-1,1]){box(lift,wreck.x+side*3.55,1.6,wreck.z,.28,3.2,2.8,0x687a7b);box(lift,wreck.x+side*3.55,3.3,wreck.z,.38,.32,2.8,0xc6a05f);}
+ const liftHardware=wreckLiftHardware(lift,box,wreck);
  const vehicle=new T.Group();lift.add(vehicle);
  factoryModel(vehicle,'car-wreck-sedan',0,0,0,3.6,1.10,1.8,Math.PI/2,0x8e7255);
  const platform=box(lift,wreck.x,.45,wreck.z,2.8,.15,3.9,0xa9b5b0);
  parkWreckMotion=(queue,progress,active)=>{
   if(!root.visible)return;
   const h=active?.45+1.35*Math.sin(progress*Math.PI):.45;
-  platform.position.y=h;vehicle.visible=queue>0;vehicle.position.set(wreck.x,h+.08,wreck.z);
+  platform.position.y=h;liftHardware.pose(h);vehicle.visible=queue>0;vehicle.position.set(wreck.x,h+.08,wreck.z);
  };parkWreckMotion(0,0,false);
  // Separate demolition and board presses, straddling the real truck lane.
  const woodAnim:((progress:number,count:number)=>void)[]=[];
@@ -347,6 +354,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    // Fit within the 8×4×3.5 m envelope; leave the central ram/cargo path open.
    const attachment=material==='rubble'&&!m.index?'hopper-high-square':material==='glass'&&!m.index?'hopper-square':material==='electronics'?'scanner-high':material==='hazardous'?'machine-window-bar':material==='bio'?'pipe-large-bend':material==='tires'?'machine-connection-hole':'machine-fortified';
    factoryModel(machine,attachment,m.x-2.65,1.29,m.z-1.04,.82,1.75,.84,0,m.index?0xb89151:0x598681);
+   plantHardware(machine,box,m,material,m.index,webgl);
    const head=box(machine,m.x,2.65,m.z,2.2,.5,3.28,0x405653);head.name='Bewegter Presskopf · '+material;
    if(material==='rubble'&&!m.index){
     // Visible sloped hopper walls on the mineral crusher.

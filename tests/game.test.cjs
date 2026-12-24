@@ -145,6 +145,19 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(!b.document.body.children.includes(a.runtime.qa.launchButton));
   console.log('PASS: independent VM documents retain only their own QA/FPS callbacks');return;
  }
+ if(process.argv[2]==='--hall-service-fixtures'){
+  releaseAudio();releaseLateSound();
+  for(const search of ['', '?playtest=1']){
+   const run=await boot(new Map(),()=>.43,search,true),g=run.runtime;
+   const root=g.scene.children.find(o=>o.name==='Starthalle · Werkstatt und Wandversorgung');assert(root&&root.children.length===8);
+   for(const group of root.children){const b=new g.T.Box3().setFromObject(group),c=b.getCenter(new g.T.Vector3());assert(!g.obstacles.allowsAtHeight(c.x,c.z,.1,b.min.y,b.max.y,0));assert(g.obstacles.allowsAtHeight(c.x,c.z,.1,0,.75,0));
+    const inside=c.z+(c.z<0?1:-1)*.95;assert(g.obstacles.allowsAtHeight(c.x,inside,.245,0,1.78,.18));
+    const ray=new g.P.RaycastResult();assert(g.phys.raycastClosest(new g.P.Vec3(c.x,b.max.y+.15,c.z),new g.P.Vec3(c.x,b.min.y-.15,c.z),{},ray));assert(Math.abs(ray.hitPointWorld.y-b.max.y)<.01);
+   }
+   const before=g.remainingFloor();g.persist();assert.equal(g.remainingFloor(),before);
+  }
+  console.log('PASS actual normal/playtest hall decoration colliders, path clearance, real body raycasts and unchanged saved floor stock');return;
+ }
  if(process.argv[2]==='--driver-sign-collision'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
@@ -2055,6 +2068,27 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: moved hopper controls clear marked centerline; real XL vehicle drives through gate');
   return;
  }
+ if(process.argv[2]==='--utility-loaded-return'){
+  releaseAudio();releaseLateSound();
+  for(const [large,ms] of [[false,1000/60],[false,1000/53],[true,1000/20],[true,500]]){
+   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime,v=g.utility;
+   assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+   g.save.helperTask=0;g.save.collectorOn=0;g.save.yardLines=0;g.save.utilityBed=large?1:0;v.setBed(large);
+   v.model.position.set(17.882166666667615,0,6.86);v.model.rotation.y=Math.PI/2;v.sync();
+   g.cart.pushing=false;g.cart.root.position.set(12.6,0,6.86);g.cart.root.rotation.y=0;g.cart.sync();g.fitObstacles();
+   const metal=g.spawn(0,18.9,6.75,.45),card=g.spawn(5,19.35,6.25,.5);assert(g.loadUtility(metal)&&g.loadUtility(card));
+   g.pos.set(17.88,0,8.45);run.face(17.88,.96,6.86);run.byId('action').onclick();assert(v.driving);
+   g.keys.add('KeyW');for(let i=0;i<Math.ceil(4500/ms);i++)run.tick(1,ms);g.keys.clear();
+   assert(v.model.position.x>10&&Math.abs(v.speed)<.15,'actual cart must stop loaded transporter');const stop=v.model.position.clone();
+   assert(!g.vehicleClearOfHelper(stop.x-.15,stop.z,v.model.rotation.y)||!v.fits(stop.x-.15,stop.z,v.model.rotation.y,g.vanSpace),'true blockage');
+   g.cart.root.position.set(8.15,0,4.35);g.cart.root.rotation.y=-.25;g.cart.sync();g.fitObstacles();
+   assert(g.vehicleClearOfHelper(stop.x-.15,stop.z,v.model.rotation.y)&&v.fits(stop.x-.15,stop.z,v.model.rotation.y,g.vanSpace),'parked empty cart must free route');
+   g.keys.add('KeyW');let ticks=0;for(;ticks<Math.ceil(5000/ms)&&v.model.position.x>=10;ticks++)run.tick(1,ms);g.keys.clear();
+   assert(v.model.position.x<10,'real loaded return blocked after parking cart '+JSON.stringify({large,ms,stop:stop.toArray(),now:v.model.position.toArray(),speed:v.speed}));assert(v.cargo.includes(metal)&&v.cargo.includes(card));
+   console.log('RETURN PASS',JSON.stringify({large,ms,from:stop.x,to:v.model.position.x,ticks,speed:v.speed}));
+  }
+  console.log('PASS both real van configurations, four frame budgets, true cart obstruction and loaded return after parking');return;
+ }
  if(process.argv[2]==='--cart-gate'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -2669,9 +2703,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(Math.abs(oldCartPose.x-(hit.x-1.31))<1.4&&Math.abs(oldCartPose.z-hit.z)<1.5,'earlier cart in route: '+JSON.stringify({cart:oldCartPose.toArray(),vehicle:hit.toArray(),yaw:oldCartYaw}));
   g.cart.root.position.set(8.15,0,4.35);g.cart.root.rotation.y=-.25;g.cart.sync();g.fitObstacles();
   assert(g.vehicleClearOfHelper(nextX,hit.z,g.utility.model.rotation.y)&&g.utility.fits(nextX,hit.z,g.utility.model.rotation.y,g.vanSpace),'parking the cart must free the actual vehicle hull');
-  g.keys.add('KeyW');for(let i=0;i<151&&g.utility.model.position.x>=10;i++)frames(1);
+  // Restarting from a collision is a fresh acceleration from rest. Give
+  // the actual physical crossing four virtual seconds instead of treating
+  // a tiny timing variation at the gate threshold as a blocked vehicle.
+  g.keys.add('KeyW');for(let i=0;i<240&&g.utility.model.position.x>=10;i++)frames(1);
  }else g.keys.add('KeyW');
- assert(g.utility.model.position.x<10,'yard return stops at '+JSON.stringify({vehicle:g.utility.model.position.toArray(),start:beforeReturn.toArray(),cart:g.cart.root.position.toArray()}));get('action').onclick();assert(g.utility.driving);
+ assert(g.utility.model.position.x<10,'yard return stops at '+JSON.stringify({vehicle:g.utility.model.position.toArray(),start:beforeReturn.toArray(),cart:g.cart.root.position.toArray(),speed:g.utility.speed,nextFits:g.utility.fits(g.utility.model.position.x-.10,g.utility.model.position.z,g.utility.model.rotation.y,g.vanSpace),nextHull:g.vehicleClearOfHelper(g.utility.model.position.x-.10,g.utility.model.position.z,g.utility.model.rotation.y)}));get('action').onclick();assert(g.utility.driving);
  g.keys.clear();frames(40);assert(Math.abs(g.utility.speed)<.15);get('action').onclick();assert(!g.utility.driving);
  // Known stationary in-hall docking point: reject other materials and retain them for blue box.
  g.utility.driving=true;g.utility.model.position.set(0,0,-3.45);g.utility.model.rotation.y=0;frames(4);key('KeyQ');

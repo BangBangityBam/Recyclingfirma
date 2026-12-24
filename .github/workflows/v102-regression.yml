@@ -36,6 +36,7 @@ jobs:
           node tests/intake-layout.test.cjs
           node tests/spine-legacy-paint.test.cjs
           node tests/game.test.cjs --utility-gate
+          node tests/game.test.cjs --utility-loaded-return
           node tests/game.test.cjs --intake-migration
           node tests/game.test.cjs --roof-feed-art
           node tests/game.test.cjs --roof-base-lanes
@@ -52,11 +53,16 @@ jobs:
           node tests/workshop-geometry.test.cjs
           node tests/game.test.cjs --performance-panel
           node tests/game.test.cjs --diagnostic-interruption
+          node tests/hall-service-art.test.cjs
+          node tests/game.test.cjs --hall-service-fixtures
           node tests/hall-geometry.test.cjs
           node tests/weather-geometry.test.cjs
           node tests/game.test.cjs --hall-controls
           node tests/game.test.cjs --main-upgrade-display
           node tests/game.test.cjs --v100-tools
+          node tests/park-workshop-art.test.cjs
+          node tests/park-dismantle-game.test.cjs
+          node tests/park-plastic-game.test.cjs
           node tests/park-art-detail.test.cjs
           node tests/park-moving-visuals.test.cjs
           node tests/park-machine-finish.test.cjs

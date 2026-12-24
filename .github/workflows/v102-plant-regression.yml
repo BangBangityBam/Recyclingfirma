@@ -1,0 +1,36 @@
+name: V102 individual plant gameplay QA (no deployment)
+on:
+  push:
+    branches: [v102-layout]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'dist/game.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/v102-plant-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v102-plant-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        department: [glass, electronics, rubble, tires, hazardous, bio]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact game test dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test actual manufacturing and delivery workflow
+        run: node tests/park-${{ matrix.department }}-game.test.cjs
