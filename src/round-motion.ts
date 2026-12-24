@@ -51,3 +51,9 @@ export function hydraulicCylinder(parent:T.Object3D,x:number,y:number,z:number,d
  part.name='Hydraulikzylinder';part.userData.fallbackMaterial=set.fallback;
  part.position.set(x,y,z);part.scale.set(diameter,height,diameter);parent.add(part);return part;
 }
+// Existing cylinders, torus meshes and curved components must not become
+// boxes in the Canvas renderer. Respect normal distance LOD for repetitive
+// cargo/tyres; preserve the actual silhouette for small distinctive details.
+export function roundedFallback<M extends T.Mesh>(mesh:M,always=false,owned=false){
+ mesh.userData.fallbackMaterial=mesh.material;if(always)mesh.userData.lowPolySilhouette=true;if(owned)mesh.userData.ownedGeometry=true;return mesh;
+}

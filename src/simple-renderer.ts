@@ -126,6 +126,20 @@ export class SimpleRenderer {
    const layer=(pass:number)=>insideHall&&(exterior||beyondWall)&&pass>=0?-.85+.30*pass:pass;
 
 
+   // Soft vehicle-to-ground contact, after pavement and puddles but
+   // underneath actual vehicles/pieces. Four capped convex silhouettes
+   // approximate the shared texture without per-vehicle light/shadow maps.
+   if(obj.userData.groundContactShadow){
+    if(!realCanvas)return;
+    for(const [r,alpha] of [[1,.047],[.80,.065],[.60,.075],[.41,.08]]){
+     const ring:T.Vector3[]=[];for(let j=0;j<12;j++){const a=j*Math.PI/6;ring.push(new T.Vector3(Math.cos(a)*r*.5,0,Math.sin(a)*r*.5).applyMatrix4(model));}
+     const points=clip(ring);if(points.length>=3)list.push({points,depth:distance(points),paint:'rgba(17,31,43,'+alpha+')',pass:layer(.68),wire:false,noStroke:true});
+    }
+    for(const foot of obj.userData.groundContactFeet??[])for(const [scale,alpha] of [[1,.12],[.58,.13]]){
+     const points:T.Vector3[]=[];for(let j=0;j<8;j++){const a=j*Math.PI/4;points.push(new T.Vector3(foot.x+Math.cos(a)*foot.rx*scale,0,foot.z+Math.sin(a)*foot.rz*scale).applyMatrix4(model));}
+     const visible=clip(points);if(visible.length>=3)list.push({points:visible,depth:distance(visible),paint:'rgba(17,31,43,'+alpha+')',pass:layer(.685),wire:false,noStroke:true});
+    }return;
+   }
    if(obj.userData.groundPuddle){
     if(!realCanvas)return;
     const pos=box.getAttribute('position'),ring:T.Vector3[]=[];
@@ -153,16 +167,27 @@ export class SimpleRenderer {
     return;
    }
    const selected=scene.userData.focus&&(obj===scene.userData.focus||obj.parent===scene.userData.focus);
+   // A fixed cylindrical energy tank and its attached front instrument
+   // plate share a local painter band; from its front the tank must never
+   // overpaint its own physically forward-mounted plate. Rear-facing views
+   // retain the normal enclosure occlusion and the label is backface culled.
+   const tankDepth=obj.userData.tankDepth;
+   const tankAnchor=tankDepth?-new T.Vector3(tankDepth.x,1.7,tankDepth.z).applyMatrix4(camera.matrixWorldInverse).z:0;
+   const tankOrder=(points:T.Vector3[])=>{
+    const near=eye.z>tankDepth.z+1.68,role=tankDepth.role;
+    const base=role==='shell'?.03:role==='band'?-.03:role==='service'?(tankDepth.side*(eye.x-tankDepth.x)>1.62?-.11:.13):near?(role==='display'?-.20:-.14):.19;
+    return tankAnchor+base+T.MathUtils.clamp((distance(points)-tankAnchor)*.012,-.025,.025);
+   };
    if(obj.userData.display){
     const points=[[-.5,.5],[.5,.5],[.5,-.5],[-.5,-.5]].map(([x,y])=>new T.Vector3(x,y,0).applyMatrix4(model));
     if(points.every(p=>p.z<near)&&new T.Vector3().setFromMatrixColumn(model,2).dot(points[0])<0)
-     list.push({points,depth:distance(points)-.025,paint:'',pass:layer(1),wire:false,screen:obj.userData.display});
+     list.push({points,depth:tankDepth?tankOrder(points):distance(points)-.025,paint:'',pass:layer(obj.userData.floorPaint?(obj.userData.floorPaintPass??.61):1),wire:false,screen:obj.userData.display});
     return;
    }
    const material=(obj.userData.fallbackMaterial??obj.material) as T.MeshLambertMaterial;
    const base=material.color??new T.Color('#91a09f');
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
-   const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.floorPaint?.55:obj.userData.shell?0:1);
+   const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.floorPaint?(obj.userData.floorPaintPass??.55):obj.userData.shell?0:1);
    const intensity=obj.userData.emissiveFixture?1:illumination;
    // A Canvas painter cannot compare a tall facade's average height with
    // a low door. For upright building faces use the same eye-height depth
@@ -170,6 +195,7 @@ export class SimpleRenderer {
    // WebGL, so wall paint cannot cover shutter bays when looking down.
    let cabInverse:T.Matrix4|undefined;
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
+    if(tankDepth)return tankOrder(points);
     // In A4, the large outer wall's average polygon depth can be
     // farther than some of the small heap triangles although the wall
     // really occludes them. Keep only this rigid stockyard's surfaces in

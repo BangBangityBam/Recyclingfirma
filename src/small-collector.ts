@@ -1,3 +1,4 @@
+import {stableBoxBatch} from './stable-box-faces';
 import * as T from 'three';
 import {HALL} from './hall';
 import {BELT_IN} from './sorter';
@@ -86,6 +87,8 @@ export class SmallCollector<S extends Load>{
  readonly cart=new T.Group();
  readonly point=new T.Vector3();
  private lamp:T.Mesh;
+ private readonly upgradeArt=new Map<keyof RobotUpgrade,T.Group>();
+ private artUpgradeMask=-1;
  private wheels:{side:number,pivot:T.Group}[]=[];
  private readonly lampMaterial=new T.MeshBasicMaterial({color:0xffc45c});
  private readonly cargoOffsets=new Map<S,T.Vector3>();
@@ -146,6 +149,20 @@ export class SmallCollector<S extends Load>{
   this.lamp.material=this.lampMaterial;
   this.lamp.name='Roboter · Betriebsleuchte';
 
+  // The real four purchased upgrade states now have visible chassis
+  // modules. Every part stays below the load tray and inside the old
+  // wheel/frame silhouette; upgrades never silently change collider size.
+  const upgradeCube=new T.BoxGeometry(1,1,1);
+  const fit=(key:keyof RobotUpgrade,create:(p:(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>void)=>void)=>{
+   const group=new T.Group();group.name='Sammler · Upgrade '+key;frame.add(group);this.upgradeArt.set(key,group);
+   const parts:{matrix:T.Matrix4;color:T.Color}[]=[],p=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>{if(webgl)parts.push({matrix:new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),color:new T.Color(c)});else box(group,x,y,z,w,h,d,c);};create(p);
+   if(webgl)stableBoxBatch(group,upgradeCube,parts,group.name+' · feste Teile');group.visible=false;
+  };
+  fit('rack',p=>{for(const s of [-1,1]){p(s*.426,.548,.08,.043,.087,.60,0xd5bb6f);p(s*.450,.548,-.10,.019,.065,.11,0xe4d6ac);p(s*.450,.548,.22,.019,.065,.11,0xe4d6ac);}});
+  fit('heavy',p=>{for(const s of [-1,1])for(const z of [-.32,.31]){p(s*.450,.365,z,.064,.095,.24,0x637981);p(s*.487,.365,z,.012,.060,.14,0xc1b07d);}});
+  fit('drive',p=>{for(const s of [-1,1]){p(s*.453,.418,.015,.034,.074,.29,0x536975);for(let j=0;j<3;j++)p(s*.477,.418,-.07+j*.08,.013,.043,.045,0x75b8b8);}});
+  fit('reach',p=>{for(const s of [-1,1]){p(s*.213,.526,-.476,.092,.096,.095,0x334c59);p(s*.213,.526,-.531,.066,.053,.018,0x88dce0);}});
+
  }
  position(x:number,z:number,yaw:number,height:number){
   if(!inside(x,z))return;
@@ -167,6 +184,8 @@ export class SmallCollector<S extends Load>{
  }
  update(dt:number,enabled:boolean,height:(x:number,z:number)=>number,clear:Clear,search:(pile:boolean)=>Goal<S>[],deliver:(item:S)=>boolean,traffic:RobotTraffic={mode:'normal'}){
   this.motionSpeed=0;
+  const mask=Number(this.upgrades.rack)|(Number(this.upgrades.heavy)<<1)|(Number(this.upgrades.drive)<<2)|(Number(this.upgrades.reach)<<3);
+  if(mask!==this.artUpgradeMask){this.artUpgradeMask=mask;for(const [key,part] of this.upgradeArt)part.visible=this.upgrades[key];}
   this.lamp.visible=enabled;
   if(traffic.mode!==this.trafficMode){
    this.trafficMode=traffic.mode;this.route.length=0;this.goal=null;this.stuck=0;this.retry=0;

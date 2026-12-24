@@ -1,3 +1,4 @@
+import {roundedFallback} from './round-motion';
 import * as T from 'three';
 export type DockIndicator={label:string;detail:string;color:number;progress:number;animated:boolean};
 export type DockVisualInput={
@@ -32,7 +33,7 @@ export function buildDockIndicator(parent:T.Group,x:number,z:number,name:string,
  shell(.96,.07,.36,2.075,0x67899c);
  shell(.29,.07,.25,2.14,0x253b47);
  const beacon=new T.Mesh(new T.CylinderGeometry(.115,.115,.17,12),new T.MeshBasicMaterial({color:0x92a7b4}));
- beacon.name='Statusleuchte';beacon.position.set(inward,2.26,0);root.add(beacon);
+ beacon.name='Statusleuchte';roundedFallback(beacon);beacon.position.set(inward,2.26,0);root.add(beacon);
  const bars:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
  let canvas:HTMLCanvasElement|undefined,ctx:CanvasRenderingContext2D|null=null,tex:T.CanvasTexture|undefined;
  if(webgl){

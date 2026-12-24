@@ -1,3 +1,4 @@
+import {roundedFallback} from './round-motion';
 import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
@@ -84,7 +85,7 @@ export class Utility<S extends Freight>{
   box(this.driverControls,0,.64,-.12,.65,.11,.37,charcoal);
   box(this.driverControls,0,1.05,-.56,.092,.30,.092,charcoal);
   const steering=this.steeringWheel;steering.position.set(0,1.18,-.60);steering.rotation.x=-.63;this.driverControls.add(steering);
-  const rim=new T.Mesh(new T.TorusGeometry(.135,.021,6,18),new T.MeshLambertMaterial({color:0x3e5255}));steering.add(rim);
+  const rim=new T.Mesh(new T.TorusGeometry(.135,.021,6,18),new T.MeshLambertMaterial({color:0x3e5255}));rim.name='Hoftransporter · runder Lenkradkranz';roundedFallback(rim,true);steering.add(rim);
   box(steering,0,0,0,.255,.035,.038,charcoal);
   box(steering,0,-.057,0,.033,.13,.04,charcoal);
   box(steering,0,0,0,.083,.077,.042,0x536668);

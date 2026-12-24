@@ -59,10 +59,22 @@ jobs:
           node tests/game.test.cjs --west-wall-services
           node tests/game.test.cjs --heavy-machine-art
           node tests/game.test.cjs --residue-detail-art
+          node tests/yard-floor-occlusion.test.cjs
+          node tests/floor-label-occlusion.test.cjs
+          node tests/roofline-signs.test.cjs
+          node tests/game.test.cjs --roofline-sign-bodies
+          node tests/rounded-fallback.test.cjs
+          node tests/vehicle-contact-shade.test.cjs
+          node tests/enclosure-paint.test.cjs
+          node tests/automatic-route.test.cjs
+          node tests/road-fleet-art.test.cjs
+          node tests/dock-status.test.cjs
+          node tests/game.test.cjs --yard-floor-tags
           node tests/yard-service-corners.test.cjs
           node tests/game.test.cjs --yard-service-corners
           node tests/game.test.cjs --lab-fuel-art
           node tests/game.test.cjs --stockroom-rack-art
+          node tests/collector-owner-art.test.cjs
           node tests/park-research-game.test.cjs
           node tests/park-fleet-service-game.test.cjs
           node tests/game.test.cjs --yard-machine-loads --residue-only

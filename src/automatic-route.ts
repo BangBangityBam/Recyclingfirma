@@ -1,8 +1,18 @@
+import {vehicleContactShade} from './vehicle-contact-shade';
+import {stableBoxFaces,faceGeometry,type StaticBox} from './stable-box-faces';
+import {roundedFallback} from './round-motion';
 import * as T from 'three';
 import {outsideSpace} from './customer-world';
 import type {RoadAvailable,RoadPose} from './road-fleet';
 export const AUTO_TRUCK_SPEC={width:2.42,depth:7.45,height:3.1} as const;
 export const AUTO_TRIP_SECONDS=180;
+// Actual annular tire, not a solid cylinder with a silver circle painted
+// on top. The existing hub occupies the genuine bore; no Canvas painter
+// overlap between the tire cap and near hub face. Shared across six axles.
+const autoTireGeometry=/* @__PURE__ */new T.LatheGeometry([new T.Vector2(.238,-.13),new T.Vector2(.45,-.13),new T.Vector2(.45,.13),new T.Vector2(.238,.13),new T.Vector2(.238,-.13)],14);
+const autoRimGeometry=/* @__PURE__ */new T.CylinderGeometry(.24,.24,.28,12);
+const autoTirePaint=/* @__PURE__ */new T.MeshLambertMaterial({color:0x282f32});
+const autoRimPaint=/* @__PURE__ */new T.MeshLambertMaterial({color:0x899393});
 export type AutoRouteStatus='loading'|'outbound'|'unloading'|'returning'|'parked';
 export type AutomaticPose=RoadPose&{cargo:number;status:AutoRouteStatus;speed:number;progress:number};
 type XY={x:number;z:number};
@@ -92,9 +102,9 @@ export class AutomaticRoute{
    box(this.model,side*.72,1.02,-3.54,.43,.21,.06,0xe8e2b4);
    for(const z of [-2.45,1.55,2.72]){
     const axle=new T.Group();this.model.add(axle);axle.position.set(side*1.06,.45,z);
-    const rubber=new T.Mesh(new T.CylinderGeometry(.45,.45,.26,14),new T.MeshLambertMaterial({color:0x282f32}));
-    const rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.28,12),new T.MeshLambertMaterial({color:0x899393}));
-    rubber.rotation.z=Math.PI/2;rim.rotation.z=Math.PI/2;axle.add(rubber,rim);this.wheels.push(axle);
+    const rubber=new T.Mesh(autoTireGeometry,autoTirePaint);
+    const rim=new T.Mesh(autoRimGeometry,autoRimPaint);
+    rubber.name='Anlagen-Lkw · Rundreifen';rim.name='Anlagen-Lkw · Rundfelge';roundedFallback(rubber);roundedFallback(rim);rubber.rotation.z=Math.PI/2;rim.rotation.z=Math.PI/2;axle.add(rubber,rim);this.wheels.push(axle);
    }
   }
   box(this.model,0,1.12,.74,2.24,.16,5.55,steel);
@@ -104,6 +114,24 @@ export class AutomaticRoute{
   }
   box(this.model,0,1.49,3.48,2.20,.65,.14,blue);
   box(this.model,0,1.45,-1.98,2.2,.65,.14,blue);
+  // Individual industrial tractor details stay on the fixed chassis.
+  // One rigid colored batch keeps the automatic driver's art economical.
+  const parts:StaticBox[]=[],p=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>parts.push({matrix:new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),color:new T.Color(c)});
+  p(0,1.52,-3.542,1.56,.50,.038,0x344850);for(let j=0;j<4;j++)p(0,1.36+j*.10,-3.568,1.37,.035,.021,0x849899);
+  p(0,.83,-3.581,2.20,.18,.12,0x34434b);p(0,1.03,-3.579,.42,.14,.019,0xc0c6b1);
+  p(0,2.27,-3.556,.053,.75,.028,0x344a52);p(0,2.72,-3.54,2.16,.072,.10,steel);
+  for(const side of [-1,1]){
+   p(side*1.15,2.27,-2.74,.027,.79,.052,0x304850);
+   p(side*1.151,1.56,-2.67,.033,.063,.30,0x9eb3ac);
+   p(side*1.128,.81,-1.99,.13,.11,.47,steel);
+   p(side*1.152,.69,-1.99,.10,.08,.42,0x344951);
+   p(side*1.151,2.14,-3.20,.09,.074,.29,0x435a63);p(side*1.178,2.26,-3.19,.053,.29,.17,0x263c47);
+   p(side*1.09,.98,2.12,.18,.13,2.16,dark);p(side*1.09,.98,-2.45,.17,.12,1.06,dark);
+   p(side*1.092,.77,-.24,.12,.36,.94,0x4c636b);p(side*1.162,.79,-.24,.025,.26,.78,0x667e82);p(side*1.178,.86,-.24,.020,.06,.25,0x9aadaa);
+   for(let j=0;j<4;j++)p(side*1.148,1.41,-1.45+j*1.46,.020,.11,.27,0xe0c36e);
+  }
+  const cleaned=stableBoxFaces(parts),faces=new Map(cleaned.all);for(const [i,f] of cleaned.changed)faces.set(i,f);
+  const fittings=new T.Mesh(faceGeometry(parts,faces),new T.MeshLambertMaterial({vertexColors:true}));fittings.name='Anlagen-Lkw · Kabinen- und Fahrwerkdetails';fittings.userData.fallbackMaterial=fittings.material;fittings.userData.stableFaces=true;fittings.userData.nominalBoxes=parts.map(p=>p.matrix.clone());this.model.add(fittings);
   this.model.add(this.load);
   for(let z=0;z<5;z++)for(let x=0;x<2;x++){
    const mesh=box(this.load,(x-.5)*.89,1.52,-1.33+z*.96,.83,.78,.87,z%2===0?0x8d9987:0xc5a164);
@@ -115,6 +143,7 @@ export class AutomaticRoute{
   const marker=box(this.model,0,2.84,-2.6,.52,.18,.32,0xd9a245);marker.material=this.statusLamp;
   this.tailLamp=new T.MeshBasicMaterial({color:0x963b2d});
   for(const side of [-1,1]){const rear=box(this.model,side*.91,.95,3.53,.28,.15,.065,0x963b2d);rear.material=this.tailLamp;}
+  vehicleContactShade(this.model,AUTO_TRUCK_SPEC.width,AUTO_TRUCK_SPEC.depth,this.wheels.map(w=>w.position));
   this.align(180,false);
  }
  get blocked(){return this.blockedValue;}

@@ -1,3 +1,5 @@
+import {vehicleContactShade} from './vehicle-contact-shade';
+import {roundedFallback} from './round-motion';
 import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
@@ -161,7 +163,7 @@ function build(type:RoadVehicle):Art{
  for(let j=0;j<3;j++)box(cab,-w*.29+j*w*.095,dashY+.123,dashZ+.095,.069,.022,.06,0xb2c0ba).name='Bordinstrument';
  box(cab,w*.22,dashY+.10,dashZ,.24,.034,.065,0xb1c0ba).name='Lüftungsleiste';
  const steering=new T.Mesh(new T.TorusGeometry(.147,.024,6,16),new T.MeshLambertMaterial({color:dark}));
- steering.position.set(-w*.19,s.seatY-.27,s.seatZ-.46);steering.rotation.x=-.60;cab.add(steering);
+ steering.name='Straßenfahrzeug · runder Lenkradkranz';roundedFallback(steering,true,true);steering.userData.ownedMaterial=true;steering.position.set(-w*.19,s.seatY-.27,s.seatZ-.46);steering.rotation.x=-.60;cab.add(steering);
  // Keep the driver's original camera in place and both seat models
  // within the cab; the hidden back wall prevents cabin/bed overlap.
  const seatZ=Math.min(s.seatZ+.13,rearZ-.21);
@@ -218,7 +220,7 @@ function build(type:RoadVehicle):Art{
  let cable:T.Mesh|undefined;
  if(type==='tow'){
   box(bed,0,.24,-back+.24,.79,.42,.42,dark);
-  const spool=new T.Mesh(new T.CylinderGeometry(.17,.17,.50,12),new T.MeshLambertMaterial({color:0x988e77}));spool.position.set(0,.28,-back+.45);spool.rotation.z=Math.PI/2;bed.add(spool);
+  const spool=new T.Mesh(new T.CylinderGeometry(.17,.17,.50,12),new T.MeshLambertMaterial({color:0x988e77}));spool.name='Abschleppwinde · runde Seiltrommel';roundedFallback(spool,true,true);spool.userData.ownedMaterial=true;spool.position.set(0,.28,-back+.45);spool.rotation.z=Math.PI/2;bed.add(spool);
   cable=box(group,0,.5,0,.032,1,.032,0x454c48);cable.visible=false;
  }
  // One bounded draw batch per rigid group, rather than dozens of extra
@@ -229,6 +231,7 @@ function build(type:RoadVehicle):Art{
  batchRigidBoxes(bed,'Ladeaufbau · Rahmen und Ladekanten');
  batchRigidBoxes(ramp,'Verladerampe · Stahl und Führung');
  batchRigidBoxes(group,'Fahrzeugrahmen · Chassis und Heckleuchten',cable?[cable]:[]);
+ vehicleContactShade(group,w,d,wheels.map(w=>w.axle.position));
  return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels};
 }
 function cargoArt(kind:RoadCargoKind){
@@ -261,7 +264,7 @@ function cargoArt(kind:RoadCargoKind){
   box(group,0,.08,0,1.48,.16,2.30,0x817257);
   const tireColor=0x303634;
   if(!MAT.has(tireColor))MAT.set(tireColor,new T.MeshLambertMaterial({color:tireColor}));
-  for(let i=0;i<12;i++){const ring=new T.Mesh(new T.TorusGeometry(.235,.086,8,20),MAT.get(tireColor)!);ring.rotation.x=Math.PI/2;ring.position.set((i%2-.5)*.72,.25+Math.floor(i/4)*.19,(Math.floor(i/2)%2-.5)*1.18);group.add(ring);}
+  for(let i=0;i<12;i++){const ring=new T.Mesh(new T.TorusGeometry(.235,.086,8,20),MAT.get(tireColor)!);ring.name='Fracht · Altreifenring';roundedFallback(ring,false,true);ring.rotation.x=Math.PI/2;ring.position.set((i%2-.5)*.72,.25+Math.floor(i/4)*.19,(Math.floor(i/2)%2-.5)*1.18);group.add(ring);}
  }else if(kind==='rubble'){
   // A heavy covered-sided bulk bin rides on the existing truck deck.
   // The deterministic mineral shapes stay within its walls and load envelope.
@@ -424,7 +427,7 @@ export class RoadFleet{
  }
  private clearCargoArt(){
   if(!this.cargoModel)return;
-  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.fallbackMaterial)o.geometry.dispose();});
+  this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh&&(!o.userData.fallbackMaterial||o.userData.ownedGeometry))o.geometry.dispose();});
   this.cargoModel=undefined;this.cargoSection=undefined;
  }
  private renderCargo(c:RoadCargo){this.clearCargoArt();this.cargoValue={...c};this.cargoModel=cargoArt(c.kind);this.cargoSection=loadSection(c.kind,this.cargoModel);this.model.add(this.cargoModel);}
@@ -479,6 +482,11 @@ export class RoadFleet{
     cable.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
    }
   }
+  // The van and truck have real opaque side walls, roof and a stowed
+  // rear ramp. A fully enclosed load is not visible from outside. Keep
+  // the model/state, but skip drawing it until the ramp actually opens.
+  // Tow and flatbed cargo remains visible at all times.
+  if(car)car.visible=!(t===1&&open<.005&&(this.type==='truck'||this.type==='van'));
   if(cable)cable.visible=!!car&&open>.05&&t<.999;
   // Deck stays level; the hinged loading ramp and winch do the work.
   b.rotation.x=0;

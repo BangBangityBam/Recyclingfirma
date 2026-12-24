@@ -16,7 +16,7 @@ import {RESEARCH} from './park-research';
 import {ParkStockroom,STOCK_TRANSFER_ID,stockSourcePlot,stockTargetPlot,renderStockroom,type StockPlan} from './park-stockroom';
 import {PLANTS,plantMaterials,isPlant} from './park-plants';
 import {ParkWarehouse,routePlant,isResidueRoute,isSatelliteRoute,renderSatellite,renderPlant,renderResearch,renderWarehouse,renderDismantle,renderWood,woodDismantleSeconds,woodBoardSeconds,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
-import {buildEmpireCampus,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
+import {buildEmpireCampus,PARK_ROOF_SIGNS,PARK_ROOF_SIGN_BODIES,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
 import {ParkShuttleRoute,SHUTTLE_BERTH} from './park-shuttle-route';
 import {ParkShuttle,SHUTTLE_COST,SHUTTLE_MATERIALS} from './park-shuttle';
 import {DispatchRoute,driverTripDuration,type DriverSlot} from './dispatch-route';
@@ -448,7 +448,7 @@ function truckBay(parent:T.Object3D,x:number,z:number,w:number,d:number,raised?:
 const yardBay=truckBay(yardScene,19.00,7.1,3.45,2.03,{minX:17.74,maxX:22.66,minZ:5.22,maxZ:8.22,top:.002});
 const pressBay=truckBay(depotPressModel,0,-2.55,productionLayout.depot?2.55:3.75,productionLayout.depot?3.6:2.26);
 if(productionLayout.depot){
- const r=DEPOT_PRODUCTION.rect;box(depotScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x6c8282).name='B · Metallproduktion';
+ const r=DEPOT_PRODUCTION.rect;const mark=box(depotScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x6c8282);mark.name='B · Metallproduktion';mark.userData.floorPaint=true;
  for(const stripe of pressBay.stripes)stripe.position.y+=.010;
  fixedNameplate(depotPressModel,'METALLPRODUKTION',0,2.68,-.837,2.20,.26,Math.PI);
 }pressBay.group.visible=!!save.depotPress;
@@ -490,7 +490,7 @@ box(yardScene,XL_PAD.x,1.08,XL_PAD.z-.165,.31,.17,.046,0xd5a659);
 let xlReadyAt=0;
 const xlUnlocked=()=>!!save.utilityBed&&!!save.depotPressXL;
 const industryScene=new T.Group();industryScene.userData.exterior=true;scene.add(industryScene);
-if(productionLayout.industry)for(const [zone,paint] of [[C_METAL,0x788582],[C_RESIDUE,0x7f8e85],[C_BULK,0x748887],[C_SERVICES,0x85928b]] as const){const r=zone.rect;box(industryScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,paint).name=zone.name;}
+if(productionLayout.industry)for(const [zone,paint] of [[C_METAL,0x788582],[C_RESIDUE,0x7f8e85],[C_BULK,0x748887],[C_SERVICES,0x85928b]] as const){const r=zone.rect;const mark=box(industryScene,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,paint);mark.name=zone.name;mark.userData.floorPaint=true;}
 const industryFloor=solid(60.55,-.2,7.66,25.13,.40,10.98,0x747e78);industryScene.add(industryFloor.mesh);
 const industryGate=solid(INDUSTRY_GATE_X,2.65,GATE_Z,.30,5.3,5.2,0x596155);
 depotScene.add(industryGate.mesh);gateSigns(depotScene,INDUSTRY_GATE_X,'INDUSTRIEHOF','UMSCHLAGLAGER');
@@ -584,9 +584,9 @@ const freightHubs=LOGISTICS_BAYS.map((b,i)=>{
  const root=new T.Group();root.name=b.name;parent.add(root);
  // Campus pavement is at .006; all paint is separated in height and
  // lies within the already solid district floor. No raised driving lip.
- box(root,r.x+r.w/2,.009,r.z+r.d/2,r.w,.004,r.d,0x718482).name=b.name+' · Ladehof';
+ const apron=box(root,r.x+r.w/2,.009,r.z+r.d/2,r.w,.004,r.d,0x718482);apron.name=b.name+' · Ladehof';apron.userData.floorPaint=true;
  const stockX=b.stock.x+.72,stockZ=b.stock.z+1.40;
- box(root,stockX,.013,stockZ,2.7,.004,4.2,0x51676d).name=b.name+' · Materialfläche';
+ const stockPaint=box(root,stockX,.013,stockZ,2.7,.004,4.2,0x51676d);stockPaint.name=b.name+' · Materialfläche';stockPaint.userData.floorPaint=true;stockPaint.userData.floorPaintPass=.56;
  for(const z of [stockZ-2.10,stockZ+2.10])box(root,stockX,.017,z,2.7,.004,.09,0xf4ca70);
  for(const x of [stockX-1.35,stockX+1.35])box(root,x,.017,stockZ,.09,.004,4.2,0xf4ca70);
  // Loader pad is beside the stock, with a drive-out lane to the south/north.
@@ -595,7 +595,7 @@ const freightHubs=LOGISTICS_BAYS.map((b,i)=>{
  fixedNameplate(root,'LADEN',b.park.x,.023,b.park.z-1.56,1.65,.44,0,true);
  fixedNameplate(root,'MATERIAL',stockX,.023,stockZ+1.76,2.0,.42,0,true);
  const laneEnd=b.park.z+Math.sign(b.approach.z-b.park.z)*2.1,laneLength=Math.abs(b.approach.z-laneEnd);
- box(root,b.park.x,.010,(b.approach.z+laneEnd)/2,3.6,.004,laneLength,0x667d80).name='Ladehof · Zufahrt';
+ const lanePaint=box(root,b.park.x,.010,(b.approach.z+laneEnd)/2,3.6,.004,laneLength,0x667d80);lanePaint.name='Ladehof · Zufahrt';lanePaint.userData.floorPaint=true;lanePaint.userData.floorPaintPass=.56;
  for(const side of [-1,1])box(root,b.park.x+side*1.74,.014,(b.approach.z+laneEnd)/2,.10,.004,laneLength,0xd8e0d9);
  const control=(p:{x:number,z:number},name:string)=>{
   box(root,p.x,.50,p.z,.28,1,.28,0x465b65);
@@ -613,7 +613,7 @@ const bulkOrder=V(SOFA_ORDER.x,.84,SOFA_ORDER.z);
 const bulkReceiving=V(bulkSite.receiving.x,.095,bulkSite.receiving.z);
 const bulkDecor=new T.Group(),bulkPad=new T.Group();industryScene.add(bulkDecor);depotScene.add(bulkPad);
 if(productionLayout.bulk){
- const r=BULK_PRODUCTION.rect;box(bulkPad,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x758785).name='B · Sperrgutverladung';
+ const r=BULK_PRODUCTION.rect;const mark=box(bulkPad,r.x+r.w/2,.010,r.z+r.d/2,r.w,.004,r.d,0x758785);mark.name='B · Sperrgutverladung';mark.userData.floorPaint=true;
  // North-south approach for the transporter, with work hazards marked
  // separately from the adjacent through road and the receiving pad.
  for(const x of [bulkSite.park.x-1.30,bulkSite.park.x+1.30])box(bulkPad,x,.018,bulkSite.park.z,.10,.005,3.6,0xe9c263);
@@ -1278,7 +1278,7 @@ function fitObstacles(){
  for(const f of HALL_SERVICE_FIXTURES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
  for(const f of floorDecor)add(f.x,f.z,f.w,f.d,f.h);
  for(const f of WEST_SERVICES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
- if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
+ if(save.industry){for(const f of PARK_ROOF_SIGN_BODIES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
  for(const f of yardCorners)if(save[f.sector.key])add(f.x,f.z,f.w,f.d,f.h);
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){

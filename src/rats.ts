@@ -1,3 +1,4 @@
+import {roundedFallback} from './round-motion';
 import * as T from 'three';
 import {AnimalArt} from './animal-art';
 type Loot={x:number,z:number,id:number};
@@ -23,9 +24,9 @@ export class RatSystem {
    const vent=vents[index],drain=new T.Group();
    drain.position.copy(vent);
    const rim=new T.Mesh(new T.CylinderGeometry(.54,.54,.035,16),grateMat);
-   rim.position.y=.017;drain.add(rim);
+   rim.name='Rattengully · runder Rand';roundedFallback(rim,true);rim.position.y=.017;drain.add(rim);
    const recess=new T.Mesh(new T.CylinderGeometry(.435,.435,.012,16),new T.MeshLambertMaterial({color:0x20272a}));
-   recess.position.y=.038;drain.add(recess);
+   recess.name='Rattengully · runde Öffnung';roundedFallback(recess,true);recess.position.y=.038;drain.add(recess);
    for(const offset of [-.24,-.12,0,.12,.24]){
     const bar=new T.Mesh(new T.BoxGeometry(.045,.023,2*Math.sqrt(.40**2-offset**2)),grateMat);
     bar.position.set(offset,.055,0);drain.add(bar);

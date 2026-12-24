@@ -12,6 +12,7 @@ const group=new THREE.Group();group.position.set(1,0,2);
 const first=mod.exports.fixedNameplate(group,'METALL',0,1,0,1,.2,Math.PI/2);
 const flat=mod.exports.fixedNameplate(group,'STAHL',1,.08,1,1,.3,0,true);
 assert.equal(group.children.length,2);assert.equal(painted,2);
+assert(!first.userData.floorPaint);assert(flat.userData.floorPaint&&flat.userData.floorPaintPass<1);
 assert.equal(first.name,'Festes Schild · METALL');assert.equal(first.userData.display.width,512);
 assert(!first.material.transparent);assert(first.material.depthTest&&first.material.depthWrite);
 const initial=first.getWorldPosition(new THREE.Vector3()).clone(),rot=first.getWorldQuaternion(new THREE.Quaternion()).clone();

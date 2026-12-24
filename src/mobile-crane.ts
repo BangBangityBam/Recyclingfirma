@@ -1,3 +1,4 @@
+import {vehicleContactShade} from './vehicle-contact-shade';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {hydraulicCylinder} from './round-motion';
@@ -130,6 +131,7 @@ export class MobileCrane<S>{
    const a=k*Math.PI/2;
    box(this.marker,Math.sin(a)*.24,0,Math.cos(a)*.24,k%2?.11:.035,.024,k%2?.035:.11,0xffed69);
   }
+  vehicleContactShade(this.carrier,2.24,2.98,this.wheels.map(w=>w.position));
   this.updateRig();
  }
  get x(){return this.panel.x-Math.sin(this.heading+this.slew)*this.reach;}

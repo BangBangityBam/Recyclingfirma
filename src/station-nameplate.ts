@@ -14,6 +14,7 @@ export function fixedNameplate(parent:T.Object3D,name:string,x:number,y:number,z
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
  const face=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture}));
  face.name='Festes Schild · '+name;face.userData.display=canvas;
+ if(flat){face.userData.floorPaint=true;face.userData.floorPaintPass=.61;}
  face.position.set(x,y,z);face.rotation.set(flat?-Math.PI/2:0,yaw,0,'YXZ');
  face.scale.set(w,h,1);parent.add(face);
  return face;

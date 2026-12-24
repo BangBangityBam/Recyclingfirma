@@ -1,3 +1,5 @@
+import {rooflineNameplate,rooflinePlan} from './roofline-nameplate';
+import {roundedFallback,hydraulicCylinder} from './round-motion';
 import {stableBoxBatch} from './stable-box-faces';
 import {streetGaps,streetPaint,streetPaintMesh,streetShoulders,type StreetMark} from './street-finish';
 import {parkLotPaint,parkLotSurface} from './park-lot-finish';
@@ -43,6 +45,8 @@ export const PARK_PLOTS:ParkPlot[]=definitions.map(([name,category,status],i)=>{
  const entry={x:cx,z:building.z+building.d+4};
  return {id:i+1,name,category,lot,building,apron,walk,entry,status};
 });
+export const PARK_ROOF_SIGNS=PARK_PLOTS.filter(p=>p.status!=='parking'&&p.status!=='reserved').map(p=>rooflinePlan(String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase(),p.building.x+p.building.w/2,p.building.z+p.building.d,p.status==='office'?5.5:8.5,p.building.w));
+export const PARK_ROOF_SIGN_BODIES=PARK_ROOF_SIGNS.flatMap(p=>[{x:p.x,z:p.z,w:p.w,d:.192,h:1.49,bottom:p.bottom+.325},...[-1,1].map(side=>({x:p.x+side*p.w*.35,z:p.z,w:.39,d:.24,h:.45,bottom:p.bottom}))]);
 export const PARK_OFFICE={...PARK_PLOTS[0].entry,w:1.12,d:.64,h:1.65};
 export const PARK_RESEARCH={...PARK_PLOTS[1].entry,w:1.12,d:.64,h:1.65};
 export const PARK_RESEARCH_BENCH={x:PARK_RESEARCH.x+10,z:PARK_RESEARCH.z,w:6,d:3,h:2.8};
@@ -118,7 +122,7 @@ export function parkBlocked(x:number,z:number,margin:number){
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
-type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,yaw:number,flat?:boolean)=>void;
+type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,yaw:number,flat?:boolean)=>T.Mesh|void;
 // The planting and access rectangles refer to the actual plot frontage
 // (south), not the rear walls. Private driveways only break the adjacent
 // edge line; junctions break the centreline too.
@@ -192,7 +196,8 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    const x=b.x+b.w/2,z=b.z+b.d/2,h=p.status==='office'?5.5:8.5;
    const form:BuildingForm=p.status==='office'?'office':p.status==='research'?'research':p.status==='fleet'?'fleet':p.category==='Logistik'?'logistics':'production';
    industrialFacade(root,box,{x,z,w:b.w,d:b.d,h},form,color,webgl);
-   sign(root,String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase(),x,h-.48,b.z+b.d+.025,28,1.05,0);
+   const label=String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase();
+   const plan=PARK_ROOF_SIGNS.find(s=>s.label===label);if(plan)rooflineNameplate(root,box,plan,webgl);
   }else{
    // Floor outlines and a small, non-obstructive ground sign identify
    // future facilities without falsely implying machinery already works.
@@ -400,9 +405,22 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }
   let energyMeter:T.Mesh|undefined,energyLamp:T.Mesh|undefined;
   if(plant.energy){const r=plant.energy;
-   const tank=new T.Mesh(new T.CylinderGeometry(1.68,1.68,2.8,20),new T.MeshLambertMaterial({color:0x647c56}));tank.position.set(r.x,1.6,r.z);root.add(tank);
-   const cap=new T.Mesh(new T.SphereGeometry(1.68,20,12,0,Math.PI*2,0,Math.PI/2),new T.MeshLambertMaterial({color:0x8ba478}));cap.scale.y=.65;cap.position.set(r.x,3,r.z);root.add(cap);
-   box(root,r.x,.15,r.z,r.w,.3,r.d,0x52665c);box(root,r.x,1.35,r.z+1.76,1.5,1.7,.18,0x364d47);energyMeter=box(root,r.x,.6,r.z+1.87,.32,1.25,.035,0x83c56b);energyLamp=box(root,r.x+.51,1.96,r.z+1.87,.18,.18,.04,0xd3d95e);energyMeter.visible=energyLamp.visible=false;sign(root,'BIOGAS-ENERGIEPUFFER',r.x,2.4,r.z+1.87,2.85,.34,0);
+   const tank=new T.Mesh(new T.CylinderGeometry(1.68,1.68,2.8,20),new T.MeshLambertMaterial({color:0x647c56}));tank.name='Biogas · zylindrischer Energiespeicher';roundedFallback(tank,true);tank.userData.tankDepth={x:r.x,z:r.z,role:'shell'};tank.position.set(r.x,1.6,r.z);root.add(tank);
+   const cap=new T.Mesh(new T.SphereGeometry(1.68,20,12,0,Math.PI*2,0,Math.PI/2),new T.MeshLambertMaterial({color:0x8ba478}));cap.name='Biogas · gewölbter Speicherdeckel';roundedFallback(cap,true);cap.userData.tankDepth={x:r.x,z:r.z,role:'shell'};cap.scale.y=.65;cap.position.set(r.x,3,r.z);root.add(cap);
+   // Actual utility plumbing and steel retaining bands, attached to the
+   // existing vessel/base envelope. No invented pressure reading or flow.
+   const piping=new T.Group();piping.name='Biogas · festes Wartungsrohrnetz';root.add(piping);
+   const steel=0x849b9b,bracket=0x4f6668;
+   for(const side of [-1,1]){
+    const pipeX=r.x+side*1.82,pipeZ=r.z+(side>0?-.38:.42),height=side>0?2.42:1.98,cy=.37+height/2;
+    const vertical=hydraulicCylinder(piping,pipeX,cy,pipeZ,.17,height,steel);vertical.name='Biogas · Steigleitung';vertical.userData.tankDepth={x:r.x,z:r.z,role:'service',side};
+    for(const y of [.61,cy+.45]){const clamp=box(piping,r.x+side*1.74,y,pipeZ,.31,.12,.26,bracket);clamp.name='Biogas · Rohrhalter';clamp.userData.tankDepth={x:r.x,z:r.z,role:'service',side};}
+    const coupling=hydraulicCylinder(piping,r.x+side*1.71,.37+height,pipeZ,.17,.25,steel);coupling.rotation.z=Math.PI/2;coupling.name='Biogas · Tankanschluss';coupling.userData.tankDepth={x:r.x,z:r.z,role:'service',side};
+    const footing=box(piping,pipeX,.30,pipeZ,.30,.09,.30,bracket);footing.name='Biogas · Leitungssockel';footing.userData.tankDepth={x:r.x,z:r.z,role:'service',side};
+    const joint=hydraulicCylinder(piping,pipeX,1.30,pipeZ,.235,.20,0xa2b0ac);joint.name='Biogas · Wartungsflansch';joint.userData.tankDepth={x:r.x,z:r.z,role:'service',side};
+   }
+   for(const y of [.77,2.51]){const band=new T.Mesh(new T.CylinderGeometry(1.692,1.692,.054,20,1,true),new T.MeshLambertMaterial({color:0x546c60}));band.name='Biogas · Stahlspannband';band.position.set(r.x,y,r.z);roundedFallback(band,true);band.userData.tankDepth={x:r.x,z:r.z,role:'band'};piping.add(band);}
+   box(root,r.x,.15,r.z,r.w,.3,r.d,0x52665c);const console=box(root,r.x,1.35,r.z+1.76,1.5,1.7,.18,0x364d47);console.userData.tankDepth={x:r.x,z:r.z,role:'panel'};energyMeter=box(root,r.x,.6,r.z+1.87,.32,1.25,.035,0x83c56b);energyLamp=box(root,r.x+.51,1.96,r.z+1.87,.18,.18,.04,0xd3d95e);energyMeter.userData.tankDepth=energyLamp.userData.tankDepth={x:r.x,z:r.z,role:'display'};energyMeter.visible=energyLamp.visible=false;const plate=sign(root,'BIOGAS-ENERGIEPUFFER',r.x,2.4,r.z+1.87,2.85,.34,0);if(plate)plate.userData.tankDepth={x:r.x,z:r.z,role:'display'};
   }
   parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal,energy,feeding)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));if(energyMeter&&plant.energy){const fraction=energy/Math.max(1,c.energyCapacity);energyMeter.visible=fraction>0;energyMeter.scale.y=Math.max(.001,fraction);energyMeter.position.y=.6+.625*fraction;}if(energyLamp)energyLamp.visible=feeding;};
  }

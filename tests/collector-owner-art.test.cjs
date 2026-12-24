@@ -55,3 +55,9 @@ const other=new PetRescue(scene,box,new T.Group(),()=>true);other.restore(snapsh
 assert(other.owner.position.distanceTo(pet.owner.position)<.001);
 other.pickup();assert.equal(other.rescue(),other.reward);assert(!other.owner.visible);
 console.log('PASS: CC0 wheels ground/roll/block/pause, loaded cargo deck contact including thin paper and reload, owner grounded gait and waving elbow, pet rescue restore and payout');
+for(const webgl of [false,true]){const bot=new SmallCollector(scene,box,3,webgl);const keys=['rack','heavy','drive','reach'];assert(keys.every(k=>!bot.cart.getObjectByName('Sammler · Upgrade '+k).visible));
+ for(const key of keys){bot.upgrades[key]=true;bot.update(.02,false,()=>0,()=>true,()=>[],()=>false);for(const k of keys)assert.equal(bot.cart.getObjectByName('Sammler · Upgrade '+k).visible,bot.upgrades[k]);}
+ scene.updateMatrixWorld(true);for(const key of keys){const g=bot.cart.getObjectByName('Sammler · Upgrade '+key),b=new T.Box3().setFromObject(g,true);assert(b.min.x>=bot.point.x-.54&&b.max.x<=bot.point.x+.54&&b.min.z>=bot.point.z-.585&&b.max.z<=bot.point.z+.585&&b.min.y>=0&&b.max.y<.624,'fixed upgrade art stays inside body and below the real load tray');if(webgl)assert(g.children.length<=2);}
+ const item={mesh:new T.Group(),mass:1,volume:1};box(item.mesh,0,.1,0,.55,.2,.47,0x778888);assert(bot.restore(item));scene.add(item.mesh);scene.updateMatrixWorld(true);const cargo=new T.Box3().setFromObject(item.mesh,true);for(const k of keys)assert(!cargo.intersectsBox(new T.Box3().setFromObject(bot.cart.getObjectByName('Sammler · Upgrade '+k),true)));assert.equal(bot.capacity,2);assert.equal(bot.reach,1.55);
+}
+console.log('PASS four actual collector upgrade visibility states, both renderers, no extra collider size or cargo overlap');
