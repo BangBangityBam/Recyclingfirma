@@ -1527,7 +1527,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   btn('Benchmark starten').onclick();run.tick(301);assert.equal(g.qa.report.measurements.length,252);assert(g.qa.report.summary.averageFrameMs>0);
   assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.areas.Industrie.samples,42);assert.equal(g.qa.report.areas["Industriepark Nord"].samples,42);assert.equal(g.qa.report.areas["Industriepark Süd"].samples,42);assert.equal(g.qa.report.settings.weather,'clear');assert.equal(g.qa.weather,'rain');assert(g.qa.showBoxes);
   btn('JSON exportieren').onclick();assert(g.qa.reportText.value.includes('p95FrameMs'));
+  // Depart QA in a real district so the independent 2D minimap must
+  // appear even though this test runtime uses the lightweight renderer.
+  const a1=teleport.children.findIndex(o=>o.textContent.startsWith('A1 ·'));assert(a1>=0);
+  teleport.value=String(a1);btn('Ansehen').onclick();assert(g.qa.status.textContent.startsWith('Teleport · A1'));
   run.key('F4');assert(!g.qa.open);run.flushLock();run.tick(5);g.persist();
+  assert(!run.byId('siteMap').hidden,'Canvas fallback must retain the district minimap');
   assert.equal(run.byId('playtestBadge').textContent,'QA · NICHT GESPEICHERT');assert.equal(g.qa.launchButton.textContent,'QA · F4');assert.equal(g.qa.launchButton.dataset.session,'isolated');
   assert.deepEqual(Array.from(store.entries()),before,'existing playtest slot never overwritten by QA');
   assert.deepEqual(Array.from(normalStore.entries()),normalBefore,'normal slot untouched');

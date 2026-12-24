@@ -5412,7 +5412,9 @@ function hud(){
  const line=!hit&&!utility.driving&&!cart.pushing&&!held.length&&!mag.length&&lineAimed();
  const dock=!hit&&!utility.driving&&dockAimed();
  const district=sectorAt(pos.x,pos.z);
- if(fullHall){
+ // The independent 2D district map works in both WebGL and Canvas fallback.
+ // Its own quantized movement key avoids unnecessary redraws.
+ {
   const rig=activeRig(),dir=rig||utility.driving?vehicleView().getWorldDirection(V()):null;
   const player=rig?rig.carrier.position:pos;
   siteMap(rig?sectorAt(player.x,player.z):district,player,dir?Math.atan2(-dir.x,-dir.z):yaw,destination?.dock,productionLayout);
