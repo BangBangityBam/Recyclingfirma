@@ -2756,7 +2756,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  // Expire that fixture through the real timer before explicitly spawning
  // the deterministic cat; timer=0 alone does not replace an active pet.
  if(g.pets.active){g.pets.remaining=.001;frames(2);assert(!g.pets.active&&!g.pets.owner.visible);}
- context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;assert(g.pets.active&&g.pets.remaining<=45+Math.min(85,Math.ceil(Math.max(0,g.pets.distance-20)/2))&&g.pets.remaining>44);assert.equal(g.pets.kind,'Katze');assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
+ context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;const baseSearch=g.save.yard?60:45,expectedSearch=baseSearch+Math.min(85,Math.ceil(Math.max(0,g.pets.distance-20)/2));assert(g.pets.active&&g.pets.remaining<=expectedSearch&&g.pets.remaining>expectedSearch-.1, 'search deadline matches unlocked areas and exact route distance');assert.equal(g.pets.kind,'Katze');assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
  assert(!get('petDetail').textContent.includes('Presse'));assert(!get('petDetail').textContent.includes('Anlieferung'));
  g.save.petsHelped=2;const beforePet=g.save.cash, target=g.pets.target.clone();
  g.pos.set(target.x,0,target.z+(target.z>8?-4:4));point(target.x,target.y,target.z);key('KeyE');
@@ -3090,6 +3090,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const hand83=carried83.runtime.state().held;
  assert.equal(hand83.length,1);assert.equal(hand83[0].kind,5);
  assert(hand83[0].body.world);
+ // The physical dock press cannot cycle while the reloaded player
+ // stands in its safety area. The same unpaid metal resumes once the
+ // player has stepped aside; the held rejected cardboard stays intact.
+ assert.equal(carried83.runtime.save.salesB1,9);
+ carried83.runtime.pos.set(b83.x-3.5,0,b83.z+1.49);carried83.tick(180);
  assert.equal(carried83.runtime.save.salesB1,17);
  carried83.byId('place').onclick();assert.equal(hand83[0].mode,'loose');
  // Park just beyond the pad with the rear overlapping the delivery grid.

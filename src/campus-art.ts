@@ -10,6 +10,7 @@ import {indicator} from './machine-motion';
 import {workshopProduct,workshopHead,workshopTravel,workshopPiecePose} from './work-product';
 import {factoryModel,type FactoryModel} from './factory-art';
 import {stockyardScrap} from './stockyard-art';
+import {buildDockPress,type DockPressPose} from './dock-press-art';
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
@@ -18,7 +19,7 @@ export const dockControlArt=new Map<Dock,{delivery:(state:DockIndicator,time:num
 export const workMotion:((progress:number,stock:number,active?:boolean)=>void)[]=[];
 export const campusAmbient:((time:number)=>void)[]=[];
 export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
- const controls=new Map<Dock,(active:boolean,progress:number)=>void>();
+ const controls=new Map<Dock,DockPressPose>();
  campusAmbient.length=0;storageFootprints.length=0;dockControlArt.clear();
  const steel=0x304758,cream=0xffdf94,white=0xe0f0ee;
  const cube=new T.BoxGeometry();
@@ -673,28 +674,14 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     }
    }
    // Each actual control has a mounted twin-sided screen and physical
-   // status lamp; the scan traverse still follows existing machine cycles.
+   // status lamp; the mechanical press follows existing machine cycles.
    dockControlArt.set(pad,{
     delivery:buildDockIndicator(root,X+2.5,Z,'LIEFERUNG',webgl,-.18),
     work:buildDockIndicator(root,X-2.5,Z,'START / STOPP',webgl,.18)
    });
-   const beam=new T.Mesh(cube,new T.MeshBasicMaterial({color:accent}));
-   beam.position.set(X,3.42,Z-2.12);beam.scale.set(5.7,.16,.27);root.add(beam);
-   const stripe=new T.Mesh(cube,beam.material);
-   stripe.position.set(X,.075,Z);stripe.scale.set(4.32,.025,.135);stripe.visible=false;root.add(stripe);
-   const slides=[-1,1].map(side=>{
-    const x=X+side*2.76;
-    block(x,3.62,Z,.15,.16,4.94,steel);
-    const shoe=new T.Mesh(cube,new T.MeshLambertMaterial({color:0xffb32d}));
-    shoe.scale.set(.36,.32,.54);shoe.position.set(x,3.47,Z);root.add(shoe);
-    return shoe;
-   });
-   controls.set(pad,(active,progress)=>{
-    // Indicator state is projected from the real game rules separately.
-    stripe.visible=progress>0;
-    beam.position.z=stripe.position.z=Z-2.12+4.24*Math.sin(Math.PI*progress);
-    for(const shoe of slides)shoe.position.z=beam.position.z;
-   });
+   // Replace the old travelling scan beam and glowing floor stripe with
+   // a genuine mechanical press tied to the actual selected parts.
+   controls.set(pad,buildDockPress(root,pad,accent));
    for(let j=-4;j<=4;j++){
     block(X+j*.49,.068,Z-2.1,.27,.012,.13,accent);
     block(X+j*.49,.068,Z+2.1,.27,.012,.13,accent);

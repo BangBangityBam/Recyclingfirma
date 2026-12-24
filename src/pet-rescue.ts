@@ -167,6 +167,11 @@ export class PetRescue {
   this.animals[idx].pose(clear?'walk':'idle',this.age*1.65);
   this.target.copy(this.root.position).add(new T.Vector3(0,.29,0));
  }
+ acknowledging(position:T.Vector3,look:T.Vector3){
+  if(this.active||this.thankLeft<=0)return false;
+  const diff=this.owner.position.clone().add(new T.Vector3(0,1.17,0)).sub(position);
+  return Math.hypot(diff.x,diff.z)<2.15&&diff.normalize().dot(look)>.57;
+ }
  canRescue(position:T.Vector3,look:T.Vector3){
   if(!this.active)return false;
   const diff=this.target.clone().sub(position);

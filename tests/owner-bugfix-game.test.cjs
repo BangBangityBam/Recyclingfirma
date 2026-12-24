@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const file=path.join(__dirname,'game.test.cjs');let source=fs.readFileSync(file,'utf8');
 const marker=" if(process.argv[2]==='--walking-contact'){";
 process.argv[2]='--owner-bugfix-game';
-source=source.replace('globalThis.inspect = {','globalThis.inspect = {updateMag,magnetAttachAge,magnetStrain,magnetReleasedAt,showPressBale,posePress,finishPress,pressVisualHeight,scrapBounds,ROAD_SPECS,roadFleet,roadSpace,roadStrict,');
+source=source.replace('globalThis.inspect = {','globalThis.inspect = {updateMag,magnetAttachAge,magnetStrain,magnetReleasedAt,showPressBale,posePress,finishPress,pressBaleBodies,clearPressBale,pressVisualHeight,scrapBounds,ROAD_SPECS,roadFleet,roadSpace,roadStrict,');
 source=source.replace('  state:()=>({','  activateMag:()=>{save.magnet=1;tool=active=true;},state:()=>({');
 const branch=String.raw`
  if(process.argv[2]==='--owner-bugfix-game'){
@@ -47,7 +47,13 @@ const branch=String.raw`
    assert(shape.min.y>=g.pressBed-.001&&shape.max.y<=.966-.115+.002);
   }
   assert.notDeepEqual(out.children[0].children[0].scale.toArray(),out.children[1].children[0].scale.toArray());
-  console.log('PASS two original metal item silhouettes differ and flatten on the press bed');
+  assert.equal(g.pressBaleBodies.length,2);
+  for(const [i,body] of g.pressBaleBodies.entries()){
+   body.updateAABB();const actual=new g.T.Box3().setFromObject(out.children[i],true);
+   assert(body.world===g.phys&&!g.items.some(s=>s.body===body),'real solid compressed product, never extra stock');
+   for(const axis of ['x','y','z']){assert(Math.abs(body.aabb.lowerBound[axis]-actual.min[axis])<.00015);assert(Math.abs(body.aabb.upperBound[axis]-actual.max[axis])<.00015);}
+  }
+  console.log('PASS two original metal silhouettes, real individually compressed physical collision bodies on the press bed');
   const sign=g.scene.getObjectByName('Festes Schild · VERARBEITUNG'),plate=g.scene.getObjectByName('Verarbeitungsschild · Trägerplatte');
   assert(sign&&plate&&sign.position.x<9.87,'sign mounts visibly in front of east steel beam');
   assert(sign.position.x<plate.position.x-.04,'text in front of backing');
@@ -58,7 +64,7 @@ const branch=String.raw`
    assert(hit?.object===sign,'processing sign obscured at '+y+' '+z+' by '+hit?.object.name);
   }
   console.log('PASS processing sign is exposed in front of its real beam');
-  g.finishPress();let previousHeight=0,previousVolume=0;
+  const bodyList=[...g.pressBaleBodies];g.finishPress();g.clearPressBale();assert(bodyList.every(b=>!b.world)&&g.pressBaleBodies.length===0,'output expiry removes every physics body');let previousHeight=0,previousVolume=0;
   for(const [size,speed,auto] of [[0,0,0],[1,1,0],[2,2,1]]){
    Object.assign(g.save,{size,speed,auto});g.showHopper();g.fitObstacles();g.scene.updateMatrixWorld(true);
    const b=new g.T.Box3().setFromObject(g.press,true),d=b.getSize(new g.T.Vector3()),top=g.pressVisualHeight();

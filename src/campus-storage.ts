@@ -2,6 +2,7 @@ import * as T from 'three';
 import {sectors,type Sector} from './campus';
 import {factoryModel,type FactoryModel} from './factory-art';
 import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
+import type {Shift} from './shift-store';
 
 export type StorageKind='container'|'pallets'|'bins'|'rack'|'pipes'|'utility'|'tank'|'coils'|'ibc'|'drums'|'bales'|'maintenance';
 export type StorageZone={sector:Sector;id:string;x:number;z:number;w:number;d:number;kind:StorageKind;title:string};
@@ -28,8 +29,24 @@ export const storageZones:StorageZone[]=sectors.flatMap(sector=>{
   [.22,.42,4.1,4.4],[.22,.58,4.1,4.4],[.38,.42,4.1,4.4],[.38,.58,4.1,4.4],
   [.62,.42,4.1,4.4],[.62,.58,4.1,4.4],[.78,.18,4.1,4.4],[.78,.82,4.1,4.4]
  ] as const;
- return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]})).filter((_,idx)=>[0,1,2,3,4,5,6,7,12,15,16,19].includes(idx)&&!(sector.key==='industry'&&idx===12)&&!(sector.key==='yard'&&idx===2)&&!(sector.key==='depot'&&idx===12));
+ return points.map(([u,v,w,d],idx)=>({sector,id:sector.code+'-S'+(idx+1),x:sector.key==='yard'&&idx===15?60.5:lot.x+u*lot.w,z:lot.z+v*lot.d,w,d,kind:kinds[sector.code][idx],title:titles[kinds[sector.code][idx]]})).filter((_,idx)=>[0,1,2,3,4,5,6,7,12,15,16,19].includes(idx)&&!(sector.key==='industry'&&idx===12)&&!(sector.key==='yard'&&idx===2)&&!(sector.key==='depot'&&idx===12));
 });
+// A-S16's west unit used to occupy the actual XL delivery console.
+// Put both fixed service units in their own off-road area. A saved
+// player's material/vehicle must never acquire a new collider on load.
+export function configureRelocatedStorage(shift:Shift|null,roadFleet:unknown,grid:number){
+ const i=storageZones.findIndex(z=>z.id==='A-S16');if(i<0)return;
+ const z=storageZones[i],near=(x:number,q:number,m:number)=>Math.abs(x-z.x)<z.w/2+m&&Math.abs(q-z.z)<z.d/2+m;
+ const road=roadFleet as {x?:number,z?:number}|undefined;
+ const roadConflict=Number.isFinite(road?.x)&&Number.isFinite(road?.z)&&near(road!.x!,road!.z!,4.5);
+ const conflict=shift&&(
+  ([[shift.player,.8],[shift.cart,1.4],[shift.utility,2.7],[shift.tablet,.7]] as const).some(([p,m])=>p&&near(p[0],p[1],m))||
+  shift.robots?.some(p=>near(p[0],p[1],1.3))||
+  shift.rigs?.some(p=>near(p[0],p[1],9.0))||
+  shift.belts?.some(p=>near(p[0]*grid,p[1]*grid,1.05))||
+  shift.items.some(p=>p[0]==='loose'&&near(p[2],p[4],1.1)));
+ if(roadConflict||conflict)storageZones.splice(i,1);
+}
 export const storageFootprints:StorageFootprint[]=[];
 const cube=new T.BoxGeometry(1,1,1);
 const cylinder=new T.CylinderGeometry(.5,.5,1,14);
