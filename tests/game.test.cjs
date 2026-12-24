@@ -1130,7 +1130,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const road=g.ROAD_DISPATCH,dispatch=boards.filter(o=>Math.abs(o.position.x-road.x)<.5&&Math.abs(o.position.z-road.z)<.5);
   assert.equal(dispatch.length,4);
   for(const [dx,dz,yaw] of [[.406,0,Math.PI/2],[-.406,0,-Math.PI/2],[0,.326,0],[0,-.326,Math.PI]])assert(dispatch.some(o=>Math.abs(o.position.x-road.x-dx)<1e-6&&Math.abs(o.position.z-road.z-dz)<1e-6&&Math.abs(o.rotation.y-yaw)<1e-6),'roadside board face '+yaw);
-  assert(boards.some(o=>o.position.x===g.PARK_OFFICE.x&&Math.abs(o.position.z-g.PARK_OFFICE.z-.201)<1e-6));
+  // Industrial cabinet art now owns its rigid plaque as a child. World
+  // coordinates and the original interaction point, not the internal
+  // parent-relative transform, are the actual gameplay contract.
+  const parkOffice=g.PARK_OFFICE;
+  assert(boards.some(o=>{const p=o.getWorldPosition(new g.T.Vector3());return Math.abs(p.x-parkOffice.x)<1e-6&&Math.abs(p.z-parkOffice.z-.201)<1e-6&&Math.abs(p.y-1.44)<1e-6;}));
   assert(boards.some(o=>o.position.x===13.35&&o.rotation.y===0&&o.position.z>3.45));
   assert(boards.some(o=>o.position.x===g.cSite.jobs.x&&o.rotation.y===Math.PI&&o.position.z<g.cSite.jobs.z));
   g.pos.set(13.35,0,5.18);run.face(13.35,1.16,3.45);run.byId('action').onclick();assert(run.byId('jobMenu').open);run.byId('jobBack').onclick();
