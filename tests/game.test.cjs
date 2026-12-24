@@ -103,11 +103,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   }
   const dom=new Map(), queue=[], inputEvents=new Map();
   const byId=id=>{if(!dom.has(id)){const e=el(id);e.append(el('i'));if(['--frame-time','--empire-campus'].includes(process.argv[2])&&id==='reserve')e.append(el('button'),el('button'),el('button'));dom.set(id,e);}return dom.get(id);};
-  const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
+  // A fresh page needs a fresh body: QA/FPS/audio append elements with VM
+  // callbacks. The top-level mock body must not retain finished worlds.
+  const sandbox={...context,addEventListener:(key,cb)=>inputEvents.set(key,cb),location:{search,pathname:'/'},Math:Object.assign(Object.create(Math),{random}),document:{...context.document,body:el('body'),getElementById:byId,...(process.argv[2]==='--v100-tools'?{createElementNS:(ns,tag)=>el(tag)}:{})},requestAnimationFrame:fn=>queue.push(fn),
    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
   const mediaElements=[];
   if(process.argv[2]==='--soundtrack-settings'){
-   sandbox.document.body=el('body');
    sandbox.document.createElement=tag=>{
     if(tag!=='audio')return el(tag);
     const media=Object.assign(el(tag),{paused:true,ended:false,currentTime:0,plays:0,loads:0,
@@ -133,6 +134,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const face=(x,y,z)=>{const game=sandbox.inspect;game.aim(Math.atan2(game.pos.x-x,game.pos.z-z),Math.atan2(y-1.66,Math.hypot(x-game.pos.x,z-game.pos.z)));tick(2);};
   return {runtime:sandbox.inspect,mediaElements,byId,tick,advanceEvent:ms=>{eventTime+=ms;},face,lockCalls,flushLock,document:sandbox.document,dispatchDoc:(event)=>docEvents.get(event)?.(),dispatchWindow:(event)=>inputEvents.get(event)?.(),mouse:(dx)=>inputEvents.get('mousemove')({movementX:dx,movementY:0}),key:(code)=>{inputEvents.get('keydown')({code,repeat:false,preventDefault(){}});inputEvents.get('keyup')({code});}};
  };
+ if(process.argv[2]==='--vm-dom-isolation'){
+  releaseAudio();releaseLateSound();
+  const a=await boot(new Map(),()=>.43,'?playtest=1'),b=await boot(new Map(),()=>.43,'?playtest=1');
+  assert.notEqual(a.document.body,b.document.body);
+  assert.notEqual(a.document.body,context.document.body);
+  assert(a.document.body.children.includes(a.runtime.qa.launchButton));
+  assert(b.document.body.children.includes(b.runtime.qa.launchButton));
+  assert(!a.document.body.children.includes(b.runtime.qa.launchButton));
+  assert(!b.document.body.children.includes(a.runtime.qa.launchButton));
+  console.log('PASS: independent VM documents retain only their own QA/FPS callbacks');return;
+ }
  if(process.argv[2]==='--park-fleet'){
   releaseAudio();releaseLateSound();
   const store=new Map(),r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;

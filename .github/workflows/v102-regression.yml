@@ -30,6 +30,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Focused release regression
         run: |
+          node tests/game.test.cjs --vm-dom-isolation
           node tests/control-guide.test.cjs
           node tests/tool-inventory-ui.test.cjs
           node tests/intake-layout.test.cjs
