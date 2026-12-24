@@ -1,0 +1,35 @@
+name: V102 WebGL rendering QA (no deployment)
+on:
+  push:
+    branches: [v102-layout]
+    paths:
+      - 'dist/game.css'
+      - 'dist/index.html'
+      - 'dist/game.js'
+      - 'qa/webgl-smoke.py'
+      - '.github/workflows/v102-webgl-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v102-webgl-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated test browser
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium --only-shell
+      - name: Real software WebGL startup, district and QA diagnostics
+        env:
+          PLAYWRIGHT_USE_MANAGED: '1'
+        run: python qa/webgl-smoke.py
