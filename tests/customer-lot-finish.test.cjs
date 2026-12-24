@@ -7,7 +7,7 @@ for(const site of CUSTOMER_SITES){
  const marks=customerLotPlan(site);assert(marks.length>15);
  for(const r of marks){const l=site.lot;assert(r.x>=l.x&&r.z>=l.z&&r.x+r.w<=l.x+l.w+1e-6&&r.z+r.d<=l.z+l.d+1e-6);}
  if(site.access){const pad=marks.find(m=>m.kind==='collection-pad');assert.equal(pad.w,7);assert.equal(pad.d,8);const access=marks.find(m=>m.kind==='access');assert(Math.abs(Math.sign(site.roadZ-site.z)>0?access.z-(pad.z+pad.d):access.z+access.d-pad.z)<1e-6,'driveway must meet collection pad without grey gap');const entry=marks.filter(m=>m.kind==='pickup-entry');assert.equal(entry.length,2);assert(entry.every(r=>Math.abs(r.x+r.w/2-site.x)>2));}
- else assert(!marks.some(m=>m.kind==='pickup-guide'),'no guide through highway');
+ else {assert(!marks.some(m=>m.kind==='pickup-guide'),'no guide through highway');assert.equal(marks.filter(m=>m.kind==='through-center').length,4);assert(marks.filter(m=>m.kind==='through-center').every(r=>Math.abs(r.x+r.w/2-site.x)>5));}
  unique.add(marks.map(m=>m.kind).join('/'));
  const root=new T.Group();const actual=customerLotSurface(root,site,true);assert(actual.material.map);const fallback=customerLotSurface(root,site,false);assert.equal(fallback.userData.groundPaint.length,marks.length);
 }

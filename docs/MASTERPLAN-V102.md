@@ -226,3 +226,6 @@ Correct low-door visibility in Canvas, recognizable profiled shutters and utilit
 
 ### V102.34 – Broad visual polish
 Four road vehicles, 21 production/sorting machines, 12 scrap finishes, all eight customer lots, mixed deciduous/conifer silhouettes, concrete floor wear and fleet mast clearance. Real source models and existing physics retained.
+
+### V102.35 – Morphing and flicker QA
+Corrected 16 near-coplanar plastic-machine surfaces, actual animated cargo/ramp support, sealed visible mineral bin and mounted van trim. Three.js asset and Canvas camera tests plus 2.8 million cargo contact samples. Existing saves and gameplay preserved.

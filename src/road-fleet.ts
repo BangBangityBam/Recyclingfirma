@@ -46,7 +46,7 @@ function cabShell(p:T.Object3D,w:number,y0:number,y1:number,z0:number,z1:number,
  for(let j=1;j<7;j++){indices.push(0,j+1,j,8,8+j,8+j+1);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
- const mesh=new T.Mesh(g,m);mesh.name='Nutzfahrzeug · abgeschrägte Kabine';mesh.userData.architectureSurface=true;mesh.userData.fleetCabDepth=(z0+z1)/2;mesh.userData.fallbackMaterial=m;mesh.userData.lowPolySilhouette=true;p.add(mesh);return mesh;
+ const mesh=new T.Mesh(g,m);mesh.name='Nutzfahrzeug · abgeschrägte Kabine';mesh.userData.architectureSurface=true;mesh.userData.fleetCabDepth=(z0+z1)/2;mesh.userData.fallbackMaterial=m;mesh.userData.lowPolySilhouette=true;mesh.userData.ownedGeometry=true;p.add(mesh);return mesh;
 }
 function wheel(p:T.Object3D,x:number,z:number,r:number,front:boolean):Wheel{
  const axle=new T.Group(),tire=new T.Group();p.add(axle);axle.position.set(x,r,z);axle.add(tire);
@@ -83,12 +83,16 @@ function build(type:RoadVehicle):Art{
  box(cab,0,s.bedY+.195,cabZ,w*.87,.39,cabLen,s.color).name='Kabine · unterer Türrahmen';
  const roof=s.seatY+.37;
  const roofMesh=box(cab,0,roof,cabZ,w*.86,.11,cabLen,s.color);
+ let vanBody:T.Mesh|undefined;
  // The same CC0 Kenney cab family used by the established yard transporter.
  // Keep the interior separate so opaque windows never obstruct cab view.
  if(type==='van'){
   const cabModel=factoryModel(exterior,'car-delivery-cab',0,r-.05,cabZ,w*.9,roof+.055-(r-.05),cabLen,Math.PI,s.color);
   cabModel.material=new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(s.color).lerp(new T.Color(0xffffff),.68)});
-  cabModel.name='Straßenfahrzeug · modellierte CC0 Kabine van';cabModel.userData.ownedMaterial=true;
+  cabModel.name='Straßenfahrzeug · modellierte CC0 Kabine van';cabModel.userData.ownedMaterial=true;vanBody=cabModel;
+  // The original tapered delivery model is narrower/recessed at the lights.
+  // This attached fascia spans its front and carries the headlamp assemblies.
+  box(exterior,0,s.bedY+.15,frontZ+.09,w*.86,.34,.20,0x34454a).name='Lieferwagen · Scheinwerferträger';
  }else{
   // Use a real faceted shell instead of rescaling the same pickup cab
   // into each HGV. Front panes and fascia lie ahead of the shell faces.
@@ -112,7 +116,7 @@ function build(type:RoadVehicle):Art{
  for(const side of [-1,1]){
   for(const z of [frontZ+.05,rearZ-.05])box(cab,side*w*.40,(roof+s.bedY+.38)/2,z,.10,roof-s.bedY-.38,.10,s.color);
   box(cab,side*w*.43,s.bedY+.44,cabZ,.07,.55,cabLen*.94,s.color);
-  const mirrorZ=frontZ+(type==='van'?.49:.25);
+  const mirrorZ=frontZ+(type==='van'?.70:.25);
   box(cab,side*w*.455,roof-.34,mirrorZ,.12,.16,.16,metal);
   // Distinct metal mirrors, step and marker lamps fit the original
   // width. The glass, door handle and seam project a few centimetres.
@@ -121,8 +125,20 @@ function build(type:RoadVehicle):Art{
    box(exterior,x,roof-.46,cabZ,.018,.51,cabLen*.69,0x263d44).name='Seitenscheibe · Dichtung';
    box(exterior,x+side*.012,roof-.46,cabZ,.008,.45,cabLen*.61,0x507786).name='Seitenscheibe';
   }
-  box(exterior,x+side*.011,s.bedY+.54,cabZ+.12,.015,.056,.21,0x273e43).name='Kabinentür · Griff';
-  box(exterior,side*w*.405,roof-.34,mirrorZ,w*.166,.072,.16,metal).name='Spiegelarm';
+  // Attach the handle to the actual curved Kenney side (not its AABB).
+  let handleX=x+side*.011,armX=side*w*.405,armWidth=w*.166;
+  if(vanBody){
+   vanBody.updateMatrixWorld(true);
+   const raySide=(y:number,z:number)=>new T.Raycaster(new T.Vector3(side*2,y,z),new T.Vector3(-side,0,0)).intersectObject(vanBody!,true)[0]?.point.x;
+   const wall=raySide(s.bedY+.54,cabZ+.12);
+   if(wall!==undefined)handleX=wall+side*.004;
+   const mirrorWall=raySide(roof-.34,mirrorZ);
+   if(mirrorWall!==undefined){
+    const inner=Math.abs(mirrorWall)-.035,outer=w*.48;armX=side*(inner+outer)/2;armWidth=outer-inner;
+   }else{armX=side*w*.385;armWidth=w*.205;}
+  }
+  box(exterior,handleX,s.bedY+.54,cabZ+.12,.015,.056,.21,0x273e43).name='Kabinentür · Griff';
+  box(exterior,armX,roof-.34,mirrorZ,armWidth,.072,.16,metal).name='Spiegelarm';
   box(exterior,side*w*.48,roof-.34,mirrorZ,.060,.21,.12,0x2e4248).name='Spiegelgehäuse';
   box(exterior,side*w*.48,roof-.34,mirrorZ+.066,.050,.16,.009,0x9fb9be).name='Spiegelfläche';
   box(exterior,side*w*.427,r+.24,cabZ,.13,.09,cabLen*.76,0x293d43).name='Kabinentritt';
@@ -156,10 +172,10 @@ function build(type:RoadVehicle):Art{
  box(group,0,s.bedY+.07,-d/2+.041,w*.87,.16,.078,metal).name='Frontstoßfänger';
  box(group,0,s.bedY-.03,d/2-.043,w*.83,.10,.075,metal).name='Heckstoßfänger';
  // Universal front registration inset and rear loading-frame reflector.
- box(exterior,0,s.bedY+.065,frontZ-.037,.29,.09,.012,0xd6deda).name='Kennzeichenhalter';
+ box(exterior,0,s.bedY+.065,-d/2+.001,.29,.09,.012,0xd6deda).name='Kennzeichenhalter';
  bed.position.set(0,s.bedY,s.bedZ);
  box(bed,0,-.065,0,w*.91,.13,s.deckDepth,metal);
- for(const sign of [-1,1])box(bed,sign*w*.42,.02,0,.06,.12,s.deckDepth,0x8f9c97);
+ for(const sign of [-1,1])box(bed,sign*w*.435,.02,0,.04,.12,s.deckDepth,0x8f9c97);
  // Real deck rails and restrained wheel guidance along the existing
  // support surface. All new trim is either flush or outside the cargo
  // envelope, and never changes the support calculation.
@@ -187,16 +203,16 @@ function build(type:RoadVehicle):Art{
    // Recessed exterior panels and horizontal reflective strip distinguish
    // the truck's tall body from the light delivery van.
    const panelZ=s.deckDepth*.19;
-   box(bed,x+side*.009,h*.67,panelZ,.018,h*.28,s.deckDepth*.33,type==='truck'?0x4d6951:0x9d733c).name='Aufbau · Kontrastfeld';
+   box(bed,x+side*.006,h*.67,panelZ,.028,h*.28,s.deckDepth*.33,type==='truck'?0x4d6951:0x9d733c).name='Aufbau · Kontrastfeld';
    for(let j=0;j<3;j++)box(bed,x+side*.016,.18,s.deckDepth*(-.34+j*.34),.012,.09,s.deckDepth*.12,0xe8bc58).name='Aufbau · Seitenreflektor';
-   box(bed,x+side*.008,h*.90,0,.016,.065,s.deckDepth*.94,0x4d6368).name='Aufbau · Dachleiste';
+   box(bed,x+side*.005,h*.90,0,.022,.065,s.deckDepth*.94,0x4d6368).name='Aufbau · Dachleiste';
   }
  }
  const back=s.deckDepth/2;
  bed.add(ramp);ramp.position.set(0,0,back);
  const rampLength=Math.hypot(s.bedY,s.reach);
- box(ramp,0,-.045,rampLength/2,w*.83,.09,rampLength,metal);
- for(const side of [-1,1])box(ramp,side*w*.38,.01,rampLength/2,.055,.045,rampLength,0xc3a24d);
+ box(ramp,0,-.045,rampLength/2,w*.89,.09,rampLength,metal);
+ for(const side of [-1,1])box(ramp,side*w*.43,.01,rampLength/2,.035,.045,rampLength,0xc3a24d);
  for(let j=1;j<6;j++)box(ramp,0,.015,j*rampLength/6,w*.82,.035,.07,dark);
  // Tow has winch drum and a cable that lengthens as the wreck approaches.
  let cable:T.Mesh|undefined;
@@ -249,20 +265,88 @@ function cargoArt(kind:RoadCargoKind){
  }else if(kind==='rubble'){
   // A heavy covered-sided bulk bin rides on the existing truck deck.
   // The deterministic mineral shapes stay within its walls and load envelope.
-  box(group,0,.12,0,1.94,.24,2.48,0x6a7475);
-  for(const side of [-1,1]){box(group,side*.93,.54,0,.12,.84,2.48,0x687678);box(group,0,.54,side*1.18,1.82,.84,.12,0x687678);}
-  for(let n=0;n<18;n++){const x=(n%3-1)*.52,z=(Math.floor(n/3)%3-1)*.66,y=.35+Math.floor(n/9)*.29;box(group,x,y,z,.46,.26,.53,n%3===0?0xa69886:0x878782).rotation.y=(n%5-.2)*.11;}
+  group.userData.fleetCargoContainer=true;
+  const floor=box(group,0,.12,0,1.98,.24,2.48,0x6a7475);floor.name='Mineralcontainer · Boden';floor.userData.cargoBinRole='floor';
+  // Four joined walls sit exactly on the base; end walls fill the span
+  // between side walls, without overlapping corner faces.
+  for(const side of [-1,1]){
+   const long=box(group,side*.93,.60,0,.12,.72,2.48,0x687678),short=box(group,0,.60,side*1.18,1.74,.72,.12,0x687678);
+   long.name=short.name='Mineralcontainer · Wand';
+   long.userData.cargoBinRole=short.userData.cargoBinRole='wall';
+   long.userData.fleetCargoWallNormal=[side,0,0];short.userData.fleetCargoWallNormal=[0,0,side];
+  }
+  for(let n=0;n<18;n++){
+   const x=(n%3-1)*.52,z=(Math.floor(n/3)%3-1)*.66,y=.37+Math.floor(n/9)*.26;
+   const rock=box(group,x,y,z,.42,.26,.50,n%3===0?0xa69886:0x878782);
+   rock.rotation.y=(n%5-.2)*.05;rock.name='Mineralcontainer · Inhalt';rock.userData.cargoBinRole='contents';
+  }
  }else{
   // The bulky pickup is a real sofa, rotated to fit the existing deck.
   factoryModel(group,'furniture-sofa',0,.007,0,2.15,1.46,1.59,Math.PI/2,0x92725a);
  }
  return group;
 }
+// Exact authored cargo section in the vertical/forward plane. Our old
+// fixed +/- .70 m supports were too short for the real 2.48 m bins:
+// as they slid onto a ramp, up to 28 cm of their leading edge sank in.
+// Cache the real points/edges once per material, with reusable scratch
+// buffers. Edges crossing the deck hinge matter just as much as vertices.
+type LoadSection={points:number[];edges:number[];front:number;rear:number;y:Float64Array;z:Float64Array};
+const LOAD_SECTIONS=new Map<RoadCargoKind,LoadSection>();
+function loadSection(kind:RoadCargoKind,group:T.Group):LoadSection{
+ let cached=LOAD_SECTIONS.get(kind);if(cached)return cached;
+ group.updateMatrixWorld(true);
+ const inverse=group.matrixWorld.clone().invert(),points:number[]=[],edges:number[]=[],ids=new Map<string,number>(),pairs=new Set<string>();
+ const local=new T.Vector3(),matrix=new T.Matrix4();
+ group.traverse(obj=>{
+  if(!(obj instanceof T.Mesh))return;
+  const geo=obj.geometry,pos=geo.getAttribute('position');if(!pos)return;
+  matrix.multiplyMatrices(inverse,obj.matrixWorld);const localIds:number[]=[];
+  for(let i=0;i<pos.count;i++){
+   local.fromBufferAttribute(pos,i).applyMatrix4(matrix);
+   const key=Math.round(local.y*100000)+':'+Math.round(local.z*100000);
+   let idx=ids.get(key);if(idx===undefined){idx=points.length/2;ids.set(key,idx);points.push(local.y,local.z);}localIds.push(idx);
+  }
+  const edge=(a:number,b:number)=>{a=localIds[a];b=localIds[b];if(a===b)return;const key=Math.min(a,b)+':'+Math.max(a,b);if(!pairs.has(key)){pairs.add(key);edges.push(a,b);}};
+  const count=geo.index?.count??pos.count;
+  for(let j=0;j+2<count;j+=3){const a=geo.index?geo.index.getX(j):j,b=geo.index?geo.index.getX(j+1):j+1,c=geo.index?geo.index.getX(j+2):j+2;edge(a,b);edge(b,c);edge(c,a);}
+ });
+ let minY=Infinity,front=Infinity,rear=-Infinity;
+ for(let i=0;i<points.length;i+=2)minY=Math.min(minY,points[i]);
+ for(let i=0;i<points.length;i+=2)if(points[i]<=minY+.07){front=Math.min(front,points[i+1]);rear=Math.max(rear,points[i+1]);}
+ cached={points,edges,front,rear,y:new Float64Array(points.length/2),z:new Float64Array(points.length/2)};
+ LOAD_SECTIONS.set(kind,cached);return cached;
+}
+function rampCargoHeight(section:LoadSection,rotation:number,z:number,rear:number,reach:number,bedY:number){
+ const end=rear+reach,ca=Math.cos(rotation),si=Math.sin(rotation);
+ // Raised guide bars are about 3 cm above the plate. Stay slightly
+ // above their surface while still settling exactly onto the flat deck.
+ const step=.14,lift=.034;
+ const surface=(q:number)=>bedY*clamp01((end-q)/reach)+Math.max(0,Math.min(lift,(q-rear)*lift/step,(end-q)*lift/step));
+ let required=-Infinity;
+ for(let i=0,j=0;i<section.points.length;i+=2,j++){
+  const y=section.points[i],p=section.points[i+1];
+  section.y[j]=ca*y-si*p;section.z[j]=z+si*y+ca*p;
+  required=Math.max(required,surface(section.z[j])-section.y[j]);
+ }
+ // A triangle edge can straddle a break in the support plane. Check
+ // intersections with each profile kink, not only the endpoints.
+ for(let i=0;i<section.edges.length;i+=2){
+  const a=section.edges[i],b=section.edges[i+1],az=section.z[a],bz=section.z[b],lo=Math.min(az,bz),hi=Math.max(az,bz);
+  if(hi-lo<1e-8)continue;
+  for(const at of [rear,rear+step,end-step,end])if(at>lo&&at<hi){
+   const t=(at-az)/(bz-az),y=section.y[a]+(section.y[b]-section.y[a])*t;
+   required=Math.max(required,surface(at)-y);
+  }
+ }
+ return required;
+}
 export class RoadFleet{
  readonly model=new T.Group();
  private typeValue:RoadVehicle='van';
  private art:Art;
  private cargoModel?:T.Group;
+ private cargoSection?:LoadSection;
  private cargoValue:RoadCargo|null=null;
  private phaseValue:RoadPhase='idle';
  private loadingTime=0;
@@ -341,9 +425,9 @@ export class RoadFleet{
  private clearCargoArt(){
   if(!this.cargoModel)return;
   this.model.remove(this.cargoModel);this.cargoModel.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.fallbackMaterial)o.geometry.dispose();});
-  this.cargoModel=undefined;
+  this.cargoModel=undefined;this.cargoSection=undefined;
  }
- private renderCargo(c:RoadCargo){this.clearCargoArt();this.cargoValue={...c};this.cargoModel=cargoArt(c.kind);this.model.add(this.cargoModel);}
+ private renderCargo(c:RoadCargo){this.clearCargoArt();this.cargoValue={...c};this.cargoModel=cargoArt(c.kind);this.cargoSection=loadSection(c.kind,this.cargoModel);this.model.add(this.cargoModel);}
  private checkLoadingSpace(available?:RoadAvailable){
   if(!available)return true;
   const p=this.pose,s=this.spec;
@@ -379,11 +463,14 @@ export class RoadFleet{
    // Front and rear axles separately sample ramp/deck/ground support.
    // The body tilts only while its wheels are on different heights.
    const z=t>=1?s.bedZ:groundZ+(s.bedZ-groundZ)*t;
-   const axle=this.cargoValue?.kind==='car'||this.cargoValue?.kind==='wreck'?1.12:.70;
+   const section=this.cargoSection!;
    const support=(q:number)=>s.bedY*clamp01((rear+s.reach-q)/s.reach);
-   const front=support(z-axle),back=support(z+axle);
-   car.position.set(0,(front+back)/2,z);
-   car.rotation.x=Math.atan2(front-back,axle*2);
+   const front=support(z+section.front),back=support(z+section.rear),span=Math.max(.1,section.rear-section.front);
+   const tilt=Math.atan2(front-back,span);
+   const nominal=front+(back-front)*(-section.front/span);
+   const actual=t>0&&t<1?Math.max(nominal,rampCargoHeight(section,tilt,z,rear,s.reach,s.bedY)):t===1?s.bedY:0;
+   car.position.set(0,actual,z);
+   car.rotation.x=tilt;
    if(cable){
     const start=new T.Vector3(0,s.bedY+.28,s.bedZ-s.deckDepth/2+.45);
     const end=new T.Vector3(0,car.position.y+.37,car.position.z-1.25);

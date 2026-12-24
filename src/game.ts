@@ -1267,6 +1267,8 @@ fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,productionLayout.industry?.027:
 fixedNameplate(customersWorld,'AUSSENLAGER',SATELLITE_PANEL.x,1.38,SATELLITE_PANEL.z-.338,.66,.18,Math.PI);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x+.406,1.37,ROAD_DISPATCH.z,.49,.18,Math.PI/2);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x-.406,1.37,ROAD_DISPATCH.z,.60,.24,-Math.PI/2);
+fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x,1.37,ROAD_DISPATCH.z+.326,.68,.26,0);
+fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x,1.37,ROAD_DISPATCH.z-.326,.68,.26,Math.PI);
 box(customersWorld,DRIVER_DEPOT.x+11,1.30,DRIVER_DEPOT.z+12,.22,2.6,.22,0x52616a);fixedNameplate(customersWorld,'FAHRER-DEPOT',DRIVER_DEPOT.x+11,2.5,DRIVER_DEPOT.z+12,5.3,.9,Math.PI);
 fixedNameplate(customersWorld,'FAHRER-DEPOT 2',DRIVER_DEPOT_2.x+11,2.5,DRIVER_DEPOT_2.z+12,5.3,.9,Math.PI);
 for(const site of CUSTOMER_SITES){
@@ -1602,7 +1604,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.34';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.35';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

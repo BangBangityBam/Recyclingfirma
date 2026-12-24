@@ -17,7 +17,16 @@ export function customerLotPlan(s:CustomerSite):CustomerMark[]{
  // Approach follows the actual 12m access exactly; no planted or parking
  // surface enters it. For the logistics site the road is itself the spine.
  if(s.access)rect('access',0,side*13.0,11.8,18.0,asphalt);
- else rect('access',0,0,lot.w,12,asphalt);
+ else{
+  rect('access',0,0,lot.w,12,asphalt);
+  // The logistics lot is part of the through-road network. Join the
+  // actual highway edge markings at both ends, keeping the real pickup
+  // region and turn-in paths clear of painted stripes.
+  for(const sign of [-1,1]){
+   for(const dz of [-5.48,5.48])rect('through-edge',sign*(lot.w/2-3.9),dz,7.8,.14,paint);
+   for(const dx of [10,19])rect('through-center',sign*dx,0,3,.14,paint);
+  }
+ }
  // Individual customer property usage, not eight identical grey slabs.
  for(const sign of [-1,1]){
   const dx=sign*19.0,zz=side*12.5;

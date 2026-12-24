@@ -271,7 +271,10 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
    const z=side*(d/2-.065);
    // Split the wide apron into two removable covers and a dark middle
    // service recess. Panels never overrun the chassis.
-   const serviceWidth=2.06,cover=(w-.24-serviceWidth)/2;
+   // The plastic station's full-width end blocks stop at x=±3.38.
+   // Recess the cabinet's outer side 4 cm there, rather than duplicate
+   // that end-block plane and get depth-buffer fighting.
+   const serviceWidth=2.06,cover=(w-(kind==='plastic'?.32:.24)-serviceWidth)/2;
    for(const dx of [-1,1])p(dx*(serviceWidth/2+cover/2),.49,z,cover,.73,.105,color);
    p(0,.49,z,serviceWidth,.73,.105,palette.dark);
    machineServiceFace(p,side,d,kind,stage);
@@ -283,7 +286,9 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
     p(dx,.51,frame,.76,.58,.035,palette.rail);
     p(dx,.51,face,.62,.44,.015,palette.dark);
     for(let k=0;k<5;k++)p(dx,.35+k*.077,side*(d/2-.004),.48,.029,.008,palette.steel);
-    for(const off of [-.30,.30])for(const y of [.26,.76])p(dx+off,y,side*(d/2-.004),.043,.043,.008,palette.light);
+    // Plastic end blocks start at y=.70 and occupy the plane z=±d/2.
+    // Place their upper fastening below that block, not coplanar with it.
+    for(const off of [-.30,.30])for(const y of [.26,kind==='plastic'?.665:.76])p(dx+off,y,side*(d/2-.004),.043,.043,.008,palette.light);
    }
    for(const dx of [-w*.225,w*.225]){
     p(dx,.50,frame,.77,.50,.035,palette.rail);

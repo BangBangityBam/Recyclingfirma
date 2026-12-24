@@ -130,6 +130,23 @@ export class SimpleRenderer {
    // datum. Their actual world-space depth then decides the layer, as in
    // WebGL, so wall paint cannot cover shutter bays when looking down.
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
+    // A real open bin contains rubble below the rim. The depth of one
+    // big side face is not comparable to individual rock face averages.
+    // Sort only tagged meshes within this rigid cargo's local frame:
+    // far walls -> contents -> near walls, preserving the normal scene pass.
+    const role=obj.userData.cargoBinRole,group=obj.parent;
+    if(role&&group){
+     const anchor=-group.getWorldPosition(new T.Vector3()).applyMatrix4(camera.matrixWorldInverse).z;
+     const detail=T.MathUtils.clamp((distance(points)-anchor)*.018,-.035,.035);
+     if(role==='floor')return anchor+.17+detail;
+     if(role==='contents')return anchor+detail;
+     if(role==='wall'){
+      const localEye=eye.clone().applyMatrix4(group.matrixWorld.clone().invert());
+      const outward=obj.userData.fleetCargoWallNormal?new T.Vector3().fromArray(obj.userData.fleetCargoWallNormal):Math.abs(obj.position.x)>Math.abs(obj.position.z)?new T.Vector3(Math.sign(obj.position.x),0,0):new T.Vector3(0,0,Math.sign(obj.position.z));
+      const nearWall=localEye.sub(obj.position).dot(outward)>0;
+      return anchor+(nearWall?-.11:.11)+detail;
+     }
+    }
     if(!obj.userData.architectureSurface)return distance(points);
     const wn=normal.clone().transformDirection(camera.matrixWorld);
     if(Math.abs(wn.y)>.15)return distance(points);
