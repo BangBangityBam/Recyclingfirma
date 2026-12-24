@@ -202,17 +202,25 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
 // length. It is one indexed geometry and one material/draw batch, not
 // extra meshes for every ring.
 function rollerProfile(){
- const g=new T.CylinderGeometry(.5,.5,1,12,8);
- const v=g.getAttribute('position'),colors:number[]=[];
+ const position:number[]=[],normals:number[]=[],colors:number[]=[],indices:number[]=[];
  const steel=new T.Color(0xa8bdc0),end=new T.Color(0x485f66),collar=new T.Color(0x758b91);
- for(let i=0;i<v.count;i++){
-  const y=Math.abs(v.getY(i)),rad=y>.49?.90:y>.36?.96:1;
-  v.setX(i,v.getX(i)*rad);v.setZ(i,v.getZ(i)*rad);
-  const c=y>.49?end:y>.36?collar:steel;
-  colors.push(c.r,c.g,c.b);
+ const levels=[[-.5,.45],[-.36,.5],[.36,.5],[.5,.45]];
+ const point=(j:number,k:number)=>new T.Vector3(Math.cos(j*Math.PI/6)*levels[k][1],levels[k][0],Math.sin(j*Math.PI/6)*levels[k][1]);
+ function face(points:T.Vector3[],c:T.Color,normal?:T.Vector3){
+  const n=normal??points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).normalize(),i=position.length/3;
+  for(const p of points){position.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z);colors.push(c.r,c.g,c.b);}
+  indices.push(i,i+1,i+2,i,i+2,i+3);
  }
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();
- return g;
+ // Use independent, long rectangular facets, rather than sorting the
+ // two skinny triangles separately in the Canvas fallback. No seams
+ // appear when adjacent metal rollers are seen from an oblique angle.
+ for(let j=0;j<12;j++){
+  for(let k=0;k<3;k++)face([point(j,k),point(j,k+1),point(j+1,k+1),point(j+1,k)],k===1?steel:collar);
+  const bottom=new T.Vector3(0,-.5,0),top=new T.Vector3(0,.5,0);
+  face([bottom,point(j,0),point(j+1,0),bottom.clone()],end,new T.Vector3(0,-1,0));
+  face([top,point(j+1,3),point(j,3),top.clone()],end,new T.Vector3(0,1,0));
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeBoundingSphere();return g;
 }
 const rollerGeo=/* @__PURE__ */ rollerProfile();
 const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
@@ -222,7 +230,7 @@ const rollerFallback=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa})
 export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean){
  const length=d-.24,spacing=w/n,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
  if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
- else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
+ else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
 }
 // Distinct service-panel shapes echo the individual processes, not
 // just a recolour of one press. These are fixed low panels on the chassis:
