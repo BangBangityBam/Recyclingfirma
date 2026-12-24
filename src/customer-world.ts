@@ -7,6 +7,7 @@ import {streetGaps,streetPaint,streetPaintMesh,streetShoulders} from './street-f
 import {TERRAIN} from './landscape';
 import {safeVergeTree,addVergeTrees,type VergeTree} from './tree-art';
 import {industrialFacade,pitchedRoof,details,type BuildingForm} from './park-detail';
+import {customerLotSurface} from './customer-lot-art';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
 import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
@@ -103,27 +104,7 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
    industrialFacade(root,box,{...b,h:eave},form,b.color,webgl,site.z<site.roadZ?1:-1);
    if(gable)pitchedRoof(root,b,eave,form==='residential'?0x985e48:0x7e6b50);
   }
-  // The destination is more than a uniformly coloured rectangle: a
-  // paved, recognisable access path meets the real collection bay, and
-  // concrete walk strips follow the building frontage. All are flush art.
-  const approachSide=Math.sign(site.roadZ-site.z),yardArt=details(root,box,'Kundenhof · Zufahrt und Gehwege',site.x,site.z,webgl,p=>{
-   if(approachSide){
-    p(0,.004,approachSide*13.5,11.8,.006,17,0x69777b);
-    for(const side of [-1,1])p(side*5.58,.010,approachSide*13.5,.11,.012,16.8,0xbec8bf);
-   }
-   for(const b of site.buildings){const front=site.z<site.roadZ?1:-1;
-    p(b.x-site.x,.004,b.z-site.z+front*(b.d/2+1.05),b.w-.15,.006,2.1,0xbac0b7);
-   }
-   if(site.id==='residential'||site.id==='farm')for(const side of [-1,1])p(side*23.5,.004,approachSide*12.5,5.8,.006,12.5,site.id==='farm'?0x9b9a74:0x8f9d7c);
-   else if(site.id==='supermarket'||site.id==='workshop'||site.id==='tradepark'){
-    for(const side of [-1,1])for(let k=0;k<3;k++){const x=side*(8.6+k*3.0);p(x,.010,approachSide*15,.12,.012,4.7,0xd2cdbb);}
-   }
-  });for(const m of yardArt.children)m.userData.shell=true;
-  // A clearly painted collection bay, entirely free of solid objects.
-  for(const side of [-1,1]){
-   box(root,site.x+side*3.5,.007,site.z,.12,.014,8,0xf2d475);
-   box(root,site.x,.007,site.z+side*4,7,.014,.12,0xf2d475);
-  }
+  customerLotSurface(root,site,webgl);
  }
  // Mark the outside road vehicle staging/return depot on its own floor.
  // No stored road vehicle occupies an original industrial traffic lane.

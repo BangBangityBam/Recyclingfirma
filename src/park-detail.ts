@@ -197,14 +197,32 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
  });
  g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.traverse(o=>{if(o instanceof T.Mesh)o.userData.architectureSurface=true;});return g;
 }
-const rollerGeo=/* @__PURE__ */ new T.CylinderGeometry(.5,.5,1,12);
-const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});
-// Replace the stock rectangular slats with actual cylindrical rollers in the
-// same envelope and on the same contact/animation datum.
+// Machined steel drum with recessed end collars and a brushed centre.
+// The profile never exceeds the original radius or bearing-to-bearing
+// length. It is one indexed geometry and one material/draw batch, not
+// extra meshes for every ring.
+function rollerProfile(){
+ const g=new T.CylinderGeometry(.5,.5,1,12,8);
+ const v=g.getAttribute('position'),colors:number[]=[];
+ const steel=new T.Color(0xa8bdc0),end=new T.Color(0x485f66),collar=new T.Color(0x758b91);
+ for(let i=0;i<v.count;i++){
+  const y=Math.abs(v.getY(i)),rad=y>.49?.90:y>.36?.96:1;
+  v.setX(i,v.getX(i)*rad);v.setZ(i,v.getZ(i)*rad);
+  const c=y>.49?end:y>.36?collar:steel;
+  colors.push(c.r,c.g,c.b);
+ }
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();
+ return g;
+}
+const rollerGeo=/* @__PURE__ */ rollerProfile();
+const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
+const rollerFallback=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});
+// Same contact and animation datum, now with explicit faceted profiles
+// in the near Canvas renderer as well as the WebGL instance batch.
 export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean){
  const length=d-.24,spacing=w/n,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
  if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
- else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
+ else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
 }
 // Distinct service-panel shapes echo the individual processes, not
 // just a recolour of one press. These are fixed low panels on the chassis:
@@ -249,10 +267,62 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
    for(const dx of [-1,1])p(dx*(serviceWidth/2+cover/2),.49,z,cover,.73,.105,color);
    p(0,.49,z,serviceWidth,.73,.105,palette.dark);
    machineServiceFace(p,side,d,kind,stage);
-   for(const dx of [-w*.38,w*.38]){p(dx,.46,z+side*.018,.62,.46,.08,palette.dark);for(let k=0;k<4;k++)p(dx,.32+k*.09,z+side*.052,.45,.035,.018,palette.steel);}
-   for(const dx of [-w*.22,w*.22]){p(dx,.49,z+side*.035,.42,.42,.052,palette.rail);p(dx,.49,z+side*.064,.11,.20,.018,palette.light);}
-   // Non-overlapping bolted guard end caps. The centre feed remains open.
-   for(const dx of [-w*.46,w*.46])p(dx,1.14,z,.20,.25,.11,palette.amber);
+   // Broad outer cabinets with a real raised frame, angled-looking
+   // contrast stripe, six louvers, dark inset handles and corner fasteners.
+   // Keep inserts in the outer side strip and below the moving tool/roller.
+   const face=side*(d/2-.010),frame=side*(d/2-.026);
+   for(const dx of [-w*.37,w*.37]){
+    p(dx,.51,frame,.76,.58,.035,palette.rail);
+    p(dx,.51,face,.62,.44,.015,palette.dark);
+    for(let k=0;k<5;k++)p(dx,.35+k*.077,side*(d/2-.004),.48,.029,.008,palette.steel);
+    for(const off of [-.30,.30])for(const y of [.26,.76])p(dx+off,y,side*(d/2-.004),.043,.043,.008,palette.light);
+   }
+   for(const dx of [-w*.225,w*.225]){
+    p(dx,.50,frame,.77,.50,.035,palette.rail);
+    p(dx,.50,face,.63,.37,.015,color);
+    p(dx,.54,side*(d/2-.004),.27,.09,.008,palette.steel);
+    p(dx,.42,side*(d/2-.004),.12,.055,.008,palette.dark);
+   }
+   // Robust base sill and yellow end-cap guards make the chassis weight
+   // and service edges readable even from the opposite loading lane.
+   p(0,.075,frame,w-.36,.13,.035,palette.dark);
+   p(0,.89,frame,w-.38,.07,.035,palette.steel);
+   for(const dx of [-w*.46,w*.46]){
+    p(dx,.52,frame,.26,.57,.035,palette.amber);
+    for(let j=0;j<3;j++)p(dx,.32+j*.18,face,.26,.072,.015,palette.dark);
+   }
+   // High contrast equipment-specific gantry pillar faces. These follow
+   // the EXISTING pillar locations and project outward only into the
+   // 0.03m side allowance; no bars across the central cargo path.
+   if(kind!=='production'){
+    const sz=side*(d/2-.012),pillar=kind==='sorting'?.96:kind==='plastic'?.92:1.35;
+    if(kind==='plastic'){
+     for(const dx of [-pillar,pillar]){
+      p(dx,2.29,sz,.43,.92,.024,palette.dark);
+      for(let k=0;k<5;k++)p(dx,2.03+.13*k,side*(d/2-.002),.31,.062,.004,k%2?palette.steel:0x6a8b89);
+     }
+     // Plastic moulding chamber's fixed lower protective badge.
+     p(0,1.64,sz,1.08,.18,.024,stage?palette.amber:0x70ab9f);
+    }else{
+     for(const dx of [-pillar,pillar]){
+      const pw=kind==='sorting'?.19:.205;
+      p(dx,2.14,sz,pw,1.20,.024,color);
+      p(dx,2.57,side*(d/2-.002),pw,.30,.004,palette.steel);
+      p(dx,1.65,side*(d/2-.002),pw,.22,.004,palette.amber);
+      for(const y of [1.61,1.73])p(dx,y,side*(d/2-.002),pw,.043,.004,palette.dark);
+      p(dx,2.23,side*(d/2-.002),pw,.15,.004,serviceColors[kind]??palette.light);
+     }
+    }
+   }else if(side===-1){
+    // The four workshop tools have a taller rear frame. Colour panel
+    // and crown trim on the rear posts and cap, clear of their moving rod.
+    for(const dx of [-.88,.88]){
+     p(dx,2.63,-.64,.105,2.72,.026,stage===0?0xe97837:stage===1?0xd5a03e:stage===2?0x448eda:0x39b698);
+     p(dx,1.42,-.618,.09,.30,.018,palette.amber);
+    }
+    p(0,4.16,.329,1.95,.16,.018,palette.steel);
+    for(const dx of [-.84,.84])p(dx,4.16,.34,.22,.095,.006,palette.dark);
+   }
   }
   // Individual equipment identity with narrow functional looking service
   // housings outboard of the central moving tool, not across its travel.
@@ -261,7 +331,7 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
   }else if(kind==='electronics'||kind==='sorting'){
    p(-1.35,2.60,-d*.37,.22,.55,.30,palette.dark);p(-1.35,2.80,-d*.37,.16,.18,.18,palette.amber);
   }else if(kind==='hazardous'||kind==='bio'){
-   p(1.25,2.2,-d*.38,.27,1.23,.24,color);p(1.25,2.89,-d*.38,.40,.17,.39,palette.steel);
+   p(1.39,2.2,-d*.38,.27,1.23,.24,color);p(1.39,2.89,-d*.38,.40,.17,.39,palette.steel);
   }else if(kind==='wood'||kind==='tires'||kind==='plastic'){
    p(1.35,2.08,-d*.34,.25,1.33,.25,palette.dark);for(let j=0;j<3;j++)p(1.35,1.68+j*.31,-d*.34,.34,.10,.34,palette.steel);
   }

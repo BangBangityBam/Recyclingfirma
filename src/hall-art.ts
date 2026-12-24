@@ -29,6 +29,13 @@ export function hallFloorPlan(){
   const points:number[]=[];for(let j=0;j<10;j++){const a=j*Math.PI/5,p=r*(.75+.23*Math.sin(i*13+j*5.7));points.push(x+p*Math.cos(a)*1.4,z+p*Math.sin(a));}
   marks.push({paint:i%4?'#aaaca6':'#a5a8a2',points});
  }
+ // Larger softly toned patches from industrial foot traffic and equipment
+ // behind the working area: irregular shapes, no fake floor tiles.
+ for(let i=0;i<12;i++){
+  const x=left+3+((i*9.721)%(W-6)),z=north+3+((i*13.372)%(D-6)),r=.62+(i%4)*.29;
+  const points:number[]=[];for(let j=0;j<12;j++){const a=j*Math.PI/6,t=r*(.84+.17*Math.sin(i*7+j*3.3));points.push(x+t*Math.cos(a)*1.7,z+t*Math.sin(a));}
+  marks.push({paint:i%3?'#a8aba5':'#a0a39c',points});
+ }
  // Only machine keep-clear corners; no long, disconnected yellow lanes.
  for(const [x,z,hw,hd,col] of [[0,-6.2,1.96,1.86,'#b09664'],[PAPER_BIN.x,PAPER_BIN.z,1.49,1.4,'#7294a0']] as const){
   for(const sx of [-1,1])for(const sz of [-1,1]){

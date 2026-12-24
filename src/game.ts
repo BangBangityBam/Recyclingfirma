@@ -10,7 +10,7 @@ import {RESEARCH} from './park-research';
 import {ParkStockroom,STOCK_TRANSFER_ID,stockSourcePlot,stockTargetPlot,renderStockroom,type StockPlan} from './park-stockroom';
 import {PLANTS,plantMaterials,isPlant} from './park-plants';
 import {ParkWarehouse,routePlant,isResidueRoute,isSatelliteRoute,renderSatellite,renderPlant,renderResearch,renderWarehouse,renderDismantle,renderWood,woodDismantleSeconds,woodBoardSeconds,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
-import {buildEmpireCampus,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
+import {buildEmpireCampus,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
 import {ParkShuttleRoute,SHUTTLE_BERTH} from './park-shuttle-route';
 import {ParkShuttle,SHUTTLE_COST,SHUTTLE_MATERIALS} from './park-shuttle';
 import {DispatchRoute,driverTripDuration,type DriverSlot} from './dispatch-route';
@@ -632,7 +632,7 @@ for(const side of [-1,1]){box(empireCampusArt,SHUTTLE_BERTH.x+side*2.6,.016,SHUT
 fixedNameplate(empireCampusArt,'WERKSFAHRER',SHUTTLE_BERTH.x,.029,SHUTTLE_BERTH.z-4,3.6,.65,0,true);
 for(const [i,update] of parkMotion.entries()){const old=workMotion[i];workMotion[i]=(progress,stock,active=progress>0)=>{old?.(progress,stock,active);update(progress,stock,active);};}
 buildCompactStorage([yardScene,depotScene,industryScene],fullHall);
-const remoteFloodlights=[{parent:empireCampusArt,x:PARK_FLEET_PANEL.x+.27,z:PARK_FLEET_PANEL.z,baseY:0,front:1,height:8.3},...PARK_PLOTS.filter(p=>p.status!=='parking'&&p.status!=='reserved').flatMap(p=>[-1,1].map(side=>({parent:empireCampusArt,x:p.building.x+p.building.w/2+side*11,z:p.building.z+p.building.d-1.5,baseY:(p.status==='office'?5.5:8.5)+.02,front:1}))),...CUSTOMER_SITES.flatMap(s=>s.buildings.map(b=>({parent:customersWorld,x:b.x,z:b.z+(s.z<s.roadZ?1:-1)*(b.d/2-1.2),baseY:b.h+.02,front:s.z<s.roadZ?1:-1})))];
+const remoteFloodlights=[{parent:empireCampusArt,x:PARK_FLEET_LIGHT.x,z:PARK_FLEET_LIGHT.z,baseY:0,front:1,height:8.3},...PARK_PLOTS.filter(p=>p.status!=='parking'&&p.status!=='reserved').flatMap(p=>[-1,1].map(side=>({parent:empireCampusArt,x:p.building.x+p.building.w/2+side*11,z:p.building.z+p.building.d-1.5,baseY:(p.status==='office'?5.5:8.5)+.02,front:1}))),...CUSTOMER_SITES.flatMap(s=>s.buildings.map(b=>({parent:customersWorld,x:b.x,z:b.z+(s.z<s.roadZ?1:-1)*(b.d/2-1.2),baseY:b.h+.02,front:s.z<s.roadZ?1:-1})))];
 const atmosphere=new Atmosphere(scene,skyDome,hemisphere,sun,[yardScene,depotScene,industryScene],fullHall,remoteFloodlights);
 const updateWind=fullHall?windPark(industryScene):undefined;
 const shutters=new Map([gate,depotGate,industryGate].map(door=>[door,new RollupGate(door.mesh)]));
@@ -1284,7 +1284,7 @@ const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
- if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_PANEL.x+.27,PARK_FLEET_PANEL.z,.43,.43,8.3);}
+ if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);}
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
   const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;
@@ -1601,7 +1601,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.33';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.34';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

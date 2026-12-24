@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
+import {stableBoxFaces,faceGeometry} from './stable-box-faces';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
 export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed'|'organics';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
@@ -33,51 +34,144 @@ const MAT=new Map<number,T.MeshLambertMaterial>();
 function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);
- mesh.position.set(x,y,z);p.add(mesh);return mesh;
+ mesh.position.set(x,y,z);mesh.userData.fleetBox=[w,h,d];p.add(mesh);return mesh;
+}
+// Modelled angular cab body, built from a chamfered cross-section. The
+// shorter, taller HGV nose differs recognisably from the CC0 delivery van.
+function cabShell(p:T.Object3D,w:number,y0:number,y1:number,z0:number,z1:number,c:number){
+ const hw=w/2,hh=y1-y0,b=.085,positions:number[]=[],indices:number[]=[];
+ const profile=[[-hw+b,y0], [hw-b,y0], [hw,y0+b], [hw,y1-b], [hw-b,y1],[-hw+b,y1],[-hw,y1-b],[-hw,y0+b]];
+ for(const z of [z0,z1])for(const [x,y] of profile)positions.push(x,y,z);
+ for(let j=0;j<profile.length;j++){const k=(j+1)%profile.length;indices.push(j,k,k+8,j,k+8,j+8);}
+ for(let j=1;j<7;j++){indices.push(0,j+1,j,8,8+j,8+j+1);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
+ const mesh=new T.Mesh(g,m);mesh.name='Nutzfahrzeug · abgeschrägte Kabine';mesh.userData.architectureSurface=true;mesh.userData.fleetCabDepth=(z0+z1)/2;mesh.userData.fallbackMaterial=m;mesh.userData.lowPolySilhouette=true;p.add(mesh);return mesh;
 }
 function wheel(p:T.Object3D,x:number,z:number,r:number,front:boolean):Wheel{
  const axle=new T.Group(),tire=new T.Group();p.add(axle);axle.position.set(x,r,z);axle.add(tire);
  factoryModel(tire,r>.40?'car-wheel-truck':'car-wheel-pickup',0,-r,0,.23,r*2,r*2,x<0?Math.PI:0,0x272c30);
  return {axle,tire,front,radius:r};
 }
+const BATCH_MAT=new T.MeshLambertMaterial({vertexColors:true});
+function batchRigidBoxes(parent:T.Group,label:string,exclude:readonly T.Object3D[]=[],upright=false){
+ const meshes=parent.children.filter(o=>o instanceof T.Mesh&&o.userData.fleetBox&&!exclude.includes(o)) as T.Mesh[];
+ if(!meshes.length)return;
+ const boxes=meshes.map(m=>({matrix:new T.Matrix4().compose(m.position,m.quaternion,new T.Vector3(...m.userData.fleetBox as [number,number,number])),color:(m.material as T.MeshLambertMaterial).color}));
+ const faces=stableBoxFaces(boxes),visible=new Map(faces.all);
+ for(const [i,f] of faces.changed)visible.set(i,f);
+ const batch=new T.Mesh(faceGeometry(boxes,visible),BATCH_MAT);
+ batch.name=label;batch.userData.fallbackMaterial=BATCH_MAT;batch.userData.stableFaces=true;batch.userData.ownedGeometry=true;
+ batch.userData.architectureSurface=upright;
+ // Names and original component extents are retained for model tests and
+ // diagnostics; only authored duplicate coplanar fragments are removed.
+ batch.userData.fleetParts=meshes.map((m,i)=>({name:m.name,position:m.position.toArray(),size:m.userData.fleetBox,color:boxes[i].color.getHex()}));
+ batch.userData.removedCoincidentArea=faces.removed;
+ for(const m of meshes){parent.remove(m);m.geometry.dispose();}
+ parent.add(batch);
+}
 function build(type:RoadVehicle):Art{
  const s=ROAD_VEHICLES[type],group=new T.Group(),cab=new T.Group(),exterior=new T.Group(),bed=new T.Group(),ramp=new T.Group(),wheels:Wheel[]=[];
  group.add(cab,exterior,bed);const w=s.width,d=s.depth,metal=0x4f5e62,dark=0x263337;
- const cabLen=type==='van'?1.65:1.70,cabZ=-d/2+cabLen*.5;
+ const originalCabLen=type==='van'?1.65:1.70;
+ // Cabin now ends before the load compartment/deck. Both the wheel
+ // locations and the driving camera position retain their old dimensions.
+ const frontZ=-d/2+.055,deckFront=s.bedZ-s.deckDepth/2;
+ const rearZ=deckFront-.055,cabLen=rearZ-frontZ,cabZ=(frontZ+rearZ)/2;
  const r=type==='van'?.34:.45;
  box(group,0,r+.16,0,w*.86,.24,d*.91,dark);
- box(cab,0,s.bedY+.18,cabZ,w*.88,.73,cabLen,s.color);
+ box(cab,0,s.bedY+.195,cabZ,w*.87,.39,cabLen,s.color).name='Kabine · unterer Türrahmen';
  const roof=s.seatY+.37;
  const roofMesh=box(cab,0,roof,cabZ,w*.86,.11,cabLen,s.color);
  // The same CC0 Kenney cab family used by the established yard transporter.
  // Keep the interior separate so opaque windows never obstruct cab view.
- const nose=type==='van'?'car-delivery-cab':'car-pickup-cab';
- const cabModel=factoryModel(exterior,nose,0,r-.05,cabZ,w*.9,roof+.055-(r-.05),cabLen*.98,Math.PI,s.color);
- cabModel.material=new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(s.color).lerp(new T.Color(0xffffff),.68)});
- cabModel.name='Straßenfahrzeug · modellierte Kabine '+type;cabModel.userData.ownedMaterial=true;cab.visible=false;
- // Open frame and translucent glass avoid blocked first-person view.
- for(const sign of [-1,1]){
-  for(const z of [cabZ-cabLen*.43,cabZ+cabLen*.43])
-   box(cab,sign*w*.40,(roof+s.bedY+.38)/2,z,.10,roof-s.bedY-.38,.12,s.color);
-  box(cab,sign*w*.43,s.bedY+.44,cabZ,.10,.55,cabLen*.94,s.color);
-  box(cab,sign*w*.27,s.bedY+.13,-d/2+.045,.28,.22,.09,0xf4e1b3);
-  box(exterior,sign*w*.27,s.bedY+.13,-d/2+.043,.28,.18,.076,0xf4e1b3);
-  box(group,sign*w*.34,s.bedY-.10,d/2-.015,.23,.14,.06,0xb13328);
-  box(cab,sign*w*.45,roof-.34,cabZ-.42,.13,.16,.23,metal);
-  wheels.push(wheel(group,sign*w*.42,-d/2+cabLen*.58,r,true));
-  wheels.push(wheel(group,sign*w*.42,d/2-.85,r,false));
-  if(type==='truck')wheels.push(wheel(group,sign*w*.42,d/2-1.75,r,false));
+ if(type==='van'){
+  const cabModel=factoryModel(exterior,'car-delivery-cab',0,r-.05,cabZ,w*.9,roof+.055-(r-.05),cabLen,Math.PI,s.color);
+  cabModel.material=new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(s.color).lerp(new T.Color(0xffffff),.68)});
+  cabModel.name='Straßenfahrzeug · modellierte CC0 Kabine van';cabModel.userData.ownedMaterial=true;
+ }else{
+  // Use a real faceted shell instead of rescaling the same pickup cab
+  // into each HGV. Front panes and fascia lie ahead of the shell faces.
+  cabShell(exterior,w*.90,r+.045,roof+.035,frontZ,rearZ,s.color);
+  const face=frontZ-.013,glassY=roof-.42;
+  box(exterior,0,glassY,face,w*.79,.55,.021,0x203941).name='Windschutzscheibe · Dichtung';
+  for(const side of [-1,1])box(exterior,side*w*.196,glassY,face-.018,w*.365,.48,.014,0x56808f).name='Windschutzscheibe · Glasfeld';
+  box(exterior,0,glassY,face-.029,.027,.52,.006,0x809699).name='Scheibenmittelsteg';
+  const grilleY=s.bedY+.16;
+  box(exterior,0,grilleY,face,w*.49,.27,.021,0x293d43).name='Kühlergrill';
+  for(let k=0;k<4;k++)box(exterior,0,grilleY-.094+k*.063,face-.017,w*.45,.024,.009,0x84969b);
+  box(exterior,0,roof+.069,cabZ,w*.74,.060,cabLen*.83,0x687c80).name='Kabine · Dachblende';
+  // Flatbed and recovery truck each have its own roof equipment.
+  if(type==='tow'){box(exterior,0,roof+.132,cabZ,.81,.066,.20,metal);for(const side of [-1,1])box(exterior,side*.20,roof+.205,cabZ,.32,.08,.18,0xf0ac30).name='Warnbalken';}
+  if(type==='flatbed')for(const side of [-1,1])box(exterior,side*w*.26,roof+.106,cabZ-.20,.19,.05,.13,0xe5c46a).name='Dachmarkierung';
+  if(type==='truck')box(exterior,0,roof+.14,cabZ+.11,w*.78,.19,cabLen*.60,s.color).name='Lkw · Windabweiser';
  }
- box(cab,0,s.bedY+.42,cabZ-cabLen*.28,w*.70,.13,.33,dark);
+ cab.visible=false;
+ // Cab view uses an open frame. No solid glass plane obstructs the
+ // driver's sight line; dashboard and two seat backs lie below/behind it.
+ for(const side of [-1,1]){
+  for(const z of [frontZ+.05,rearZ-.05])box(cab,side*w*.40,(roof+s.bedY+.38)/2,z,.10,roof-s.bedY-.38,.10,s.color);
+  box(cab,side*w*.43,s.bedY+.44,cabZ,.07,.55,cabLen*.94,s.color);
+  const mirrorZ=frontZ+(type==='van'?.49:.25);
+  box(cab,side*w*.455,roof-.34,mirrorZ,.12,.16,.16,metal);
+  // Distinct metal mirrors, step and marker lamps fit the original
+  // width. The glass, door handle and seam project a few centimetres.
+  const x=side*w*.45;
+  if(type!=='van'){
+   box(exterior,x,roof-.46,cabZ,.018,.51,cabLen*.69,0x263d44).name='Seitenscheibe · Dichtung';
+   box(exterior,x+side*.012,roof-.46,cabZ,.008,.45,cabLen*.61,0x507786).name='Seitenscheibe';
+  }
+  box(exterior,x+side*.011,s.bedY+.54,cabZ+.12,.015,.056,.21,0x273e43).name='Kabinentür · Griff';
+  box(exterior,side*w*.405,roof-.34,mirrorZ,w*.166,.072,.16,metal).name='Spiegelarm';
+  box(exterior,side*w*.48,roof-.34,mirrorZ,.060,.21,.12,0x2e4248).name='Spiegelgehäuse';
+  box(exterior,side*w*.48,roof-.34,mirrorZ+.066,.050,.16,.009,0x9fb9be).name='Spiegelfläche';
+  box(exterior,side*w*.427,r+.24,cabZ,.13,.09,cabLen*.76,0x293d43).name='Kabinentritt';
+  box(exterior,side*w*.427,r+.29,cabZ,.13,.01,cabLen*.72,0x85989c);
+  const noseY=s.bedY+.15;
+  box(exterior,side*w*.32,noseY,frontZ-.013,.35,.24,.021,0x32454b).name='Scheinwerfer · Rahmen';
+  box(exterior,side*w*.32,noseY,frontZ-.030,.29,.18,.011,0xf3e6bd).name='Scheinwerfer';
+  box(exterior,side*w*.32,noseY-.119,frontZ-.032,.25,.040,.009,0xe1a445).name='Blinker';
+  box(group,side*w*.35,s.bedY-.085,d/2-.022,.30,.19,.035,0x273b42).name='Heckleuchte · Rahmen';
+  box(group,side*w*.35,s.bedY-.04,d/2-.001,.245,.075,.007,0xb93b2b).name='Heckleuchte · rot';
+  box(group,side*w*.35,s.bedY-.138,d/2-.001,.245,.063,.007,0xe9a94b).name='Heckleuchte · Blinker';
+  wheels.push(wheel(group,side*w*.42,-d/2+originalCabLen*.58,r,true));
+  wheels.push(wheel(group,side*w*.42,d/2-.85,r,false));
+  if(type==='truck')wheels.push(wheel(group,side*w*.42,d/2-1.75,r,false));
+ }
+ // Dashboard sits beneath the visible forward glass opening.
+ const dashZ=frontZ+.17,dashY=s.bedY+.44;
+ box(cab,0,dashY,dashZ,w*.76,.15,.27,dark).name='Armaturenbrett';
+ box(cab,-w*.20,dashY+.09,dashZ+.073,w*.30,.052,.13,0x486066).name='Instrumententräger';
+ for(let j=0;j<3;j++)box(cab,-w*.29+j*w*.095,dashY+.123,dashZ+.095,.069,.022,.06,0xb2c0ba).name='Bordinstrument';
+ box(cab,w*.22,dashY+.10,dashZ,.24,.034,.065,0xb1c0ba).name='Lüftungsleiste';
  const steering=new T.Mesh(new T.TorusGeometry(.147,.024,6,16),new T.MeshLambertMaterial({color:dark}));
  steering.position.set(-w*.19,s.seatY-.27,s.seatZ-.46);steering.rotation.x=-.60;cab.add(steering);
- box(cab,0,s.seatY-.5,s.seatZ+.25,.48,.18,.52,0x3f4b4e);
- box(group,0,s.bedY+.1,-d/2+.035,w*.86,.19,.07,metal);
- box(exterior,0,s.bedY+.38,-d/2+.041,w*.47,.19,.052,dark);
- for(let i=-2;i<=2;i++)box(exterior,i*w*.079,s.bedY+.38,-d/2+.011,.032,.14,.011,0x9cacaa);
+ // Keep the driver's original camera in place and both seat models
+ // within the cab; the hidden back wall prevents cabin/bed overlap.
+ const seatZ=Math.min(s.seatZ+.13,rearZ-.21);
+ for(const side of [-1,1]){
+  box(cab,side*w*.19,s.seatY-.53,seatZ,.43,.15,.34,0x405359).name='Sitzpolster';
+  box(cab,side*w*.19,s.seatY-.26,seatZ+.14,.43,.43,.095,0x52686b).name='Rückenlehne';
+ }
+ box(group,0,s.bedY+.07,-d/2+.041,w*.87,.16,.078,metal).name='Frontstoßfänger';
+ box(group,0,s.bedY-.03,d/2-.043,w*.83,.10,.075,metal).name='Heckstoßfänger';
+ // Universal front registration inset and rear loading-frame reflector.
+ box(exterior,0,s.bedY+.065,frontZ-.037,.29,.09,.012,0xd6deda).name='Kennzeichenhalter';
  bed.position.set(0,s.bedY,s.bedZ);
  box(bed,0,-.065,0,w*.91,.13,s.deckDepth,metal);
  for(const sign of [-1,1])box(bed,sign*w*.42,.02,0,.06,.12,s.deckDepth,0x8f9c97);
+ // Real deck rails and restrained wheel guidance along the existing
+ // support surface. All new trim is either flush or outside the cargo
+ // envelope, and never changes the support calculation.
+ if(type==='tow'||type==='flatbed'){
+  for(const side of [-1,1]){
+   const railX=side*w*.445;
+   box(bed,railX,.08,0,.055,.12,s.deckDepth-.16,0x273f47).name='Deck · Seitenprofil';
+   for(let j=0;j<4;j++)box(bed,side*w*.474,.047,-s.deckDepth*.37+j*s.deckDepth*.246,.029,.075,.12,0xd9ae4d).name='Deck · Seitenmarkierung';
+   for(let j=0;j<3;j++)box(bed,side*w*.395,-.107,-s.deckDepth*.32+j*s.deckDepth*.32,.15,.10,.17,0x657b7d).name='Deck · Zurröse';
+  }
+  if(type==='flatbed')for(const side of [-1,1])box(bed,side*w*.455,.36,-s.deckDepth/2+.13,.07,.70,.12,0x637b7d).name='Stirnwandpfosten';
+ }
  if(type==='van'||type==='truck'){
   const h=type==='van'?1.26:1.70;
   box(bed,0,h*.5,-s.deckDepth/2+.06,w*.89,h,.12,s.color);
@@ -90,6 +184,12 @@ function build(type:RoadVehicle):Art{
    for(const z of [-s.deckDepth*.3,0,s.deckDepth*.3])box(bed,x,h*.52,z,.022,h*.80,.06,metal);
    box(bed,x,.18,0,.026,.13,s.deckDepth*.94,0xd8d1b5);
    box(bed,side*w*.416,h*.5,s.deckDepth/2-.045,.06,h,.08,0xb8c4c3);
+   // Recessed exterior panels and horizontal reflective strip distinguish
+   // the truck's tall body from the light delivery van.
+   const panelZ=s.deckDepth*.19;
+   box(bed,x+side*.009,h*.67,panelZ,.018,h*.28,s.deckDepth*.33,type==='truck'?0x4d6951:0x9d733c).name='Aufbau · Kontrastfeld';
+   for(let j=0;j<3;j++)box(bed,x+side*.016,.18,s.deckDepth*(-.34+j*.34),.012,.09,s.deckDepth*.12,0xe8bc58).name='Aufbau · Seitenreflektor';
+   box(bed,x+side*.008,h*.90,0,.016,.065,s.deckDepth*.94,0x4d6368).name='Aufbau · Dachleiste';
   }
  }
  const back=s.deckDepth/2;
@@ -105,6 +205,14 @@ function build(type:RoadVehicle):Art{
   const spool=new T.Mesh(new T.CylinderGeometry(.17,.17,.50,12),new T.MeshLambertMaterial({color:0x988e77}));spool.position.set(0,.28,-back+.45);spool.rotation.z=Math.PI/2;bed.add(spool);
   cable=box(group,0,.5,0,.032,1,.032,0x454c48);cable.visible=false;
  }
+ // One bounded draw batch per rigid group, rather than dozens of extra
+ // draw calls per vehicle. Preserve moving wheel/ramp/winch meshes.
+ batchRigidBoxes(cab,'Kabine · Armaturen und Rahmen',[roofMesh]);
+ batchRigidBoxes(exterior,'Fahrzeug · Glas, Beleuchtung und Fahrzeugdetails',[],true);
+ if(type!=='van')for(const mesh of exterior.children)if(mesh.userData.stableFaces)mesh.userData.fleetCabDepth=cabZ;
+ batchRigidBoxes(bed,'Ladeaufbau · Rahmen und Ladekanten');
+ batchRigidBoxes(ramp,'Verladerampe · Stahl und Führung');
+ batchRigidBoxes(group,'Fahrzeugrahmen · Chassis und Heckleuchten',cable?[cable]:[]);
  return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels};
 }
 function cargoArt(kind:RoadCargoKind){
@@ -178,7 +286,7 @@ export class RoadFleet{
  private replace(type:RoadVehicle){
   if(type===this.type)return;
   this.model.remove(this.art.group);
-  this.art.group.traverse(o=>{if(o instanceof T.Mesh){if(!o.userData.fallbackMaterial)o.geometry.dispose();if(o.userData.ownedMaterial)(o.material as T.Material).dispose();}});
+  this.art.group.traverse(o=>{if(o instanceof T.Mesh){if(!o.userData.fallbackMaterial||o.userData.ownedGeometry)o.geometry.dispose();if(o.userData.ownedMaterial)(o.material as T.Material).dispose();}});
   this.typeValue=type;this.art=build(type);this.model.add(this.art.group);this.setCabView(this.cabView);
  }
  select(type:RoadVehicle,available:RoadAvailable,spawn:RoadPose=this.pose){

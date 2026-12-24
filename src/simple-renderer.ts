@@ -133,8 +133,16 @@ export class SimpleRenderer {
     if(!obj.userData.architectureSurface)return distance(points);
     const wn=normal.clone().transformDirection(camera.matrixWorld);
     if(Math.abs(wn.y)>.15)return distance(points);
+    // Cab trim is on one small, rigid vertical panel. Use the same
+    // lateral datum on each face so a wide gasket cannot conceal one
+    // windshield or headlamp merely because the camera is oblique.
+    const anchor=obj.userData.fleetCabDepth;
+    const inv=anchor===undefined?null:obj.matrixWorld.clone().invert();
+    const localNormal=inv?wn.clone().transformDirection(inv):null;
     return -points.reduce((sum,p)=>{
-     const v=p.clone().applyMatrix4(camera.matrixWorld);v.y=eye.y;
+     let v=p.clone().applyMatrix4(camera.matrixWorld);
+     if(inv&&localNormal){v.applyMatrix4(inv);if(Math.abs(localNormal.z)>.93)v.x=0;else if(Math.abs(localNormal.x)>.93)v.z=anchor;v.applyMatrix4(obj.matrixWorld);}
+     v.y=eye.y;
      return sum+v.applyMatrix4(camera.matrixWorldInverse).z;
     },0)/points.length;
    };
@@ -166,7 +174,7 @@ export class SimpleRenderer {
       n.subVectors(q,p).cross(e.subVectors(r,p));
       if(n.dot(p)>=0||p.z>near&&q.z>near&&r.z>near)continue;
       const points=clip([p,q,r]);if(points.length<3)continue;
-      const d=obj.userData.flatSign?depth:distance(points),shade=obj.userData.flatSign?1:.66+.29*Math.max(0,n.normalize().dot(light));
+      const d=obj.userData.flatSign?depth:facadeDepth(points,n),shade=obj.userData.flatSign?1:.66+.29*Math.max(0,n.normalize().dot(light));
       const paint=(col?ink.setRGB(col.getX(i),col.getY(i),col.getZ(i)):ink.copy(base)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
       list.push({points,depth:d,paint,pass,wire:false});
      }

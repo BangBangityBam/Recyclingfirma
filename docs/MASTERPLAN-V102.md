@@ -223,3 +223,6 @@ Shared planar rain-puddle reflections, neutral-white floodlights (including stor
 
 ### V102.33 – Industrial frontages and working bays
 Correct low-door visibility in Canvas, recognizable profiled shutters and utility panels, open access to real truck pads with practical floor guides. Same collision footprints, original art style.
+
+### V102.34 – Broad visual polish
+Four road vehicles, 21 production/sorting machines, 12 scrap finishes, all eight customer lots, mixed deciduous/conifer silhouettes, concrete floor wear and fleet mast clearance. Real source models and existing physics retained.

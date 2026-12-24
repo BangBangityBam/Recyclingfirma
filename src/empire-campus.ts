@@ -52,6 +52,7 @@ export const PARK_SERVICE_BAY={x:PARK_WORKSHOP.x,z:PARK_WORKSHOP.z+18,w:16,d:16}
 export const PARK_SERVICE_PANEL={x:PARK_SERVICE_BAY.x+9.6,z:PARK_SERVICE_BAY.z,w:1.12,d:.64,h:1.65};
 export const PARK_FUEL_PUMP={x:PARK_SERVICE_BAY.x+12,z:PARK_SERVICE_BAY.z-3,w:.85,d:.66,h:2.1};
 export const PARK_FLEET_PANEL={x:PARK_VEHICLE_PAD.x+9,z:PARK_VEHICLE_PAD.z,w:1.12,d:.64,h:1.65};
+export const PARK_FLEET_LIGHT={x:parkingPlot.lot.x+parkingPlot.lot.w-.9,z:parkingPlot.lot.z+parkingPlot.lot.d-4,w:.43,d:.43,h:8.3};
 export const parkFleetNear=(p:Point)=>Math.abs(p.x-PARK_VEHICLE_PAD.x)<PARK_VEHICLE_PAD.w/2-1&&Math.abs(p.z-PARK_VEHICLE_PAD.z)<PARK_VEHICLE_PAD.d/2-1;
 export const PARK_FLEET_SLOTS=(['van','tow','flatbed','truck'] as const).map((key,i)=>({key,x:parkingPlot.entry.x-18+i*12,z:parkingPlot.entry.z-7,yaw:0}));
 export const PARK_RECEIPT={...PARK_PLOTS[4].entry,w:1.12,d:.64,h:1.65};
@@ -110,7 +111,7 @@ export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(p
 const parkObstacles=[...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
- return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
+ return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP,PARK_FLEET_LIGHT].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
@@ -165,7 +166,7 @@ function paintBay(root:T.Group,box:Box,b:BayVisual,color:number,accent:number,we
  box(root,b.x,.017,b.z,b.w,.010,b.d,color).userData.floorPaint=true;
  const r={x:b.x-b.w/2,z:b.z-b.d/2,w:b.w,d:b.d};
  const mark=streetPaintMesh(root,r,bayGuideMarks(b,accent,service),webgl,'Ladebucht · Einfahrts- und Spurführung');
- mark.position.y=.024;mark.userData.groundPaintPass=.58;return mark;
+ mark.position.y=.024;mark.userData.roadPaint=false;mark.userData.bayPaint=true;mark.userData.groundPaintPass=.58;return mark;
 }
 export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,webgl=false){
  root.name='Industriepark · Masterplan';parkMotion.length=0;
