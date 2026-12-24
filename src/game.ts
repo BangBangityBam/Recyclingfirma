@@ -6118,15 +6118,15 @@ if(save.trapCrafted&&previousTrap&&typeof previousTrap==='object'){const t=previ
 if(held.length||mag.length||pets.carrying)toolInventory.clearSelection();else {tool=toolInventory.selectedTool==='magnet';tabletHeld=toolInventory.selectedTool==='tablet';device.visible=tool;showTablet();}
 camera.position.copy(pos).add(V(0,1.66,0));camera.rotation.set(pitch,yaw,0,'YXZ');
 if(PLAYTEST){
- const target=(label:string,point:T.Vector3):QATarget=>({label,point:()=>point.clone()});
+ const target=(label:string,point:T.Vector3,distance?:number):QATarget=>({label,point:()=>point.clone(),distance});
  const destinations:QATarget[]=[
   target('Starthalle',V(-7,1.3,5)),target('Anlieferhof',V(18,1,6.85)),target('Anlieferhof · Bestellpult',yardReceiving),...freightHubs.map(h=>target(h.b.name,h.panel)),target('Umschlaglager',V(40,1,6.85)),target('Industriehof',V(114,1,7.5)),
   target('Metallpresse',pressPos),target('Kartonpresse',paperTarget),target('Dachtrichter',intakeTarget),target('Trichterautomatik',roofAutoTarget),
   target('Kartonautomatik',cartonControl),target('Sortierband',BELT_IN),target('Werkbank',benchTarget),target('Helfer',helperPanel),target('Sammler',collectorPanel),
-  target('Lagerpresse',depotMachine),target('Kfz-Presse',carPanel),target('Magnetkran',cranePanel),target('Krallenkran Beladung',bulkLoader.panel),
-  target('Krallenkran Entladung',bulkReceiver.panel),target('Kunststoffanlage',plasticLine.point),target('Faseranlage',fiberLine.point),
+  target('Lagerpresse',depotMachine),target('Kfz-Presse',carPanel),target('Magnetkran',cranePanel,4.5),target('Krallenkran Beladung',bulkLoader.panel,4.5),
+  target('Krallenkran Entladung',bulkReceiver.panel,4.5),target('Kunststoffanlage',plasticLine.point),target('Faseranlage',fiberLine.point),
   target('Sortierspiel',miniPanel),target('Fahrzeugwechsel',fleetPanel),target('Industrieaufträge',industrialJobs),
-  {label:'Rollwagen',point:()=>cart.root.position.clone().add(V(0,.8,0))},{label:'Transporter / Pickup',point:()=>utility.model.position.clone().add(V(0,1,0))},
+  {label:'Rollwagen',point:()=>cart.root.position.clone().add(V(0,.8,0)),distance:3.3},{label:'Transporter / Pickup',point:()=>utility.model.position.clone().add(V(0,1,0)),distance:4.5},
   ...lines.map(l=>target(l.dock.label+' · '+l.name,V(l.dock.x,1,l.dock.z))),
   ...terminals.map((t,i)=>target('Terminal '+(i+1),t.center)),target('Fuhrpark C',V(ROAD_DISPATCH.x,1.1,ROAD_DISPATCH.z)),target('Fahrer-Depot',V(DRIVER_DEPOT.x,1,DRIVER_DEPOT.z)),target('Fahrer-Depot 2',V(DRIVER_DEPOT_2.x,1,DRIVER_DEPOT_2.z)),...CUSTOMER_SITES.map(s=>target(s.name,V(s.x,1,s.z))),target('Außenlager · Pult',V(SATELLITE_PANEL.x,1,SATELLITE_PANEL.z)),target('Park Fahrzeugservice · Pult',V(PARK_SERVICE_PANEL.x,1,PARK_SERVICE_PANEL.z)),target('Park Fahrzeugservice · Servicebucht',V(PARK_SERVICE_BAY.x,1,PARK_SERVICE_BAY.z)),target('Park Fuhrpark · Wechselpult',V(PARK_FLEET_PANEL.x,1,PARK_FLEET_PANEL.z)),target('Park Autoverwertung · Entladebucht',V(PARK_WRECK_BAY.x,1,PARK_WRECK_BAY.z)),target('Park Holzverwertung · Entladebucht',V(PARK_WOOD_BAY.x,1,PARK_WOOD_BAY.z)),target('Park Holzverwertung · Pult',V(PARK_WOOD.x,1,PARK_WOOD.z)),target('Werksfahrer · Stellplatz',V(SHUTTLE_BERTH.x,1,SHUTTLE_BERTH.z)),target('Park Waage · Entladebucht',V(PARK_DROP.x,1,PARK_DROP.z)),target('Park Lager · Ladebucht',V(PARK_STORAGE_BAY.x,1,PARK_STORAGE_BAY.z)),target('Park Sortierzentrum · Entladebucht',V(PARK_SORT_BAY.x,1,PARK_SORT_BAY.z)),...plantMaterials.map(m=>target('Park '+PLANTS[m].name+' · Entladebucht',V(PARK_PLANTS[m].bay.x,1,PARK_PLANTS[m].bay.z))),...Object.entries(STOCK_BAYS).map(([id,b])=>target('Park '+id+' · Lagerfracht-Bucht',V(b.x,1,b.z))),...PARK_PLOTS.map(p=>target('Park '+p.id+' · '+p.name,V(p.entry.x,1.3,p.entry.z)))
  ];
@@ -6134,12 +6134,12 @@ if(PLAYTEST){
   eligible:()=>running&&!paused(),targets:destinations,camera,scene,
   open:()=>{qaSession=true;clearInput();releasePointerLock();sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.robotFleet([]);sound.belt(0);sound.weather(0,false);},
   close:()=>{menuFrameDirty=true;resumeGameplayLook();},
-  teleport:(at)=>{
+  teleport:(at,distance=1.65)=>{
    if(activeRig()||utility.driving||roadDriving()||cart.pushing||buildingBelt||!running)return false;
    obstacles.sync();looseContacts.refresh(items);
    // Test true collision and yard bounds at the destination, never force a
    // player inside a machine, locked wall or tall pile.
-   for(let radius=1.65;radius<=8;radius+=.55)for(let i=0;i<24;i++){
+   for(let radius=distance;radius<=8;radius+=.55)for(let i=0;i<24;i++){
     const angle=i*Math.PI/12,x=at.x+Math.sin(angle)*radius,z=at.z+Math.cos(angle)*radius;
     if(!yardInside(x,z,!!save.yard,.30,!!save.depot,!!save.industry)||bulkPile.height(x,z)>.12||
        !obstacles.allowsAtHeight(x,z,.30,0,1.8,0)||!looseContacts.allows(x,z,.30,0,1.8,0))continue;

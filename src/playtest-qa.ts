@@ -1,11 +1,11 @@
 import * as T from 'three';
 import type {HitBox} from './claw-hitboxes';
 export type QAWeather='auto'|'clear'|'rain'|'storm';
-export type QATarget={label:string;point:()=>T.Vector3};
+export type QATarget={label:string;point:()=>T.Vector3;distance?:number};
 type Report={version:1;measurements:{view:string;frameMs:number;renderCpuMs:number;drawCalls:number|null;triangles:number|null}[];settings:Record<string,unknown>;summary?:Record<string,number>;areas?:Record<string,Record<string,number>>};
 type Hooks={
  eligible:()=>boolean;targets:QATarget[];camera:T.PerspectiveCamera;scene:T.Scene;open:()=>void;close:()=>void;
- teleport:(target:T.Vector3)=>boolean;scrap:(n:number)=>number;count:()=>number;boxes:()=>HitBox[];
+ teleport:(target:T.Vector3,distance?:number)=>boolean;scrap:(n:number)=>number;count:()=>number;boxes:()=>HitBox[];
  render:(camera:T.PerspectiveCamera)=>{drawCalls:number|null;triangles:number|null};settings:()=>Record<string,unknown>;
 };
 const routes=[
@@ -42,7 +42,7 @@ export class PlaytestQA{
   const row=(label:string,...children:HTMLElement[])=>{const item=input('div');item.style.cssText='display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap';const l=input('span');l.textContent=label;item.append(l,...children);p.append(item);};
   const button=(label:string,cb:()=>void)=>{const b=input('button');b.textContent=label;b.onclick=cb;return b;};
   const select=document.createElement('select');select.id='qaTeleportTarget';h.targets.forEach((target,i)=>{const o=document.createElement('option');o.textContent=target.label;o.value=String(i);select.append(o);});select.value='0';
-  row('Teleport',select,button('Ansehen',()=>{const t=h.targets[Number(select.value)];if(t)this.status.textContent=h.teleport(t.point())?'Teleport · '+t.label:'Kein freier Platz / zuerst Fahrzeug parken.';this.dirty=true;}));
+  row('Teleport',select,button('Ansehen',()=>{const t=h.targets[Number(select.value)];if(t)this.status.textContent=h.teleport(t.point(),t.distance)?'Teleport · '+t.label:'Kein freier Platz / zuerst Fahrzeug parken.';this.dirty=true;}));
   this.freeButton.textContent='Freie Kamera starten';this.freeButton.onclick=()=>this.setFree(!this.free);row('',this.freeButton);
   const controls=input('small');controls.textContent='WASD fliegen · Pfeile umsehen · Q/E ab/auf · Shift schnell';p.append(controls);
   this.freeControls.hidden=true;this.freeControls.style.cssText='margin:5px 0;touch-action:none';

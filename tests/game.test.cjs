@@ -1489,6 +1489,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   for(let i=0;i<teleport.children.length;i++){
    teleport.value=String(i);btn('Ansehen').onclick();assert(g.qa.status.textContent.startsWith('Teleport'),teleport.children[i].textContent);
    assert(g.yardInside(g.pos.x,g.pos.z,true,.245,true,true));
+   const label=teleport.children[i].textContent;
+   const rig=label==='Magnetkran'?g.crane:label==='Krallenkran Beladung'?g.bulkLoader:label==='Krallenkran Entladung'?g.bulkReceiver:null;
+   if(rig)assert(Math.hypot(g.pos.x-rig.panel.x,g.pos.z-rig.panel.z)>=4.49,'QA camera needs a visible equipment overview');
   }
   const pos=g.pos.clone(),time=g.state().now;
   btn('Freie Kamera starten').onclick();run.tick(2);
