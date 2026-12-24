@@ -18,3 +18,16 @@ export function fixedNameplate(parent:T.Object3D,name:string,x:number,y:number,z
  face.scale.set(w,h,1);parent.add(face);
  return face;
 }
+
+// A rigid outdoor board, with text in front of the solid backing on both
+// sides. Pole contacts the board's lower edge and starts on real ground.
+type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
+export function mountedNameplate(parent:T.Object3D,box:Box,name:string,x:number,z:number,base:number,y:number,w:number,h:number,yaw:number){
+ const group=new T.Group();group.name='Wegweiser · '+name;group.position.set(x,base,z);group.rotation.y=yaw;parent.add(group);
+ const center=y-base,top=center-h/2;
+ const post=box(group,0,top/2,0,.18,top,.18,0x53646a);post.name='Wegweiser · Mast';
+ const backing=box(group,0,center,0,w,h,.085,0x2f444b);backing.name='Wegweiser · Rückwand';
+ const front=fixedNameplate(group,name,0,center,.048,w-.04,h-.04);
+ const rear=fixedNameplate(group,name,0,center,-.048,w-.04,h-.04,Math.PI);
+ return {group,post,backing,front,rear};
+}

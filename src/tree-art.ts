@@ -51,6 +51,6 @@ export function addVergeTrees(root:T.Object3D,trees:readonly VergeTree[],webgl:b
  group.updateWorldMatrix(true,true);
  group.userData.staticDetailSphere=new T.Box3().setFromObject(group).applyMatrix4(group.matrixWorld.clone().invert()).getBoundingSphere(new T.Sphere());
  group.userData.staticDetailDistance=80;
- group.userData.treePositions=trees;
+ group.userData.treePositions=trees;group.userData.fixedWorldDetail=true;
  return group;
 }

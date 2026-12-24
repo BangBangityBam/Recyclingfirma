@@ -31,6 +31,8 @@ export class SimpleRenderer {
  private cornerViews=new WeakMap<T.Mesh,T.Vector3[]>();
  private previousVertexViews=new WeakMap<T.Mesh,T.Vector3[]>();
  private previousCornerViews=new WeakMap<T.Mesh,T.Vector3[]>();
+ // Weakly held model LOD; a camera turn does not change world distance.
+ private meshDetail=new WeakMap<T.Mesh,boolean>();
  private projectVertices(obj:T.Mesh,source:T.BufferAttribute|T.InterleavedBufferAttribute,model:T.Matrix4){
   let points=this.previousVertexViews.get(obj);
   if(!points||points.length!==source.count)points=Array.from({length:source.count},()=>new T.Vector3());
@@ -88,6 +90,7 @@ export class SimpleRenderer {
   const fogAt=(d:number)=>Math.max(0,Math.min(.65,(d-19)*.021));
   const eye=new T.Vector3().setFromMatrixPosition(camera.matrixWorld),insideHall=eye.x>HALL.minX&&eye.x<HALL.maxX&&eye.z>HALL.minZ&&eye.z<HALL.maxZ;
   const sphere=new T.Sphere();
+  const facadeVertex=new T.Vector3(),facadeWorldNormal=new T.Vector3(),facadeLocalNormal=new T.Vector3();
   // Draw exterior shells, paving and signs behind the actual interior
   // wall geometry when viewed from the hall. Open apertures still show
   // the real exterior. Outside cameras retain the normal painter order.
@@ -165,6 +168,7 @@ export class SimpleRenderer {
    // a low door. For upright building faces use the same eye-height depth
    // datum. Their actual world-space depth then decides the layer, as in
    // WebGL, so wall paint cannot cover shutter bays when looking down.
+   let cabInverse:T.Matrix4|undefined;
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
     // In A4, the large outer wall's average polygon depth can be
     // farther than some of the small heap triangles although the wall
@@ -217,20 +221,23 @@ export class SimpleRenderer {
      }
     }
     if(!obj.userData.architectureSurface)return distance(points);
-    const wn=normal.clone().transformDirection(camera.matrixWorld);
+    const wn=facadeWorldNormal.copy(normal).transformDirection(camera.matrixWorld);
     if(Math.abs(wn.y)>.15)return distance(points);
     // Cab trim is on one small, rigid vertical panel. Use the same
     // lateral datum on each face so a wide gasket cannot conceal one
     // windshield or headlamp merely because the camera is oblique.
     const anchor=obj.userData.fleetCabDepth;
-    const inv=anchor===undefined?null:obj.matrixWorld.clone().invert();
-    const localNormal=inv?wn.clone().transformDirection(inv):null;
-    return -points.reduce((sum,p)=>{
-     let v=p.clone().applyMatrix4(camera.matrixWorld);
+    const inv=anchor===undefined?null:(cabInverse??=obj.matrixWorld.clone().invert());
+    const localNormal=inv?facadeLocalNormal.copy(wn).transformDirection(inv):null;
+    // Preserve the exact previous transform sequence and point order;
+    // no new vector per facade corner and no repeated per-face inverse.
+    let sum=0;
+    for(const p of points){
+     const v=facadeVertex.copy(p).applyMatrix4(camera.matrixWorld);
      if(inv&&localNormal){v.applyMatrix4(inv);if(Math.abs(localNormal.z)>.93)v.x=0;else if(Math.abs(localNormal.x)>.93)v.z=anchor;v.applyMatrix4(obj.matrixWorld);}
-     v.y=eye.y;
-     return sum+v.applyMatrix4(camera.matrixWorldInverse).z;
-    },0)/points.length;
+     v.y=eye.y;sum+=v.applyMatrix4(camera.matrixWorldInverse).z;
+    }
+    return -sum/points.length;
    };
    if(realCanvas&&obj.userData.stableFaces&&box.index){
     // Stable box fragments contain explicit four-vertex rectangles.
@@ -252,8 +259,29 @@ export class SimpleRenderer {
     return;
    }
    if(realCanvas&&obj.userData.fallbackMaterial&&box.index){
-    const depth=-center.clone().applyMatrix4(model).z;
-    if(depth<32||obj.userData.flatSign||obj.userData.lowPolySilhouette){
+    const cameraCenter=center.clone().applyMatrix4(model),depth=-cameraCenter.z;
+    const alwaysDetail=obj.userData.flatSign||obj.userData.lowPolySilhouette;
+    let detail=!!alwaysDetail;
+    if(!alwaysDetail){
+     const distance2=cameraCenter.lengthSq();
+     // Most visible parts are far outside the transition band. Skip
+     // shape-size and hysteresis work there; compare squared ranges.
+     if(distance2<29*29)detail=true;
+     else if(distance2>=39*39)detail=false;
+     else{
+      const previous=this.meshDetail.get(obj);
+      // Keep geometry across a 6m hysteresis band so slight movement
+      // does not alternate a machine between shape and solid block.
+      // Larger recognisable machines merit a slightly wider range;
+      // small fittings remain on the old distance budget.
+      const extent2=Math.max(sz.x*sz.x*(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]),sz.y*sz.y*(p[4]*p[4]+p[5]*p[5]+p[6]*p[6]),sz.z*sz.z*(p[8]*p[8]+p[9]*p[9]+p[10]*p[10]));
+      const range=extent2>=1.25*1.25?36:32;
+      const threshold=previous===undefined?range:previous?range+3:range-3;
+      detail=distance2<threshold*threshold;
+     }
+     this.meshDetail.set(obj,detail);
+    }
+    if(detail){
      const v=box.getAttribute('position'), col=box.getAttribute('color'), index=box.index.array;
      const view=this.projectVertices(obj,v,model);
      for(let j=0;j<index.length;j+=3){

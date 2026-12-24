@@ -1,3 +1,4 @@
+import {freezeFixedParkDetails} from './park-detail';
 import {controlGuide} from './control-guide';
 import {selectIntakeRow,validIntakeRow} from './intake-layout';
 import {clipVerge} from './street-finish';
@@ -19,7 +20,7 @@ import {DispatchRoute,driverTripDuration,type DriverSlot} from './dispatch-route
 import {AutomaticRoute} from './automatic-route';
 import {Endgame,ENDGAME_UPGRADES,ROAD_VEHICLES as EMPIRE_VEHICLES,AUTO_ROUTE_REWARD,DRIVER_QUEUE_CAPACITY,type EndgameUpgrade,type ContractOffer,type DriverJob,type CustomerMaterial} from './endgame';
 import {RoadFleet,ROAD_VEHICLES as ROAD_SPECS,type RoadVehicle,type RoadCargo,type RoadAvailable} from './road-fleet';
-import {CUSTOMER_SITES,ROAD_DEPOT,ROAD_DISPATCH,DRIVER_DEPOT,DRIVER_DEPOT_2,CUSTOMER_RING,SATELLITE_PANEL,SATELLITE_RACKS,customerSiteAt} from './customer-world';
+import {CUSTOMER_SITES,CUSTOMER_ROAD_SIGNS,CUSTOMER_SIGN_POSTS,CUSTOMER_SIGN_BOARDS,ROAD_DEPOT,ROAD_DISPATCH,DRIVER_DEPOT,DRIVER_DEPOT_2,CUSTOMER_RING,SATELLITE_PANEL,SATELLITE_RACKS,customerSiteAt} from './customer-world';
 import {CustomerJobUI,renderCustomerMap} from './customer-job-ui';
 import {PlaytestQA,type QATarget} from './playtest-qa';
 import {PerformancePanel} from './performance-panel';
@@ -59,7 +60,7 @@ import {buildCustomerWorld,CUSTOMER_FOOTPRINTS} from './customer-world';
 import {storageFootprints,compactStorageFootprints,buildCompactStorage} from './campus-storage';
 import {dockStatus} from './dock-status';
 import {terminal,selection,meter} from './terminal';
-import {fixedNameplate} from './station-nameplate';
+import {fixedNameplate,mountedNameplate} from './station-nameplate';
 import {districts,docks,configureDocks,dockStop,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
 import {wayfindingSign,laneDashes,depotSpineDashes,industrySpineDashes} from './wayfinding';
@@ -633,6 +634,7 @@ const mini=new SortMini(box,(cash,won)=>{
 const lineArt=buildCampus([yardScene,depotScene,industryScene],phys,fullHall);
 const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid,fullHall);
 const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate,fullHall);
+if(!fullHall){freezeFixedParkDetails(customersWorld);freezeFixedParkDetails(empireCampusArt);}
 // Reserved working van berth, separate from the manual receiving bay.
 for(const side of [-1,1]){box(empireCampusArt,SHUTTLE_BERTH.x+side*2.6,.016,SHUTTLE_BERTH.z,.10,.018,2.7,0xf2d475);box(empireCampusArt,SHUTTLE_BERTH.x,.016,SHUTTLE_BERTH.z+side*1.35,5.2,.018,.10,0xf2d475);}
 fixedNameplate(empireCampusArt,'WERKSFAHRER',SHUTTLE_BERTH.x,.029,SHUTTLE_BERTH.z-4,3.6,.65,0,true);
@@ -1273,25 +1275,18 @@ fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x+.406,1.37,ROAD_DISPATC
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x-.406,1.37,ROAD_DISPATCH.z,.60,.24,-Math.PI/2);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x,1.37,ROAD_DISPATCH.z+.326,.68,.26,0);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x,1.37,ROAD_DISPATCH.z-.326,.68,.26,Math.PI);
-box(customersWorld,DRIVER_DEPOT.x+11,1.30,DRIVER_DEPOT.z+12,.22,2.6,.22,0x52616a);fixedNameplate(customersWorld,'FAHRER-DEPOT',DRIVER_DEPOT.x+11,2.5,DRIVER_DEPOT.z+12,5.3,.9,Math.PI);
-fixedNameplate(customersWorld,'FAHRER-DEPOT 2',DRIVER_DEPOT_2.x+11,2.5,DRIVER_DEPOT_2.z+12,5.3,.9,Math.PI);
+for(const s of CUSTOMER_ROAD_SIGNS)mountedNameplate(customersWorld,box,s.name,s.x,s.z,s.base,s.y,s.w,s.h,s.yaw);
 for(const site of CUSTOMER_SITES){
  const b=site.buildings[0],north=site.z<site.roadZ;
  const gable=site.id==='residential'||site.id==='farm',eave=gable?b.h-Math.min(1.45,b.h*.28):b.h;
  fixedNameplate(customersWorld,site.name.toUpperCase(),b.x,eave-.41,b.z+(north?1:-1)*(b.d/2+.022),Math.min(gable?6.5:9,b.w-.4),.72,north?0:Math.PI);
- // Road signs on both faces: a human-readable regional destination, not a GPS waypoint.
- const zx=site.roadZ+(north?-7.1:7.1);
- box(customersWorld,site.x-7.49,1.25,zx,.16,2.5,.16,0x4b5758);
- fixedNameplate(customersWorld,site.name.toUpperCase(),site.x-7.5,2.6,zx,4.5,.8,Math.PI/2);
- fixedNameplate(customersWorld,site.name.toUpperCase(),site.x-7.49,2.6,zx,4.5,.8,-Math.PI/2);
 }
-for(const x of [CUSTOMER_RING.west,CUSTOMER_RING.east]){box(customersWorld,x+7.4,1.25,15,.16,2.5,.16,0x4b5758);fixedNameplate(customersWorld,'SÜDRING',x+7.4,2.6,15,3.4,.65,Math.PI/2);fixedNameplate(customersWorld,'SÜDRING',x+7.39,2.6,15,3.4,.65,-Math.PI/2);}
 fixedNameplate(bulkPad,'SPERRGUT',bulkSite.receiving.x,productionLayout.bulk?.022:.005,bulkSite.receiving.z,1.24,.35,0,true);
 const obstacles=new Obstacles(phys);
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
- if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);}
+ if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
   const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;
@@ -1608,7 +1603,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.40';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.45';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary

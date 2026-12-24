@@ -1,6 +1,11 @@
 const assert=require('node:assert/strict'),esbuild=require('esbuild');
 const source=esbuild.buildSync({stdin:{contents:`
  export * from './customer-world';
+ export * from './customer-network';
+ export * from './road-fleet';
+ export * from './obstacles';
+ export * from './station-nameplate';
+ export * from './landscape';
  export * from './yard';
  export * from './campus';
  export * from './campus-storage';
@@ -58,3 +63,31 @@ const ball=new P.Body({mass:1,position:new P.Vec3(1300,1.5,95)});ball.addShape(n
 for(let i=0;i<180;i++)world.step(1/60);
 assert(ball.position.y>.19&&ball.position.y<.25,'loose scrap falls through distant site floor');
 console.log('PASS: 8 customer routes + closed road ring (centreline distances, 0–3m margin), locked gates, depot pad, building bounds and actual Cannon support at every route; loose scrap lands at 1.3km site.');
+
+// The previous second depot plate had no support, and roadside plate
+// surfaces were inside their pole. Check actual meshes in local/world space.
+global.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})};
+const signs=new T.Group(),records=A.CUSTOMER_ROAD_SIGNS;assert.equal(records.length,12);
+for(const [i,s] of records.entries()){const m=A.mountedNameplate(signs,box,s.name,s.x,s.z,s.base,s.y,s.w,s.h,s.yaw);signs.updateMatrixWorld(true);const post=new T.Box3().setFromObject(m.post),board=new T.Box3().setFromObject(m.backing);assert(Math.abs(post.min.y-s.base)<1e-6);assert(Math.abs(post.max.y-board.min.y)<1e-6);assert.equal(m.group.children.length,4);const front=m.front.getWorldPosition(new T.Vector3()),back=m.rear.getWorldPosition(new T.Vector3()),norm=new T.Vector3(0,0,1).applyQuaternion(m.front.getWorldQuaternion(new T.Quaternion()));assert(front.clone().sub(back).dot(norm)>.085);assert(new T.Vector3(0,0,1).applyQuaternion(m.rear.getWorldQuaternion(new T.Quaternion())).dot(norm)<-.999);
+ if(i>=2&&i<10){const site=CUSTOMER_SITES[i-2];assert(board.min.z>=site.roadZ+6.35-1e-6||board.max.z<=site.roadZ-6.35+1e-6,s.name+' board protrudes into lane');assert(board.max.x<=site.x-6.35,s.name+' post near driveway');}
+ if(i>=10){const x=[CUSTOMER_RING.west,CUSTOMER_RING.east][i-10];assert(board.min.x>=x+6.35);assert(Math.abs(norm.z)>.999);}
+ if(s.base===0){assert(A.CUSTOMER_SIGN_POSTS.some(p=>p.x===s.x&&p.z===s.z&&Math.abs(p.h-post.max.y)<1e-6));assert.equal(A.outsideSpace(s.x,s.z),false);floorAt(s.x,s.z);}else{assert.equal(s.base,A.TERRAIN.top);assert.equal(A.outsideSpace(s.x,s.z),false);}
+}
+console.log('PASS 12 rigid supported signs standing on the correct surface, both faces outside backing, road/driveway clearance and paved-post collision footprints');
+
+// The two actual automated berths must have identical markings, with
+// the longest/widest supported truck inside and open front/rear clearance.
+const depotSets=[[A.DRIVER_DEPOT_LOT,A.DRIVER_BERTH],[A.DRIVER_DEPOT_2_LOT,A.DRIVER_BERTH_2]];
+for(const [lot,berth] of depotSets){const marks=A.driverDepotPaint(lot,berth);assert(marks.length>20);for(const [i,m] of marks.entries()){assert(m.w>0&&m.d>0&&m.x>=lot.x&&m.z>=lot.z&&m.x+m.w<=lot.x+lot.w+1e-6&&m.z+m.d<=lot.z+lot.d+1e-6);for(const n of marks.slice(i+1)){assert(Math.min(m.x+m.w,n.x+n.w)-Math.max(m.x,n.x)<1e-6||Math.min(m.z+m.d,n.z+n.d)-Math.max(m.z,n.z)<1e-6,'coplanar paint overlap '+JSON.stringify([m,n]));}}
+ const truck=A.ROAD_VEHICLES.truck,edges=marks.filter(m=>m.w>8&&m.d<.2);assert.equal(edges.length,2);assert(edges.every(m=>Math.abs(m.z+m.d/2-berth.z)>truck.width/2+.4&&m.w>truck.depth+.8));for(const end of [-4.35,4.35]){const x=berth.x+end;assert(!marks.some(m=>m.x<x&&m.x+m.w>x&&m.z<berth.z&&m.z+m.d>berth.z),'closed truck bay');}
+}
+console.log('PASS both real driver berths have matching unobstructed flat parking guidance, valid bounds and no coplanar paint overlap');
+
+// Reachable board collision is elevated: walking below the board is
+// allowed, jumping or driving a tall vehicle through it is not.
+const signPhysics=new P.World(),signObstacles=new A.Obstacles(signPhysics);
+for(const p of A.CUSTOMER_SIGN_POSTS)signObstacles.add(p.x,p.z,p.w,p.d,p.h);
+for(const b of A.CUSTOMER_SIGN_BOARDS)signObstacles.add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);
+assert.equal(A.CUSTOMER_SIGN_BOARDS.length,A.CUSTOMER_SIGN_POSTS.length);assert(A.CUSTOMER_SIGN_BOARDS.length>=2);
+for(const b of A.CUSTOMER_SIGN_BOARDS){const sideX=b.w>b.d?b.x+b.w*.29:b.x,sideZ=b.w>b.d?b.z:b.z+b.d*.29;assert(signObstacles.allowsAtHeight(sideX,sideZ,.20,0,1.78,.18),'walking below board blocked');assert(!signObstacles.allowsAtHeight(sideX,sideZ,.20,.65,2.43,.18),'jump through board');assert(!signObstacles.allowsAtHeight(b.x,b.z,.20,0,1.78,.18),'post walked through');const ray=new P.RaycastResult(),hit=signPhysics.raycastClosest(new P.Vec3(sideX,4,sideZ),new P.Vec3(sideX,0,sideZ),{},ray);assert(hit&&Math.abs(ray.hitPointWorld.y-(b.bottom+b.h))<1e-6);assert(!signObstacles.allows(sideX,sideZ,.10),'vehicle points penetrate board');}
+console.log('PASS real raised board colliders, ground-level walking below board, jump/vehicle blocking, precise top surface and solid mast');

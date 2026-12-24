@@ -7,8 +7,8 @@ export type DispatchJob={id:string;site:CustomerSiteId;vehicle:RoadVehicle;mater
 export type DispatchPose=RoadPose&{phase:DriverPhase;speed:number;cargo:boolean;progress:number;loadProgress:number};
 type XY={x:number;z:number};
 type Sample=XY&{distance:number};
-export const DRIVER_BERTH={x:279,z:34,yaw:-Math.PI/2} as const;
-export const DRIVER_BERTH_2={x:330,z:34,yaw:-Math.PI/2} as const;
+import {DRIVER_BERTH,DRIVER_BERTH_2} from './customer-network';
+export {DRIVER_BERTH,DRIVER_BERTH_2} from './customer-network';
 export const DRIVER_CRUISE={van:8.8,tow:7.5,flatbed:7.0,truck:6.3} as const;
 export const DRIVER_STOP_SECONDS=5;
 const ACCEL_SECONDS=2.5;

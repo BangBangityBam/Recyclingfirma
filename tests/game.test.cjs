@@ -145,6 +145,17 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(!b.document.body.children.includes(a.runtime.qa.launchButton));
   console.log('PASS: independent VM documents retain only their own QA/FPS callbacks');return;
  }
+ if(process.argv[2]==='--driver-sign-collision'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  for(const x of [290,341]){
+   const z=42,side=x+1.5;assert(g.obstacles.allowsAtHeight(side,z,.20,0,1.78,.18));
+   assert(!g.obstacles.allowsAtHeight(side,z,.20,.65,2.43,.18));assert(!g.obstacles.allowsAtHeight(x,z,.20,0,1.78,.18));
+   const ray=new g.P.RaycastResult();assert(g.phys.raycastClosest(new g.P.Vec3(side,4,z),new g.P.Vec3(side,0,z),{},ray));assert(Math.abs(ray.hitPointWorld.y-2.95)<1e-6);
+  }
+  const normal=await boot(new Map(),()=>.43,'',true);assert(normal.runtime.obstacles.allowsAtHeight(291.5,42,.20,.65,2.43,.18));
+  console.log('PASS actual playable world installs elevated sign boards, open walking below, mast blocking and no early locked-area collider');return;
+ }
  if(process.argv[2]==='--park-fleet'){
   releaseAudio();releaseLateSound();
   const store=new Map(),r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime;

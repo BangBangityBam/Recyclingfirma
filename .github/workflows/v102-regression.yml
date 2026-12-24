@@ -57,5 +57,16 @@ jobs:
           node tests/game.test.cjs --hall-controls
           node tests/game.test.cjs --main-upgrade-display
           node tests/game.test.cjs --v100-tools
+          node tests/park-art-detail.test.cjs
+          node tests/park-moving-visuals.test.cjs
+          node tests/park-machine-finish.test.cjs
+          node tests/customer-world.test.cjs
+          node tests/fixed-labels.test.cjs
+          node tests/game.test.cjs --empire-campus
+          node tests/game.test.cjs --park-fleet
+          node tests/game.test.cjs --driver-sign-collision
+          node tests/obstacle-index.test.cjs
+          node tests/second-driver-game.test.cjs
+          node tests/fleet-traffic-game.test.cjs
       - name: Full project regression
         run: npm test

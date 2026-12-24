@@ -17,7 +17,18 @@ export function details(parent:T.Object3D,box:Box,name:string,x:number,z:number,
   const result=stableFallbackBoxes(group,meshes);group.userData.coincidentPairs=result.pairs;group.userData.removedCoincidentArea=result.removed;
  }
  group.userData.staticDetailSphere=new T.Box3().setFromObject(group).applyMatrix4(new T.Matrix4().makeTranslation(-x,0,-z)).getBoundingSphere(new T.Sphere());
- group.userData.staticDetailDistance=180;return group;
+ group.userData.staticDetailDistance=180;group.userData.fixedWorldDetail=true;return group;
+}
+
+// These detail groups contain only fixed cladding, service panels and roadside
+// posts and rooted roadside trees. The game calls this after attaching the park/customer roots to its
+// immobile world. Do not freeze the parent machine or any moving cargo/heads.
+export function freezeFixedParkDetails(root:T.Object3D){
+ root.updateWorldMatrix(true,true);
+ root.traverse(o=>{
+  if(!o.userData.fixedWorldDetail)return;
+  o.traverse(part=>{part.matrixAutoUpdate=false;part.matrixWorldAutoUpdate=false;part.userData.fixedParkDetail=true;});
+ });
 }
 export type BuildingForm='office'|'research'|'fleet'|'logistics'|'production'|'residential'|'market'|'farm'|'workshop';
 type DetailPart=(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>void;

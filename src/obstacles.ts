@@ -47,14 +47,17 @@ export class Obstacles{
   for(const b of this.blocks)if(b.body.world)this.world.removeBody(b.body);
   this.blocks.length=0;this.dynamic.length=0;this.staticGrid.clear();this.nearbyBlocks.length=0;
  }
- add(x:number,z:number,width:number,depth:number,height:number,owner?:Object3D,physical=true,feed=false,walkHeight=height,localZ=0){
+ add(x:number,z:number,width:number,depth:number,height:number,owner?:Object3D,physical=true,feed=false,walkHeight=height,localZ=0,baseY=0){
+  // Static elevated fixtures use their true bottom; moving bodies retain
+  // the original owner-relative height.
+  if(owner&&baseY!==0)throw Error('Elevated static collider must not have a moving owner');
   const w=width/2,d=depth/2;
-  const body=new P.Body({type:owner?P.Body.KINEMATIC:P.Body.STATIC,position:new P.Vec3(x,height/2,z)});
+  const body=new P.Body({type:owner?P.Body.KINEMATIC:P.Body.STATIC,position:new P.Vec3(x,baseY+height/2,z)});
   if(feed)body.collisionFilterMask=~BELT_CARGO;
   body.addShape(new P.Box(new P.Vec3(w,height/2,d)));
   let visualBody:P.Body|undefined;
   if(walkHeight>height+.001){
-   visualBody=new P.Body({type:body.type,position:new P.Vec3(x,walkHeight/2,z)});
+   visualBody=new P.Body({type:body.type,position:new P.Vec3(x,baseY+walkHeight/2,z)});
    visualBody.addShape(new P.Box(new P.Vec3(w,walkHeight/2,d)));
   }
   const block:Block={x,z,w,d,c:1,s:0,body,walkHeight,owner,localZ,visualBody,query:0};

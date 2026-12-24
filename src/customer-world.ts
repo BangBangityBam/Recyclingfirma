@@ -3,13 +3,13 @@
 import type * as T from 'three';
 import type {Rect} from './campus';
 import {parkSurface,parkBlocked,PARK_ROADS,PARK_PLOTS} from './empire-campus';
-import {streetGaps,streetPaint,streetPaintMesh,streetShoulders} from './street-finish';
+import {streetGaps,streetPaint,streetPaintMesh,streetShoulders,type StreetMark} from './street-finish';
 import {TERRAIN} from './landscape';
 import {safeVergeTree,addVergeTrees,type VergeTree} from './tree-art';
 import {industrialFacade,pitchedRoof,details,type BuildingForm} from './park-detail';
 import {customerLotSurface} from './customer-lot-art';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
-import {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
+import {FACTORY_EXIT,CUSTOMER_RING,DRIVER_BERTH,DRIVER_BERTH_2} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
 export const ROAD_DEPOT={x:245,z:23,w:18,d:16} as const;
 // Adjacent to the west side of the staging bay, outside vehicle clearance.
@@ -65,7 +65,20 @@ const roadRects:Rect[]=[
 const lots=CUSTOMER_SITES.map(s=>s.lot);
 const surfaces=[...roadRects,...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT,DRIVER_DEPOT_2_LOT];
 export const CUSTOMER_FOOTPRINTS=CUSTOMER_SITES.flatMap(s=>s.buildings);
-const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS];
+// Place signs beyond the main and crossing road envelopes. The entire
+// board (not merely its post) stays at least 0.35 m from the lane.
+export const CUSTOMER_ROAD_SIGNS=[
+ ...[DRIVER_DEPOT,DRIVER_DEPOT_2].map((d,i)=>({name:i?'FAHRER-DEPOT 2':'FAHRER-DEPOT',x:d.x+11,z:d.z+12,y:2.5,w:5.3,h:.9,yaw:Math.PI})),
+ ...CUSTOMER_SITES.map(s=>({name:s.name.toUpperCase(),x:s.x-7.49,z:s.roadZ+(s.z<s.roadZ?-1:1)*(6+4.5/2+.45),y:2.6,w:4.5,h:.8,yaw:Math.PI/2})),
+ ...[CUSTOMER_RING.west,CUSTOMER_RING.east].map(x=>({name:'SÜDRING',x:x+6+3.4/2+.45,z:15,y:2.6,w:3.4,h:.65,yaw:0}))
+].map(s=>({...s,base:onSurface(s.x,s.z)?0:TERRAIN.top}));
+// Only posts standing on player-accessible pavement need an additional
+// collision body. The remaining signs sit outside navigable ground.
+export const CUSTOMER_SIGN_POSTS=CUSTOMER_ROAD_SIGNS.filter(s=>s.base===0).map(s=>({x:s.x,z:s.z,w:.18,d:.18,h:s.y-s.h/2}));
+// Only boards whose posts stand on traversable pavement are reachable.
+// They have actual elevated depth, not an invisible floor-to-top wall.
+export const CUSTOMER_SIGN_BOARDS=CUSTOMER_ROAD_SIGNS.filter(s=>s.base===0).map(s=>({x:s.x,z:s.z,w:Math.abs(Math.cos(s.yaw))*s.w+Math.abs(Math.sin(s.yaw))*.096,d:Math.abs(Math.sin(s.yaw))*s.w+Math.abs(Math.cos(s.yaw))*.096,h:s.h,bottom:s.y-s.h/2}));
+const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS];
 function contains(r:Rect,x:number,z:number){return x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d;}
 export function customerSiteAt(x:number,z:number){return CUSTOMER_SITES.find(s=>contains(s.lot,x,z));}
 function onSurface(x:number,z:number){
@@ -80,6 +93,31 @@ export function outsideSpace(x:number,z:number,margin=0):boolean|null{
  // joins admit ordinary vehicles while keeping margins away from voids.
  for(const dx of [-margin,0,margin])for(const dz of [-margin,0,margin])if(!onSurface(x+dx,z+dz))return false;
  return !parkBlocked(x,z,margin)&&!obstacles.some(b=>Math.abs(x-b.x)<=b.w/2+margin&&Math.abs(z-b.z)<=b.d/2+margin);
+}
+// Flat, depth-stable markings for the real berth and its two access legs.
+// No painted line closes off the forward/reverse truck passage. The largest
+// truck spans 7.45 x 2.42m; each outline leaves a visible safety margin.
+export function driverDepotPaint(lot:Rect,berth:{x:number;z:number}):StreetMark[]{
+ const x=berth.x,z=berth.z,a:StreetMark[]=[],yellow=0xe2c46c;
+ const add=(x:number,z:number,w:number,d:number,color:number)=>a.push({x,z,w,d,color});
+ for(const side of [-1,1]){
+  add(x-4.35,z+side*1.85-.07,8.7,.14,yellow);
+  for(const end of [-1,1])add(x+end*4.35-.07,z+side*1.85-(side>0?.75:-.07),.14,.68,yellow);
+  // Two separate wheel tracks and short entry guides, not a closed barrier.
+  for(let j=0;j<3;j++)add(x-3.15+j*2.35,z+side*.86-.075,1.35,.15,0xb5b6a6);
+ }
+ for(const X of [x-9,x+8])for(let q=lot.z+3;q<z-8;q+=3.4){
+  add(X-1.65,q,.12,1.7,0xd4d5ca);add(X+1.53,q,.12,1.7,0xd4d5ca);
+ }
+ // Peripheral recessed grates in the actual yard, outside the driving
+ // legs and standing berth, with no raised collision surfaces.
+ for(const X of [lot.x+.75,lot.x+lot.w-.75]){
+  const Z=lot.z+lot.d-2.4;add(X-.31,Z-.7,.07,1.4,0x6b7370);add(X+.24,Z-.7,.07,1.4,0x6b7370);
+  add(X-.24,Z-.7,.48,.10,0x6b7370);add(X-.24,Z+.63,.48,.07,0x6b7370);
+  for(let i=0;i<7;i++){add(X-.24,Z-.6+i*.18,.48,.105,0x3e4c4c);if(i<6)add(X-.24,Z-.495+i*.18,.48,.075,0x929a91);}
+  add(X-.24,Z+.585,.48,.045,0x929a91);
+ }
+ return a;
 }
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>T.Mesh;
 type Solid=(x:number,y:number,z:number,w:number,h:number,d:number,color:number)=>{mesh:T.Mesh};
@@ -112,9 +150,9 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
   box(root,ROAD_DEPOT.x+side*ROAD_DEPOT.w/2,.023,ROAD_DEPOT.z,.13,.012,ROAD_DEPOT.d,0xf2d475);
   box(root,ROAD_DEPOT.x,.023,ROAD_DEPOT.z+side*ROAD_DEPOT.d/2,ROAD_DEPOT.w,.012,.13,0xf2d475);
  }
- for(const side of [-1,1]){
-  box(root,DRIVER_DEPOT_2.x+side*4.1,.023,34,.13,.012,3.4,0xf2d475);
-  box(root,DRIVER_DEPOT_2.x,.023,34+side*1.7,8.2,.012,.13,0xf2d475);
+ for(const [lot,berth] of [[DRIVER_DEPOT_LOT,DRIVER_BERTH],[DRIVER_DEPOT_2_LOT,DRIVER_BERTH_2]] as const){
+  const art=streetPaintMesh(root,lot,driverDepotPaint(lot,berth),webgl,'Fahrer-Depot · befestigte Stell- und Fahrfläche');
+  art.userData.roadPaint=false;art.userData.bayPaint=true;art.userData.groundPaintPass=.58;
  }
  // Dispatch desk faces east, toward the open staging pad.
  box(root,ROAD_DISPATCH.x,.12,ROAD_DISPATCH.z,.8,.24,.64,0x3d525a);
