@@ -852,6 +852,31 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   art.update(.08,0,true);assert(art.shutters.every(s=>!s.group.visible),'bonus delivery not visible');
   console.log('PASS: real crosshair delivery, 500-part order unchanged, compact fixed tapered hopper, internally rolled steel shutter, fixed silhouette and fully clear release envelope, motors follow actual material flow and backpressure, eased idle close, bonus and lamp states');return;
  }
+ if(process.argv[2]==='--roof-base-lanes'){
+  releaseAudio();releaseLateSound();
+  const key='recyclinghalle-01',store=new Map([[key,JSON.stringify({cash:50,shift:{v:1,items:[],player:[0,-3.75,0],cart:[6.25,4.1,0],utility:[17.25,7,0]}})]]);
+  const run=await boot(store,()=>.5),g=run.runtime;
+  assert.equal(g.save.chuteUpgrade,0);assert.equal(g.items.length,0);
+  g.rats.timer=1e6;
+  const before=g.remainingFloor();
+  g.pos.set(g.intakeTarget.x,0,g.intakeRow-2.2);run.face(g.intakeTarget.x,.38,g.intakeRow);run.byId('action').onclick();
+  assert.equal(g.state().chutePending,499);assert.equal(g.remainingFloor(),before-500);
+  const reload=await boot(store,()=>.5),r=reload.runtime;r.rats.timer=1e6;
+  assert.equal(r.items.length,1);
+  assert.equal(r.state().chutePending,499);
+  reload.tick(35);
+  assert(r.items.length>=19&&r.items.length<=23,'base mouth throughput after reload: '+r.items.length);
+  assert(r.items.some(s=>s.body.position.y<4)&&r.items.some(s=>s.body.position.y>5));
+  assert(r.items.every(s=>s.body.angularVelocity.length()>0));
+  assert.equal(r.items.length+r.state().chutePending,500);
+  let elapsed=35;
+  while(r.state().chutePending&&elapsed<4200){reload.tick(30);elapsed+=30;}
+  assert.equal(r.state().chutePending,0,'standard chute must release all 500 within 70 seconds');
+  assert.equal(r.remainingFloor(),before-500);assert.equal(r.save.cash,50);
+  r.persist();const saved=await boot(store,()=>.5);
+  assert.equal(saved.runtime.state().chutePending,0);assert.equal(saved.runtime.remainingFloor(),before-500);
+  console.log('PASS: standard roof mouth short-term throughput, real falling geometry, complete 500-part batch in '+(elapsed/60).toFixed(1)+' s, count and reload');return;
+ }
  if(process.argv[2]==='--roof-mouth-batch'){
   releaseAudio();releaseLateSound();
   const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;

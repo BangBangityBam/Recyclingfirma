@@ -3208,8 +3208,11 @@ function tickBulkDelivery(){
     b.position.x=CHUTE.x+u/ratio*maxX*band;
     b.position.z=CHUTE.z+v/ratio*maxZ*band;
    }else{
-    s.body.position.x=CHUTE.x+.49*Math.cos(a);
-    s.body.position.z=CHUTE.z+.49*Math.sin(a);
+    // The standard chute also has spare real mouth clearance. A slightly
+    // larger retry ring avoids needless stalls; fitsRoofMouth/clearOutlet
+    // still reject any candidate that would intersect the lip or stock.
+    s.body.position.x=CHUTE.x+.66*Math.cos(a);
+    s.body.position.z=CHUTE.z+.66*Math.sin(a);
    }
    s.body.aabbNeedsUpdate=true;
   }
