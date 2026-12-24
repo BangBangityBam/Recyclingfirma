@@ -66,7 +66,7 @@ export class PlaytestQA{
  }
  toggle(){
   if(!this.open&&!this.h.eligible())return;
-  if(this.open){this.stopBenchmark();this.open=false;this.free=false;this.pressed.clear();this.overlay.visible=this.showBoxes;this.panel.hidden=true;this.launchButton.hidden=false;this.launchButton.textContent='QA · F4 (nicht gespeichert)';this.freeButton.textContent='Freie Kamera starten';this.freeControls.hidden=true;this.h.close();return;}
+  if(this.open){this.stopBenchmark();this.open=false;this.free=false;this.pressed.clear();this.overlay.visible=this.showBoxes;this.panel.hidden=true;this.launchButton.hidden=false;this.launchButton.textContent='QA · F4';this.launchButton.title='QA aktiv · Änderungen werden nicht gespeichert';this.launchButton.setAttribute('aria-label','Playtest QA · Änderungen werden nicht gespeichert');this.launchButton.dataset.session='isolated';this.freeButton.textContent='Freie Kamera starten';this.freeControls.hidden=true;this.h.close();return;}
   this.open=true;this.panel.hidden=false;this.launchButton.hidden=true;this.dirty=true;this.lastStamp=null;this.h.open();
   this.status.textContent='Bodenteile: '+this.h.count();
  }

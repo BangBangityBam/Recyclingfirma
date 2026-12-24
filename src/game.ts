@@ -6161,7 +6161,7 @@ if(PLAYTEST){
  ];
  qa=new PlaytestQA({
   eligible:()=>running&&!paused(),targets:destinations,camera,scene,
-  open:()=>{qaSession=true;clearInput();releasePointerLock();sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.robotFleet([]);sound.belt(0);sound.weather(0,false);},
+  open:()=>{qaSession=true;q('playtestBadge').textContent='QA · NICHT GESPEICHERT';clearInput();releasePointerLock();sound.wheels(0);sound.drive(0,false);sound.rigMotion(0,0,0);sound.robotFleet([]);sound.belt(0);sound.weather(0,false);},
   close:()=>{menuFrameDirty=true;resumeGameplayLook();},
   teleport:(at,distance=1.65)=>{
    if(activeRig()||utility.driving||roadDriving()||cart.pushing||buildingBelt||!running)return false;

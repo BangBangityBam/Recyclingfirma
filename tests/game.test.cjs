@@ -1528,6 +1528,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.areas.Industrie.samples,42);assert.equal(g.qa.report.areas["Industriepark Nord"].samples,42);assert.equal(g.qa.report.areas["Industriepark Süd"].samples,42);assert.equal(g.qa.report.settings.weather,'clear');assert.equal(g.qa.weather,'rain');assert(g.qa.showBoxes);
   btn('JSON exportieren').onclick();assert(g.qa.reportText.value.includes('p95FrameMs'));
   run.key('F4');assert(!g.qa.open);run.flushLock();run.tick(5);g.persist();
+  assert.equal(run.byId('playtestBadge').textContent,'QA · NICHT GESPEICHERT');assert.equal(g.qa.launchButton.textContent,'QA · F4');assert.equal(g.qa.launchButton.dataset.session,'isolated');
   assert.deepEqual(Array.from(store.entries()),before,'existing playtest slot never overwritten by QA');
   assert.deepEqual(Array.from(normalStore.entries()),normalBefore,'normal slot untouched');
   console.log('PASS: playtest-only F4, safe all-target teleport, frozen free camera, weather/time, debug collision boxes, capped scrap, reproducible measurement/export, both saved slots untouched');return;

@@ -58,6 +58,24 @@ with sync_playwright() as pw:
         dialog_check('#quickMenuButton' if touch else 'key:KeyQ','#quickMenu','#quickClose')
         dialog_check('#planButton' if touch else 'key:KeyM','#yardPlan','#closePlan')
         dialog_check('.ti-open' if touch else 'key:KeyI','#inventoryDialog','.ti-close')
+        # A district shows a minimap; verify that real QA navigation
+        # preserves the no-save warning without covering gameplay controls.
+        click('#playtestQALaunch') if touch else p.keyboard.press('F4')
+        p.locator('#playtestQA').wait_for(state='visible')
+        option=p.locator('#qaTeleportTarget option').filter(has_text='A1 ·').first
+        p.locator('#qaTeleportTarget').select_option(value=option.get_attribute('value'))
+        p.get_by_role('button',name='Ansehen',exact=True).click()
+        assert 'Teleport · A1' in p.locator('#playtestQA').inner_text()
+        p.get_by_role('button',name='Fertig · F4',exact=True).click()
+        p.locator('#playtestQA').wait_for(state='hidden')
+        p.locator('#siteMap').wait_for(state='visible',timeout=30000)
+        assert 'NICHT GESPEICHERT' in p.locator('#playtestBadge').inner_text()
+        outside={sel:box(sel) for sel in ['#hud','#cross','#quickControls','#toolHotbar','#stick','#commands','#playtestQALaunch','#playtestFPSLaunch','#siteMap']}
+        print('district',w,h,outside,flush=True)
+        for a in ['#siteMap','#playtestQALaunch','#playtestFPSLaunch']:
+            for c in ['#hud','#cross','#quickControls','#toolHotbar','#stick','#commands','#playtestQALaunch','#playtestFPSLaunch']:
+                if a!=c: assert not overlap(outside[a],outside[c]),(w,h,a,c,outside[a],outside[c])
+        p.screenshot(path=f'../ui37-verified-district-{w}.png')
         assert not errors,errors
         p.close()
     browser.close()

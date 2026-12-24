@@ -498,9 +498,17 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
  body.touch #quickControls button{font-size:.72rem;line-height:1.13}
 }
 
-/* Short landscape: keep both playtest-only launchers in one horizontal
-   row. A separate FPS row would cover the right-hand action buttons. */
-@media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+/* Compact touch: keep both playtest-only launchers in one horizontal
+   row. A separate FPS row steals room from controls and the minimap. */
+@media(max-width:620px){
  body.touch #playtestFPSLaunch{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 5px)!important;right:calc(max(10px,env(safe-area-inset-right)) + 90px)!important;min-height:35px}
  body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 42px)}
+}
+
+#playtestQALaunch[data-session=isolated]{border-color:#ffcf70!important;color:#ffe0a1!important}
+/* District minimap is passive, but must not visually cover the touch
+   action area when short landscape leaves little right-column space. */
+@media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+ body.touch #siteMap{right:auto;left:calc(44vw + 14px);width:clamp(44px,calc(44vh - 75px),68px)}
+ body.touch:has(#playtestQALaunch:not([hidden])) #siteMap,body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap,body.touch #siteMap{top:calc(50% + 10px)}
 }
