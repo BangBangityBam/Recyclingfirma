@@ -58,6 +58,14 @@ jobs:
           node tests/game.test.cjs --hall-floor-decor
           node tests/game.test.cjs --west-wall-services
           node tests/game.test.cjs --heavy-machine-art
+          node tests/game.test.cjs --residue-detail-art
+          node tests/yard-service-corners.test.cjs
+          node tests/game.test.cjs --yard-service-corners
+          node tests/game.test.cjs --lab-fuel-art
+          node tests/game.test.cjs --stockroom-rack-art
+          node tests/park-research-game.test.cjs
+          node tests/park-fleet-service-game.test.cjs
+          node tests/game.test.cjs --yard-machine-loads --residue-only
           node tests/crane-helper-animation.test.cjs
           node tests/game.test.cjs --crane-traffic
           node tests/hall-geometry.test.cjs

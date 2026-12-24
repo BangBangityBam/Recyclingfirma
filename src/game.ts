@@ -1,3 +1,4 @@
+import {selectYardCorners,yardServiceCorners} from './yard-service-corners';
 import {WEST_SERVICES,westWallServices} from './west-wall-services';
 import {heavyMachineDetails} from './heavy-machine-art';
 import {freezeFixedParkDetails} from './park-detail';
@@ -648,6 +649,7 @@ for(const side of [-1,1]){box(empireCampusArt,SHUTTLE_BERTH.x+side*2.6,.016,SHUT
 fixedNameplate(empireCampusArt,'WERKSFAHRER',SHUTTLE_BERTH.x,.029,SHUTTLE_BERTH.z-4,3.6,.65,0,true);
 for(const [i,update] of parkMotion.entries()){const old=workMotion[i];workMotion[i]=(progress,stock,active=progress>0)=>{old?.(progress,stock,active);update(progress,stock,active);};}
 buildCompactStorage([yardScene,depotScene,industryScene],fullHall);
+const yardCorners=yardServiceCorners([yardScene,depotScene,industryScene],box,selectYardCorners(previousShift,GRID),fullHall);
 const remoteFloodlights=[{parent:empireCampusArt,x:PARK_FLEET_LIGHT.x,z:PARK_FLEET_LIGHT.z,baseY:0,front:1,height:8.3},...PARK_PLOTS.filter(p=>p.status!=='parking'&&p.status!=='reserved').flatMap(p=>[-1,1].map(side=>({parent:empireCampusArt,x:p.building.x+p.building.w/2+side*11,z:p.building.z+p.building.d-1.5,baseY:(p.status==='office'?5.5:8.5)+.02,front:1}))),...CUSTOMER_SITES.flatMap(s=>s.buildings.map(b=>({parent:customersWorld,x:b.x,z:b.z+(s.z<s.roadZ?1:-1)*(b.d/2-1.2),baseY:b.h+.02,front:s.z<s.roadZ?1:-1})))];
 const atmosphere=new Atmosphere(scene,skyDome,hemisphere,sun,[yardScene,depotScene,industryScene],fullHall,remoteFloodlights);
 const updateWind=windPark(industryScene,fullHall);
@@ -1277,6 +1279,7 @@ function fitObstacles(){
  for(const f of floorDecor)add(f.x,f.z,f.w,f.d,f.h);
  for(const f of WEST_SERVICES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
  if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
+ for(const f of yardCorners)if(save[f.sector.key])add(f.x,f.z,f.w,f.d,f.h);
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
   const stand=t.face.parent!,side=Math.abs(stand.rotation.y)===Math.PI/2;

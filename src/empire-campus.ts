@@ -1,3 +1,4 @@
+import {stableBoxBatch} from './stable-box-faces';
 import {streetGaps,streetPaint,streetPaintMesh,streetShoulders,type StreetMark} from './street-finish';
 import {parkLotPaint,parkLotSurface} from './park-lot-finish';
 import {TERRAIN} from './landscape';
@@ -405,12 +406,31 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }
   parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal,energy,feeding)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));if(energyMeter&&plant.energy){const fraction=energy/Math.max(1,c.energyCapacity);energyMeter.visible=fraction>0;energyMeter.scale.y=Math.max(.001,fraction);energyMeter.position.y=.6+.625*fraction;}if(energyLamp)energyLamp.visible=feeding;};
  }
- const rackModels:T.Group[][]=[];
+ const rackModels:T.Group[][]=[],rackCube=new T.BoxGeometry(1,1,1);
  for(const r of PARK_STOCK_RACKS){
   const rack=new T.Group();rack.name='Lager · '+goods[r.good];root.add(rack);
   box(rack,r.x,.12,r.z,r.w,.24,r.d,0x647477);
   for(const a of [-1,1])for(const b of [-1,1])box(rack,r.x+a*2.13,1.35,r.z+b*1.98,.15,2.7,.15,0x536c70);
   for(const y of [.28,1.38])box(rack,r.x,y,r.z,4.3,.16,4.0,0x7d9290);
+  // Color-coded fixed warehouse equipment, not extra stock: top rails,
+  // post guards and edge beams remain visible even when stock is zero.
+  const rackTrim=new T.Group();rackTrim.name='Lagerregal · Sicherheitsrahmen '+r.good;rack.add(rackTrim);const rackParts:{matrix:T.Matrix4;color:T.Color}[]=[];
+  const accents=[0x789ba8,0xc2ac78,0x6da69b,0xd0a157,0xb8a989,0x7893b4,0x6a9b8a];
+  const tone=accents[r.good];
+  const p=(name:string,dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>{if(webgl)rackParts.push({matrix:new T.Matrix4().makeScale(w,h,d).setPosition(r.x+dx,y,r.z+dz),color:new T.Color(c)});else{const part=box(rackTrim,r.x+dx,y,r.z+dz,w,h,d,c);part.name=name;}};
+  for(const dx of [-2.13,2.13])for(const dz of [-1.98,1.98]){
+   p('Regalschutz · Fußbügel',dx,.19,dz,.22,.34,.22,0xd6b557);
+   p('Regalstütze · Kennfarbe',dx,2.40,dz,.19,.42,.19,tone);
+  }
+  for(const dz of [-1.98,1.98]){
+   p('Tragrahmen · Kopfriegel',0,2.61,dz,4.30,.16,.16,tone);
+   for(const y of [.34,1.44])p('Tragrahmen · Fachkante',0,y,dz,4.18,.12,.15,tone);
+  }
+  for(const dx of [-2.10,2.10])p('Tragrahmen · Seitenspange',dx,2.61,0,.15,.15,3.86,0x556970);
+  if(webgl)stableBoxBatch(rackTrim,rackCube,rackParts,rackTrim.name+' · Instanzen');
+  else{rackTrim.updateWorldMatrix(true,true);rackTrim.userData.staticDetailSphere=new T.Box3().setFromObject(rackTrim,true).applyMatrix4(rackTrim.matrixWorld.clone().invert()).getBoundingSphere(new T.Sphere());rackTrim.userData.staticDetailDistance=85;rackTrim.userData.fixedWorldDetail=true;}
+  // Each rack has the actual material label already attached below the
+  // top beam; no dummy product or fictitious inventory is introduced.
   const models:T.Group[]=[];for(let i=0;i<6;i++){const m=new T.Group();rack.add(m);m.position.set(r.x+(i%2-.5)*2.02,.38+Math.floor(i/4)*1.10,r.z+((Math.floor(i/2)%2)-.5)*1.8);
    box(m,0,.09,0,1.8,.18,1.43,0x887961);
    // Seven physically different goods on the same pallet locations.
@@ -423,26 +443,49 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  }
  const visibleStock=Array(goods.length).fill(-1);parkStockMotion=(stock)=>{for(const r of PARK_STOCK_RACKS){const n=Math.min(6,Math.ceil((stock[r.good]??0)/2));if(visibleStock[r.good]===n)continue;visibleStock[r.good]=n;rackModels[r.good].forEach((m,i)=>m.visible=i<n);}};parkStockMotion([]);
  const rb=PARK_RESEARCH_BENCH,lab=new T.Group();root.add(lab);lab.name='Forschung · Probenprüfstand';
- box(lab,rb.x,.55,rb.z,rb.w,1.1,rb.d,0x477279);box(lab,rb.x,1.19,rb.z,rb.w,.18,rb.d,0x92a9a6);
+ for(const dx of [-2,0,2])box(lab,rb.x+dx,.55,rb.z-.015,rb.w/3,1.1,rb.d-.03,0x477279);box(lab,rb.x,1.19,rb.z,rb.w,.18,rb.d,0x92a9a6);
  for(const dx of [-2.2,2.2])box(lab,rb.x+dx,1.9,rb.z-1.02,.25,1.4,.24,0x476267);
  box(lab,rb.x,2.6,rb.z-1.02,4.66,.31,.6,0x59787e);
  const researchLamps:T.Mesh[]=[];
  for(let i=0;i<3;i++){const kit=['scanner-high','machine-window-bar','screen-panel-wide'] as const;factoryModel(lab,kit[i],rb.x+(i-1)*1.6,1.28,rb.z-.68,.78,.80,.60,0,0x59787e);}
  for(let i=0;i<3;i++){const x=rb.x+(i-1)*1.6;box(lab,x,1.48,rb.z-.12,.95,.38,.82,0x425b60);const lamp=box(lab,x,1.74,rb.z+.30,.47,.14,.06,0x92d18d);researchLamps.push(lamp);sign(lab,['AUFBEREITUNG','FERTIGUNG','ENERGIE'][i],x,2.37,rb.z-.67,1.4,.25,0);}
+ // Three recognizable, fixed test stations on the actual laboratory
+ // bench. All status lamps and the progress meter remain driven by research.
+ const labHardware=new T.Group();labHardware.name='Forschung · individuelle Testmodule';lab.add(labHardware);
+ const labpart=(name:string,dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>{const m=box(labHardware,rb.x+dx,y,rb.z+dz,w,h,d,c);m.name=name;return m;};
+ // Sample preparation: separate trays, labelled specimen cells and filter.
+ labpart('Probenaufbereitung · Probenschale',-1.60,1.34,.89,1.27,.12,.59,0x415c60);
+ for(const dx of [-1.89,-1.42]){factoryModel(labHardware,'box-small',rb.x+dx,1.40,rb.z+.89,.35,.28,.38,0,0x8dada8);labpart('Probe · Kennstreifen',dx,1.690,.89,.26,.035,.29,0xc5aa72);}
+ // Fabrication: fixture and a real imported angled steel component.
+ labpart('Fertigung · Montageplatte',0,1.36,.89,1.28,.16,.59,0x526b70);
+ factoryModel(labHardware,'cog-a',rb.x-.29,1.44,rb.z+.88,.42,.28,.42,Math.PI/2,0x9eadae);
+ factoryModel(labHardware,'piston-thin-round',rb.x+.30,1.44,rb.z+1,.36,.35,.36,0,0x708b97);
+ // Energy lab: insulated low test housing, protected by two terminal blocks.
+ labpart('Energie · Prüfmodul',1.60,1.55,.89,1.26,.54,.57,0x536a55);
+ for(const dx of [1.31,1.89]){labpart('Energie · Anschlussblock',dx,1.86,.89,.25,.08,.30,0xc1aa68);labpart('Energie · Kühllamelle',dx,1.51,1.185,.44,.26,.025,0x354d49);}
+ // Bench plinth has enclosed service bays and a tool drawer rather than a blank slab.
+ for(const dx of [-2,0,2]){labpart('Laborbank · Wartungsfach',dx,.59,1.478,1.5,.75,.014,0x374e58);labpart('Wartungsfach · Griff',dx,.78,1.488,.48,.06,.023,0x859ca3);}
  const meter=box(lab,rb.x,1.34,rb.z+1.525,4.2,.15,.032,0xe2c369);
  parkResearchMotion=(owned,active,progress)=>{researchLamps.forEach((v,i)=>v.visible=!!(owned&(1<<i))||i===active);meter.visible=active>=0;meter.scale.x=Math.max(.001,progress);meter.position.x=rb.x-2.1+2.1*progress;};
  parkResearchMotion(0,-1,0);
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
  paintBay(root,box,sb,0x40565a,0xd58b51,webgl,true);
  sign(root,'03 · TANKEN / WARTUNG',sb.x,.037,sb.z+5,12,1.4,0,true);
- box(root,pump.x,pump.h/2,pump.z,pump.w,pump.h,pump.d,0x4d696c);
+ box(root,pump.x,pump.h/2,pump.z+.010,pump.w,pump.h,pump.d-.020,0x4d696c);
  box(root,pump.x,1.6,pump.z+.334,.49,.31,.025,0x152b2d);
  for(const z of [-.27,.27])box(root,pump.x,.12,pump.z+z,.74,.22,.12,0x344c54);
  box(root,pump.x,1.6,pump.z+.348,.38,.18,.013,0x8bc0b2);
  for(const side of [-1,1])box(root,pump.x+side*.16,1.27,pump.z+.337,.16,.13,.03,side<0?0xdba44c:0x829b9e);
  // Compact hose and clipped nozzle on the pump body; no hose across lanes.
  const hoseCurve=new T.CatmullRomCurve3([new T.Vector3(pump.x+.28,1.37,pump.z+.267),new T.Vector3(pump.x+.35,.48,pump.z+.267),new T.Vector3(pump.x+.22,.39,pump.z+.267),new T.Vector3(pump.x+.19,1.05,pump.z+.267)]);
- const hose=new T.Mesh(new T.TubeGeometry(hoseCurve,12,.037,6,false),new T.MeshLambertMaterial({color:0x344548}));root.add(hose);
+ const hose=new T.Mesh(new T.TubeGeometry(hoseCurve,12,.037,6,false),new T.MeshLambertMaterial({color:0x344548}));hose.name='Zapfsäule · wirklicher Schlauch';hose.userData.fallbackMaterial=hose.material;hose.userData.lowPolySilhouette=true;root.add(hose);
+ const service=new T.Group();service.name='Zapfsäule · Wartungsseite';root.add(service);
+ // Rear panel remains flush with the actual pump, no attachment in a lane.
+ box(service,pump.x,.92,pump.z-.313,.62,1.21,.012,0x2f464c);
+ for(const x of [-.24,.24])box(service,pump.x+x,.92,pump.z-.322,.045,1.10,.010,0x879b9b);
+ for(let j=0;j<6;j++)box(service,pump.x,.64+j*.105,pump.z-.324,.45,.032,.011,0x6f8788);
+ box(service,pump.x,1.48,pump.z-.324,.36,.09,.012,0xd2b46b);
+
  box(root,pump.x+.19,1.02,pump.z+.292,.13,.26,.08,0x273d44);
  sign(root,'KRAFTSTOFF',pump.x,1.96,pump.z+.344,.72,.19,0);
  const pad=PARK_VEHICLE_PAD;

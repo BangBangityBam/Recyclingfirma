@@ -29,7 +29,9 @@ export class ResidueLine<S extends Stock>{
   box(this.root,0,.12,0,1.95,.24,1.66,0x4e5d55);
   box(this.root,0,.31,0,1.54,.36,1.26,color);
   for(const side of [-1,1])box(this.root,side*.78,.58,0,.13,.60,1.33,color);
-  box(this.root,0,.92,-.62,1.55,1.84,.13,color);
+  // Separate rear cladding bays retain the original outer dimensions
+  // while preventing a broad Canvas face from overpainting a far service door.
+  for(const x of [-.3875,.3875])box(this.root,x,.92,-.62,.775,1.84,.13,color);
   box(this.root,0,1.84,0,1.68,.22,1.39,color);
   this.ram=box(this.root,0,1.50,.02,1.31,.18,1.08,0xa5a89a);
   for(const x of [-.78,.78])box(this.root,x,1.31,.29,.13,.9,.17,0x526680);
@@ -42,6 +44,23 @@ export class ResidueLine<S extends Stock>{
    box(this.root,side*.79,.83,-.36,.16,.70,.46,0x314b54);
    factoryModel(this.root,'machine-window-bar',side*.864,.66,-.35,.39,.30,.075,side*Math.PI/2,0x7d9ba0);
    box(this.root,side*.82,1.74,0,.15,.075,1.22,0xc8d3d1);
+  }
+  // Material-specific auxiliary equipment mounted on the *fixed* rear
+  // enclosure rather than the moving press bay. The two stations no
+  // longer read as the same model with a different paint colour.
+  const hardware=new T.Group();hardware.name=accepts==='paper'?'Papierlinie · Faserkassetten':'Kunststofflinie · Antriebskassetten';this.root.add(hardware);
+  const p=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>{const part=box(hardware,x,y,z,w,h,d,c);part.name=name;return part;};
+  if(accepts==='paper'){
+   for(const x of [-.36,.36]){
+    p('Faserfilter · Rahmen',x,.91,-.706,.64,.96,.045,0x435b70);p('Faserfilter · Einsatztür',x,.91,-.738,.57,.86,.022,0x708a9d);
+    for(let j=0;j<7;j++)p('Faserfilter · Lüftungsschlitz',x,.64+j*.078,-.753,.44,.033,.008,0x314956);
+    p('Faserfilter · Griff',x+.18,1.20,-.765,.11,.06,.017,0xc3d0cf);
+   }
+   for(const side of [-1,1]){p('Faserfilter · Seitenklappe',side*.897,.84,-.32,.027,.49,.42,0x627d91);p('Seitenklappe · Griff',side*.917,.94,-.32,.028,.08,.25,0xaebed0);}
+  }else{
+   for(const x of [-.39,.39]){p('Kunststoff · Antriebsrahmen',x,1.00,-.703,.64,.82,.035,0x354f47);p('Kunststoff · Motorträger',x,1.02,-.728,.53,.60,.035,0x72866c);for(let j=0;j<4;j++)p('Kunststoff · Kühlrippe',x, .83+j*.12,-.754,.44,.056,.015,0x485f53);}
+   p('Kunststoff · Wartungsverbindung',0,1.45,-.739,1.18,.095,.073,0x98aeb0);
+   for(const side of [-1,1]){p('Kunststoff · Seitlicher Antriebsdeckel',side*.897,.82,-.32,.027,.48,.44,0x557c61);for(const z of [-.47,-.33,-.19])p('Kunststoff · Seitenrippe',side*.919,.82,z,.022,.37,.06,0x3e574f);}
   }
   const panel=box(this.root,.54,1.585,.665,.26,.24,.13,0x283f4a);panel.name='Hydraulikdruck';
   const dial=hydraulicCylinder(this.root,.54,1.585,.741,.175,.025,0xe7e4d6);dial.rotation.x=Math.PI/2;

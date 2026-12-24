@@ -244,8 +244,17 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
    // The two logistics workshops have real visual recesses while the
    // original single solid collision body remains exactly the same.
-   const upgraded=i===1&&webgl,industrialFace=i===2&&webgl;
-   solid(a,height/2,height,color,!upgraded&&!industrialFace);
+   const upgraded=i===1&&webgl,industrialFace=i===2&&webgl,facadeStart=fallbackBoxes.length;
+   solid(a,height/2,height,color,webgl&&!upgraded&&!industrialFace);
+   // The fallback must have actual shutter bays, not a plain solid cube.
+   // Each real wall bay is a bounded independent rectangle; the same
+   // single Cannon building body stays unchanged in both render paths.
+   if(!webgl){
+    const edges=[-7,-6.325,-4.35,-2.375,-1.975,0,1.975,2.375,4.35,6.325,7];
+    for(let k=0;k<edges.length-1;k++){const dx=(edges[k]+edges[k+1])/2;
+     const wall=block(X+dx,height/2,Z,edges[k+1]-edges[k],height,9.60,color,true);if(wall){wall.name='Hallenfront · Grundsegment';wall.userData.architectureSurface=true;}
+    }
+   }
    if(upgraded||industrialFace){
     // Core stops .58 m behind each front surface; the bays are built
     // in the outer shell. Closed shutters are not passable entrances.
@@ -366,14 +375,26 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      frontBlock(0,3.56,8.8,.32,.065,.17,ink);
      sign(s.code+(id+1)+' '+workshops[i][id].toUpperCase(),X,3.56,front+side*.153,8.5,.30,side>0?0:Math.PI);
     }else for(const offset of [-4.35,0,4.35]){
-     const x=X+offset,h=i===0?2.87:4.12;
-     block(x,h/2,front+side*.07,3.95,h,.16,dark);
-     block(x,h/2,front+side*.16,3.51,h-.25,.06,i===0?0x206276:0x476481);
-     for(let k=1;k<7;k++)block(x,k*h/7,front+side*.21,3.51,.055,.055,0x7591a4);
-     for(const f of [-1,0,1])block(x+f*1.01,h*.68,front+side*.24,.88,.37,.055,glass);
-     for(const f of [-1,1])block(x+f*1.84,.65,front+side*.18,.15,1.3,.19,gold);
-     block(x,h+.14,front+side*.18,3.95,.2,.78,steel);
-     block(x,h+.08,front+side*.59,1.26,.09,.065,white);
+     const x=X+offset,h=i===0?2.87:i===1?4.12:3.2;
+     if(!webgl){
+      for(const q of [-1,1]){
+       const frame=block(x+q*.9875,h/2,front-side*.17,1.975,h,.085,dark,true);if(frame){frame.name='Hallenfront · feste Torzarge';frame.userData.architectureSurface=true;}
+       const leaf=block(x+q*.9875,h/2,front-side*.105,1.755,h-.24,.057,i===0?0x206276:i===1?0x617b91:0x6e827e,true);if(leaf){leaf.name='Hallenfront · Rolltor';leaf.userData.architectureSurface=true;}
+       for(let k=1;k<=3;k++){const rail=block(x+q*.9875,k*h/4,front-side*.062,1.70,.046,.028,0x8ca1a9,true);if(rail)rail.userData.architectureSurface=true;}
+       const glassPane=block(x+q*.9875,h*.72,front-side*.036,1.18,.36,.03,0x8bbbc2,true);if(glassPane)glassPane.userData.architectureSurface=true;
+      }
+      for(const q of [-1,1])block(x+q*1.87,.63,front-side*.08,.12,1.26,.16,gold,true);
+      const canopy=block(x,h+.14,front-side*.19,3.95,.16,.38,steel,true);if(canopy)canopy.name='Hallenfront · Wetterschutz';
+      if(i!==0){const wy=i===1?6.63:4.18;for(const q of [-1,1]){const window=block(x+q*.9875,wy,front-side*.15,1.825,i===1?1.25:.75,.10,dark,true);if(window)window.userData.architectureSurface=true;const pane=block(x+q*.9875,wy,front-side*.085,1.55,i===1?1.04:.57,.028,glass,true);if(pane)pane.userData.architectureSurface=true;}}
+     }else{
+      block(x,h/2,front+side*.07,3.95,h,.16,dark);
+      block(x,h/2,front+side*.16,3.51,h-.25,.06,i===0?0x206276:0x476481);
+      for(let k=1;k<7;k++)block(x,k*h/7,front+side*.21,3.51,.055,.055,0x7591a4);
+      for(const f of [-1,0,1])block(x+f*1.01,h*.68,front+side*.24,.88,.37,.055,glass);
+      for(const f of [-1,1])block(x+f*1.84,.65,front+side*.18,.15,1.3,.19,gold);
+      block(x,h+.14,front+side*.18,3.95,.2,.78,steel);
+      block(x,h+.08,front+side*.59,1.26,.09,.065,white);
+     }
     }
     for(const end of [-1,1])block(X+end*6.86,height/2,front,height*.06,height,.23,steel);
     for(let n=-4;n<=4;n+=2)block(X+side*7,height/2,Z+n,.19,height,.17,steel);
@@ -395,6 +416,15 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
       block(X+side*7.13,2.55,Z+f*3.35,.18,1.13,1.36,0x487eaf);
      }
     }
+   }
+   if(!webgl){
+    // In Canvas, frustum-test a whole warehouse frontage before visiting
+    // its individual small door panels. Group coordinates remain identity,
+    // so saved positions, exact world geometry and collision never move.
+    const g=new T.Group();g.name='Hallenfront · Sichtgruppe '+s.code+(id+1);root.add(g);
+    for(const m of fallbackBoxes.slice(facadeStart))g.add(m);
+    g.updateWorldMatrix(true,true);const bounds=new T.Box3().setFromObject(g,true);
+    g.userData.staticDetailSphere=bounds.applyMatrix4(g.matrixWorld.clone().invert()).getBoundingSphere(new T.Sphere());g.userData.staticDetailDistance=85;g.userData.staticCampusFacade=true;
    }
    if(i===0){
     // Folded steel shipping containers and an overhead travelling hoist.

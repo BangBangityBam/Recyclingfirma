@@ -144,3 +144,19 @@ const web=actualStockyard(result),canvas=actualStockyard(fallback);
 assert.equal(web.triangles,canvas.triangles);
 for(let i=0;i<web.pieces.length;i++)for(let j=0;j<web.pieces[i].length;j++)assert(Math.abs(web.pieces[i][j]-canvas.pieces[i][j])<.0001,'renderer geometry differs');
 console.log('PASS: grounded roof product displays, chimney bases, containers and both B gables in both renderers; C bridge supports, no crate gaps; 146 supported stockyard pieces, 18 recognizable scrap models, no overlaps, '+web.triangles+' triangles, identical Canvas/WebGL geometry');
+// The fallback's old generic shutter boxes were not marked essential and
+// were silently omitted. All five legacy warehouses now show actual bay
+// panels, with both faces inside the already-existing solid hull.
+let doors=0,frames=0,segments=0;
+for(const [area,id] of [[0,2],[1,1],[1,2],[2,1],[2,2]]){
+ const a=districts[area].islands[id],inLot=o=>{const v=o.getWorldPosition(new Vector3());return v.x>=a.x-.001&&v.x<=a.x+a.w+.001&&v.z>=a.z-.001&&v.z<=a.z+a.d+.001;};
+ const all=[];fallback.groups[area].traverse(o=>{if(o.isMesh&&o.visible&&o.name.startsWith('Hallenfront ·')&&inLot(o))all.push(o);});
+ const named=n=>all.filter(o=>o.name==='Hallenfront · '+n);
+ assert.equal(named('Rolltor').length,12);assert.equal(named('feste Torzarge').length,12);assert.equal(named('Grundsegment').length,10);doors+=6;frames+=6;segments+=10;
+ for(const o of all){const b=new Box3().setFromObject(o,true);assert(b.min.x>=a.x-.002&&b.max.x<=a.x+a.w+.002&&b.min.z>=a.z-.002&&b.max.z<=a.z+a.d+.002,o.name+' detail protrudes beyond collision footprint');}
+ const body=(r)=>r.phys.bodies.find(b=>near(b.position.x,a.x+a.w/2)&&near(b.position.z,a.z+a.d/2)&&b.position.y>0);
+ const A=body(result),B=body(fallback);assert(A&&B);assert.deepEqual(A.position.toArray(),B.position.toArray());assert.deepEqual(A.shapes[0].halfExtents.toArray(),B.shapes[0].halfExtents.toArray());
+}
+console.log('PASS fallback legacy facades: '+doors+' actual doors, '+frames+' frames and '+segments+' wall segments inside unchanged five Cannon warehouse bodies');
+
+let grouped=0;for(const area of fallback.groups){area.traverse(g=>{if(!g.userData.staticCampusFacade)return;grouped++;assert(g.children.length>60);const sphere=g.userData.staticDetailSphere.clone().applyMatrix4(g.matrixWorld);for(const o of g.children){const b=new Box3().setFromObject(o,true);for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])assert(sphere.containsPoint(new Vector3(x,y,z))||sphere.center.distanceTo(new Vector3(x,y,z))<sphere.radius+1e-4,'warehouse group frustum sphere clips geometry');}assert(g.userData.staticDetailDistance>=85);});}assert.equal(grouped,5);console.log('PASS five complete conservative warehouse culling groups, no member can be clipped from its group bounds');
