@@ -2607,6 +2607,94 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  ],player:[0,-3.75,0],cart:[6.25,4.1,0],utility:[17.25,7,0],cartTour:true};
  const saveKey='recyclinghalle-01';
  worldStorage.set(saveKey, JSON.stringify({cash:100,cart:1,utility:1,yard:1,belt:1,shift:snapshot}));
+ // Keep independent VM worlds scoped to their acceptance scenario. Only
+ // plain serialized fixture data crosses a phase boundary. This lets V8
+ // collect finished runtimes instead of retaining dozens of worlds in one async frame.
+ let pileEncoded,emptyPile,haulStore;
+ const legacyPhase=async(name,body)=>{
+  await body();
+  if(global.gc)global.gc();
+  console.log('PASS legacy phase:',name,'· heap',Math.round(process.memoryUsage().heapUsed/1024**2)+' MiB');
+ };
+ function yardButton(run,i,side){
+  const {x,z}=run.runtime.lines[i].dock;
+  run.runtime.pos.set(x+side*2.5,0,z+2);run.face(x+side*2.5,1.1,z);
+  run.byId('action').onclick();
+ }
+ function steelTrip(run){
+  const x=run.runtime;
+  x.pos.set(21.95,0,7.18);run.face(20.65,.44,7.18);
+  const start=x.items.length;run.byId('action').onclick();
+  const shipment=x.items.slice(start);assert.equal(shipment.length,6);assert(shipment.every(s=>s.material==='metal'));
+  x.utility.model.position.set(19.4,0,6.85);x.utility.model.rotation.y=-Math.PI/2;x.utility.driving=true;run.tick(2);
+  run.byId('drop').onclick();assert.equal(x.utility.cargo.length,6);
+  x.joy.y=-5.4/x.utility.maxSpeed;run.tick(141);x.joy.y=0;run.tick(36);
+  assert(Math.abs(x.utility.model.position.x-31.8)<1.55);
+  run.byId('drop').onclick();assert.equal(x.depotPress.queue.length,6);
+ }
+ function steelBoard(run){
+  run.runtime.pos.set(13.35,0,5.05);run.face(13.35,1.16,3.45);run.byId('action').onclick();
+  assert(run.byId('jobMenu').open);
+  return run.byId('jobs').children[4];
+ }
+ function enterRig(run,rig){
+  const {x,y,z}=rig.panel;
+  run.runtime.pos.set(x,0,z+1.88);run.face(x,y,z);run.byId('action').onclick();
+ }
+ function boomTo(run,rig,x,z){
+  if(!rig.boomMode)run.byId('tool').onclick();
+  assert(rig.boomMode);
+  const reach=Math.hypot(rig.panel.x-x,rig.panel.z-z);
+  const yaw=Math.atan2(rig.panel.x-x,rig.panel.z-z);
+  const delta=yaw-rig.heading-rig.slew;
+  applyDrive(run,reach>rig.reach?'KeyW':'KeyS',Math.round(Math.abs(reach-rig.reach)*60/2.15));
+  applyDrive(run,delta>0?'KeyA':'KeyD',Math.round(Math.abs(delta)*60*rig.reach/2.4));
+  assert(Math.hypot(rig.x-x,rig.z-z)<.08,'Ausleger bei '+rig.x+','+rig.z+' statt '+x+','+z);
+ }
+ function positionMaterial(s,x,z){s.body.position.set(x,.42,z);s.body.velocity.setZero();s.body.angularVelocity.setZero();s.body.wakeUp();}
+ const carPanelAt=run=>{run.runtime.pos.set(70.16,0,7.10);run.face(70.16,1.05,8.54);run.byId('action').onclick();};
+ function carryResidue(run,s){
+  run.runtime.pos.set(s.body.position.x,0,s.body.position.z+1.36);
+  run.face(s.body.position.x,s.body.position.y,s.body.position.z);
+  run.byId('action').onclick();assert(run.runtime.state().held.includes(s));
+ }
+ const fiberAt=run=>{run.runtime.pos.set(70.75,0,5.18);run.face(70.75,.82,3.54);};
+ const plasticAt=run=>{run.runtime.pos.set(70.5,0,9.64);run.face(70.5,.82,11.32);};
+ const productionRow=run=>run.byId('achievementList').children.find(el=>el.children[0].textContent==='Meisterschicht');
+ function waitClawLift(run,claw){
+  let frames=0;while((claw.phase!=='holding'||claw.height<2.449)&&frames++<180)run.tick(1);
+  assert.equal(claw.phase,'holding');assert(claw.height>=2.449,'claw must finish lifting safely');
+ }
+ function applyDrive(run,code,n){run.runtime.keys.add(code);run.tick(n);run.runtime.keys.clear();}
+ function sendFurniture(run,kind){
+  const game=run.runtime;
+  game.pos.set(57.2,0,10.14);run.face(57.2,.84,11.71);run.byId('action').onclick();
+  assert(run.byId('bulkMenu').open);run.byId('bulkOrder'+kind).onclick();
+  const item=game.items.find(s=>!s.gone&&s.kind===kind);assert(item&&item.material==='bulk');
+  positionMaterial(item,39.65,9.44);run.tick(50);assert(item.gone);
+ }
+ function useFleetPult(run){
+  run.runtime.pos.set(15.68,0,8.65);run.face(15.68,.90,9.96);run.byId('action').onclick();
+ }
+ function task(run,n){
+  run.runtime.pos.set(12.52,0,8.11);run.face(12.52,.92,9.80);run.byId('action').onclick();
+  assert(run.byId('helperMenu').open);run.byId('helperTask'+n).onclick();assert(!run.byId('helperMenu').open);
+ }
+ function supplyPanel(run){
+  run.runtime.pos.set(12.52,0,8.11);run.face(12.52,.92,9.80);run.byId('action').onclick();
+  assert(run.byId('helperMenu').open);
+ }
+ function cartonToggle(run){
+  run.runtime.pos.set(-5.98,0,-3.64);run.face(-5.98,.88,-5.12);run.byId('action').onclick();
+ }
+ function addCarton(game,n){for(let i=0;i<n;i++)assert(game.depositPaper(game.spawn(5,-4.3,-3.5,.52)));}
+ const hallPanel=run=>{
+  run.runtime.pos.set(-7.35,0,.66);run.face(-9.25,1.53,.66);run.byId('action').onclick();
+  assert(run.byId('shop').open);assert.equal(run.byId('shopTitle').textContent,'Upgrade-Bildschirm');
+ };
+ const mouse=(run,button)=>run.byId('view').onpointerdown({pointerType:'mouse',button,preventDefault(){}});
+ const aimPiece=(run,s)=>{run.runtime.pos.set(s.body.position.x,0,s.body.position.z+1.55);run.face(s.body.position.x,s.body.position.y,s.body.position.z);};
+ await legacyPhase('manual press',async()=>{
  // Every lever should win over the bin behind it, including a moving handle.
  const manualRun=await boot(new Map(),()=>.43,''),manual=manualRun.runtime;
  const clickHandle=()=>{
@@ -2638,14 +2726,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  }
  assert.equal(manual.save.cash,funds+19);assert(!manual.state().load.length);
  console.log('PASS: direct grip, empty interlock, bed contact, rod travel, crush clearance and payout');
+ });
+ await legacyPhase('yard and batch identity',async()=>{
  // Gate A: process a single portion, leave the rest available for pickup.
  const yardStore=new Map(), yardRun=await boot(yardStore,()=>.42,'?playtest=1');
  const r82=yardRun.runtime;
- function yardButton(run,i,side){
-  const {x,z}=run.runtime.lines[i].dock;
-  run.runtime.pos.set(x+side*2.5,0,z+2);run.face(x+side*2.5,1.1,z);
-  run.byId('action').onclick();
- }
  const yardCash=r82.save.cash;
  yardButton(yardRun,0,1);assert.equal(r82.padStock(r82.lines[0]).length,8);
  yardButton(yardRun,0,-1);yardRun.tick(212);
@@ -2703,6 +2788,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  carried83.tick(20);
  assert.equal(carried83.runtime.padStock(carried83.runtime.lines[8]).length,8);
  console.log('PASS: batch identity, keypad targeting, hand reload, delivery clearance');
+ });
+ await legacyPhase('save and graphic preferences',async()=>{
  const graphicsPrefs=new Map([['recyclinghalle-settings-01',JSON.stringify({volume:70,sensitivity:100,bob:true,lowRes:true})]]);
  const graphicsReload=await boot(graphicsPrefs,()=>.43);
  assert(graphicsReload.byId('lowResSetting').checked);assert(graphicsReload.runtime.renderer.domElement.width<375);
@@ -2725,6 +2812,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(shift3.runtime.cart.cargo.length,1);shift3.tick(155);assert.equal(shift3.runtime.save.cash,117);
  const old=await boot(new Map([[saveKey,JSON.stringify({cash:88,magnet:1})]]));
  assert.equal(old.runtime.save.cash,88);assert.equal(old.runtime.save.magnet,1);assert.equal(old.runtime.items.length,64);
+ });
+ await legacyPhase('fleet contract',async()=>{
  // Drive loading and real processing for the fleet contract; reload just before payout.
  const fleetStorage=new Map([[saveKey,JSON.stringify({cash:0,auto:1,size:2,yard:1,shift:{...snapshot,items:[]}})]]);
  const fleet=await boot(fleetStorage), f=fleet.runtime;
@@ -2770,6 +2859,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(finish.runtime.save.cash,244);assert.equal(finish.runtime.save.jobsDone,1);
  assert.equal(finish.runtime.save.job,0);
  const paid=await boot(fleetStorage);paid.tick(170);assert.equal(paid.runtime.save.cash,244);assert.equal(paid.runtime.save.jobsDone,1);
+ });
+ await legacyPhase('depot gate and payout',async()=>{
  // Second gate is closed on purchase and stays open on reload. Drive it on controls.
  const depotStorage=new Map([[saveKey,JSON.stringify({cash:550,salesA1:56,salesA2:29,jobsDone:1,utility:1,yard:1,shift:{...snapshot,items:[],utility:[21.6,6.85,-Math.PI/2]}})]]);
  const depot=await boot(depotStorage), d=depot.runtime;
@@ -2813,31 +2904,18 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const processedDepot=await boot(depotStorage);processedDepot.tick(200);
  assert.equal(processedDepot.runtime.save.cash,108);assert.equal(processedDepot.runtime.depotPress.queue.length,0);
  assert.equal(processedDepot.runtime.utility.cargo.length,7);
+ });
+ await legacyPhase('steel contract',async()=>{
  // The steel contract needs the outlet press, not just any metal sale.
  const steelStorage=new Map([[saveKey,JSON.stringify({cash:0,utility:1,yard:1,depot:1,shift:{...snapshot,items:[['press',0,0,1,-6.2]]}})]]);
  const steel=await boot(steelStorage), st=steel.runtime;
- function steelBoard(run){
-  run.runtime.pos.set(13.35,0,5.05);run.face(13.35,1.16,3.45);run.byId('action').onclick();
-  assert(run.byId('jobMenu').open);
-  return run.byId('jobs').children[4];
- }
  const steelLocked=steelBoard(steel);assert(steelLocked.disabled);
  steelLocked.onclick();assert.equal(st.save.job,0);
  steel.byId('jobBack').onclick();st.save.depotPress=1;
  const steelReady=steelBoard(steel);assert(!steelReady.disabled);steelReady.onclick();assert.equal(st.save.job,5);
  st.pos.set(0,0,-3.75);steel.face(0,.9,-6.2);steel.byId('action').onclick();steel.tick(122);
  assert.equal(st.save.cash,5);assert.equal(st.save.jobMetal,0);
- function steelTrip(run){
-  const x=run.runtime;
-  x.pos.set(21.95,0,7.18);run.face(20.65,.44,7.18);
-  const start=x.items.length;run.byId('action').onclick();
-  const shipment=x.items.slice(start);assert.equal(shipment.length,6);assert(shipment.every(s=>s.material==='metal'));
-  x.utility.model.position.set(19.4,0,6.85);x.utility.model.rotation.y=-Math.PI/2;x.utility.driving=true;run.tick(2);
-  run.byId('drop').onclick();assert.equal(x.utility.cargo.length,6);
-  x.joy.y=-5.4/x.utility.maxSpeed;run.tick(141);x.joy.y=0;run.tick(36);
-  assert(Math.abs(x.utility.model.position.x-31.8)<1.55);
-  run.byId('drop').onclick();assert.equal(x.depotPress.queue.length,6);
- }
+
  steelTrip(steel);assert.equal(st.save.jobMetal,0);
  steel.tick(193);assert.equal(st.save.jobMetal,6);assert.equal(st.save.cash,66);
  const steelResume=await boot(steelStorage);
@@ -2846,6 +2924,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(steelResume.runtime.save.cash,215);assert.equal(steelResume.runtime.save.jobsDone,1);
  assert.equal(steelResume.runtime.save.job,0);
  const steelPaid=await boot(steelStorage);steelPaid.tick(200);assert.equal(steelPaid.runtime.save.cash,215);
+ });
+ await legacyPhase('pet rescue',async()=>{
  // After the company has three areas, the first alert stays vague, and the
  // later hint names only the area. It never repeats or pays by itself.
  const huntStorage=new Map([[saveKey,JSON.stringify({cash:20,utility:1,yard:1,depot:1,shift:{...snapshot,items:[]}})]]);
@@ -2867,6 +2947,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  small.runtime.pets.timer=0;small.tick(2);small.runtime.pets.age=18;small.tick(2);
  assert.equal(small.byId('petTitle').textContent,'Haustier auf dem Gelände');
  assert(small.runtime.pets.target.x<10);
+ });
+ await legacyPhase('tablet',async()=>{
  // Tablet purchase migrates ownership into the five-slot inventory. No remote upgrade shortcut.
  const tabStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,shift:{...snapshot,items:[]}})]]);
  const tab=await boot(tabStore), tGame=tab.runtime;
@@ -2882,6 +2964,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tab.byId('tabletOverviewClose').onclick();tab.byId('drop').onclick();assert(!tGame.carriedTablet.visible);
  const tabAgain=await boot(tabStore);assert.equal(tabAgain.runtime.toolInventory.slots[tabletSlot-1],'tablet');
  assert(!tabAgain.runtime.groundTablet.visible);
+ });
+ await legacyPhase('XL bed, press and drive guidance',async()=>{
  // Keep all onboard freight while installing the visible larger bed and reloading.
  const wideRows=[3,3,4,2,2].map(n=>['utility',n,31.8,1,6.85]);
  const wideStore=new Map([[saveKey,JSON.stringify({cash:150,utility:1,yard:1,depot:1,shift:{...snapshot,items:wideRows,utility:[46.7,6.85,Math.PI/2]}})]]);
@@ -2945,6 +3029,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(guidance.byId('routeText').textContent,'Lagerpresse · Abladen');assert(guidance.byId('routeArrow').hidden);
  guidance.byId('drop').onclick();guidance.tick(5);
  assert(guidance.byId('routeText').textContent.startsWith('Kartonbox'));
+ });
+ await legacyPhase('XL console',async()=>{
  // The optional XL console produces one intact load, only with both upgrades.
  const xs=new Map([[saveKey,JSON.stringify({cash:5,utility:1,yard:1,depot:1,utilityBed:1,depotPress:1,
   shift:{...snapshot,items:[]}})]]);
@@ -2969,6 +3055,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(xv.save.cash,5);xr.tick(150);
  assert.equal(xv.save.cash,127);assert.equal(xv.save.earnedMetal,12);
  const xp=await boot(xs);xp.tick(154);assert.equal(xp.runtime.save.cash,127);
+ });
+ await legacyPhase('starter hall and chute',async()=>{
  // The enlarged hall really has loose stock outside the original rectangle,
  // and its roof delivery fans out under the physics simulation.
  const floorStart=await boot(new Map(),()=>.5), fsGame=floorStart.runtime;
@@ -3002,6 +3090,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(cf.items.some(s=>s.body.position.y<4)&&cf.items.some(s=>s.body.position.y>5));
  assert(cf.items.every(s=>s.body.angularVelocity.length()>0));
  assert.equal(cf.items.length+cf.state().chutePending,500);
+ });
+ await legacyPhase('roof upgrade',async()=>{
  // The roof upgrade is optional, stays purely mixed metal/cardboard,
  // and never breaks the worst-case count the save format can keep.
  const rufStore=new Map([[saveKey,JSON.stringify({cash:65,shift:{...snapshot,items:[]}})]]);
@@ -3018,6 +3108,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(rv.save.cash,23);
  const loadedRoof=await boot(rufStore);
  assert.equal(loadedRoof.runtime.save.chuteUpgrade,1);assert.equal(loadedRoof.runtime.items.length,rv.items.length);
+ });
+ await legacyPhase('starter bulk pile and cap',async()=>{
  // Thousands of independent pieces are represented by static stacks until
  // picked; only the small active set uses physics.
  const bigStore=new Map();
@@ -3058,10 +3150,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(br.bulkPile.total+br.items.filter(s=>!s.gone).length,10000);
  const capped=await boot(bigStore);
  assert.equal(capped.runtime.remainingFloor(),0);
+ pileEncoded=pb.bulkPile.encoded;
+ });
+ await legacyPhase('magnet crane and car press',async()=>{
  // Separate industrial area, visible gate reveal, and a genuinely operable
  // steel-only crane. Paper and plastics are right under the same magnet.
  const ironStore=new Map([[saveKey,JSON.stringify({cash:1775,salesB1:86,salesB2:45,salesB3:72,works:{orders:3,made:[8,8,5,0]},yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
-    shift:{...snapshot,items:[],pile:pb.bulkPile.encoded}})]]);
+    shift:{...snapshot,items:[],pile:pileEncoded}})]]);
  const iron=await boot(ironStore,()=>.46), fcr=iron.runtime;
  assert(fcr.industryGate.body.world);assert.equal(fcr.items.length,0);
  fcr.pos.set(47.7,0,6.85);fcr.aim(0,0);fcr.keys.add('KeyD');iron.tick(12);fcr.keys.clear();assert(fcr.pos.x<48);
@@ -3072,24 +3167,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  iron.tick(158);assert.match(iron.byId('areaNotice').textContent,/Industriehof.*\n.*vier Teile/);assert(!fcr.reveal.active);assert(!fcr.industryGate.body.world);
  assert.equal(fcr.save.cash,125);assert.equal(fcr.items.filter(s=>s.material==='plastic').length,2);
  fcr.pos.set(46.5,0,6.85);fcr.aim(0,0);fcr.keys.add('KeyD');iron.tick(61);fcr.keys.clear();assert(fcr.pos.x>49.9&&fcr.pos.x<50.03); // through gate, stopped by the parked crane
- function enterRig(run,rig){
-  const {x,y,z}=rig.panel;
-  run.runtime.pos.set(x,0,z+1.88);run.face(x,y,z);run.byId('action').onclick();
- }
- function boomTo(run,rig,x,z){
-  if(!rig.boomMode)run.byId('tool').onclick();
-  assert(rig.boomMode);
-  const reach=Math.hypot(rig.panel.x-x,rig.panel.z-z);
-  const yaw=Math.atan2(rig.panel.x-x,rig.panel.z-z);
-  const delta=yaw-rig.heading-rig.slew;
-  applyDrive(run,reach>rig.reach?'KeyW':'KeyS',Math.round(Math.abs(reach-rig.reach)*60/2.15));
-  applyDrive(run,delta>0?'KeyA':'KeyD',Math.round(Math.abs(delta)*60*rig.reach/2.4));
-  assert(Math.hypot(rig.x-x,rig.z-z)<.08,'Ausleger bei '+rig.x+','+rig.z+' statt '+x+','+z);
- }
  enterRig(iron,fcr.crane);assert(fcr.crane.working);
  const metals=fcr.items.filter(s=>s.kind===3||s.kind===4);
  const residue=fcr.items.filter(s=>s.kind===6||s.kind===7||s.kind===5||s.kind===1);
- function positionMaterial(s,x,z){s.body.position.set(x,.42,z);s.body.velocity.setZero();s.body.angularVelocity.setZero();s.body.wakeUp();}
  residue.forEach((s,i)=>positionMaterial(s,55.3+(i%3-1)*.28,6.85+(Math.floor(i/3)-.6)*.29));
  metals.forEach((s,i)=>positionMaterial(s,58.0+i,9.2));
  iron.byId('drop').onclick();iron.tick(32);assert.equal(fcr.crane.load,null);
@@ -3126,7 +3206,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  cp.pos.set(-7.35,0,.66);steelReload.face(-9.25,1.53,.66);steelReload.byId('action').onclick();
  assert(!carOffer().disabled);carOffer().onclick();steelReload.byId('close').onclick();
  assert.equal(cp.save.carPress,1);assert.equal(cp.save.cash,30);
- const carPanelAt=run=>{run.runtime.pos.set(70.16,0,7.10);run.face(70.16,1.05,8.54);run.byId('action').onclick();};
  carPanelAt(steelReload);const wreck=cp.items.find(s=>s.kind===8);assert(wreck&&!wreck.gone);assert.equal(cp.save.cash,30);
  enterRig(steelReload,cp.crane);assert(cp.crane.working);
  applyDrive(steelReload,'KeyS',134);steelReload.tick(30);
@@ -3145,19 +3224,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(interrupted.runtime.save.cash,100);assert.equal(interrupted.runtime.save.carsProcessed,1);
  const afterCar=await boot(ironStore);afterCar.tick(225);
  assert.equal(afterCar.runtime.save.cash,100);assert.equal(afterCar.runtime.save.carsProcessed,1);
+ });
+ await legacyPhase('paper and plastic batches',async()=>{
  // Both industrial streams allow removal of a mis-sort before starting. An unpaid
  // batch and its elapsed processing time survive reload and pay exactly once.
  const sortStore=new Map([[saveKey,JSON.stringify({cash:50,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,industry:1,
-   shift:{...snapshot,items:[],pile:pb.bulkPile.encoded}})]]);
+   shift:{...snapshot,items:[],pile:pileEncoded}})]]);
  const bulkSort=await boot(sortStore,()=>.42), rs=bulkSort.runtime;
  const p0=rs.spawn(6,70.05,6.55,.42);
- function carryResidue(run,s){
-  run.runtime.pos.set(s.body.position.x,0,s.body.position.z+1.36);
-  run.face(s.body.position.x,s.body.position.y,s.body.position.z);
-  run.byId('action').onclick();assert(run.runtime.state().held.includes(s));
- }
- const fiberAt=run=>{run.runtime.pos.set(70.75,0,5.18);run.face(70.75,.82,3.54);};
- const plasticAt=run=>{run.runtime.pos.set(70.5,0,9.64);run.face(70.5,.82,11.32);};
  bulkSort.tick(22);carryResidue(bulkSort,p0);fiberAt(bulkSort);bulkSort.byId('action').onclick();
  assert.deepEqual([...rs.fiberLine.queue],[p0]);assert(!rs.state().held.includes(p0));
  bulkSort.byId('retrieve').onclick();
@@ -3185,9 +3259,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(rr.items.length,12);const dispatched=await boot(sortStore);
  dispatched.runtime.pos.set(50.67,0,3.85);dispatched.face(52.35,1.02,3.85);dispatched.byId('action').onclick();
  assert.equal(dispatched.runtime.items.length,12);
+ });
+ await legacyPhase('industrial contract',async()=>{
  // Optional dual-stream contract is local to the industrial machines.
  const doubleStore=new Map([[saveKey,JSON.stringify({cash:0,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,industry:1,
-   shift:{...snapshot,items:[['paper',5,-4.3,.8,-5.95],['paper',5,-4.3,.8,-5.95],['paper',5,-4.3,.8,-5.95]],pile:pb.bulkPile.encoded}})]]);
+   shift:{...snapshot,items:[['paper',5,-4.3,.8,-5.95],['paper',5,-4.3,.8,-5.95],['paper',5,-4.3,.8,-5.95]],pile:pileEncoded}})]]);
  const double=await boot(doubleStore), dh=double.runtime;
  dh.pos.set(51.6,0,9.35);double.face(51.6,1.16,10.85);double.byId('action').onclick();
  assert(double.byId('jobMenu').open);const doubleJob=double.byId('jobs').children[5];
@@ -3209,10 +3285,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(doubleAgain.runtime.save.jobsDone,1);
  const doublePaid=await boot(doubleStore);doublePaid.tick(180);
  assert.equal(doublePaid.runtime.save.cash,108);assert.equal(doublePaid.runtime.save.jobsDone,1);
+ });
+ await legacyPhase('wreck contract',async()=>{
  // The optional wreck contract counts three actual completed cycles,
  // distinguishes the three vehicle models, and restores a partially run cycle.
  const wreckStore=new Map([[saveKey,JSON.stringify({cash:0,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
-   industry:1,craneDone:1,carPress:1,shift:{...snapshot,items:[],pile:pb.bulkPile.encoded}})]]);
+   industry:1,craneDone:1,carPress:1,shift:{...snapshot,items:[],pile:pileEncoded}})]]);
  const series=await boot(wreckStore), sq=series.runtime;
  sq.pos.set(51.6,0,9.35);series.face(51.6,1.16,10.85);series.byId('action').onclick();
  assert(series.byId('jobMenu').open);const offerSeries=series.byId('jobs').children[6];
@@ -3245,12 +3323,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  seriesPaid.byId('jobKeep').onclick();assert.equal(cancelGame.save.job,7);
  seriesPaid.byId('jobCancel').onclick();seriesPaid.byId('jobCancelConfirm').onclick();
  assert.equal(cancelGame.save.job,0);assert.equal(cancelGame.save.cash,275);assert.equal(cancelGame.save.carsProcessed,3);
+ });
+ await legacyPhase('two-claw transport and achievement',async()=>{
  // At both ends a mechanical claw is required. The loaded transporter
  // drives through the industry gate; the sofa is not sold by a normal dock.
- const haulStore=new Map([[saveKey,JSON.stringify({cash:160,yard:1,depot:1,utility:1,utilityBed:1,depotPress:1,depotPressXL:1,claimed:63,builtMetal:6,builtPaper:3,
-   industry:1,shift:{...snapshot,items:[],pile:pb.bulkPile.encoded,utility:[61.1,7.85,Math.PI/2]}})]]);
+ haulStore=new Map([[saveKey,JSON.stringify({cash:160,yard:1,depot:1,utility:1,utilityBed:1,depotPress:1,depotPressXL:1,claimed:63,builtMetal:6,builtPaper:3,
+   industry:1,shift:{...snapshot,items:[],pile:pileEncoded,utility:[61.1,7.85,Math.PI/2]}})]]);
  const haul=await boot(haulStore), fh=haul.runtime;
- const productionRow=run=>run.byId('achievementList').children.find(el=>el.children[0].textContent==='Meisterschicht');
  fh.openAchievements();
  assert(productionRow(haul).children[3].disabled);assert(!fh.productionAward.visible);
  assert.match(productionRow(haul).children[1].textContent,/Metall 6[/]6 · Karton 3[/]3 · Sperrgut 0[/]1/);
@@ -3264,12 +3343,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const sofa=fh.items.find(s=>s.kind===11);assert(sofa&&sofa.mode==='loose');
  assert.equal(sofa.material,'bulk');assert.equal(fh.save.cash,50);
  enterRig(haul,fh.bulkLoader);
- function waitClawLift(run,claw){
-  let frames=0;while((claw.phase!=='holding'||claw.height<2.449)&&frames++<180)run.tick(1);
-  assert.equal(claw.phase,'holding');assert(claw.height>=2.449,'claw must finish lifting safely');
- }
  haul.byId('drop').onclick();waitClawLift(haul,fh.bulkLoader);assert.equal(fh.bulkLoader.load,sofa);assert.equal(sofa.mode,'claw');
- function applyDrive(run,code,n){run.runtime.keys.add(code);run.tick(n);run.runtime.keys.clear();}
  boomTo(haul,fh.bulkLoader,62.14,7.89);
  haul.byId('drop').onclick();assert.equal(fh.bulkLoader.load,null);assert(fh.utility.cargo.includes(sofa));assert.equal(sofa.mode,'utility');
  assert.equal(fh.save.cash,50);haul.byId('action').onclick();
@@ -3312,6 +3386,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.match(productionRow(missingCarton).children[1].textContent,/Karton 2[/]3 · Sperrgut 1[/]1/);
  assert(productionRow(missingCarton).children[3].disabled);assert(!missingCarton.runtime.productionAward.visible);
 
+ });
+ await legacyPhase('playtest isolation',async()=>{
  // Playtest mode maxes machines and removes gates without touching
  // normal money, normal unlocks, or the normal save key.
  const normalLedger=JSON.stringify({cash:88,magnet:1});
@@ -3332,9 +3408,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(normalAgain.runtime.save.cash,88);assert.equal(normalAgain.runtime.save.magnet,1);assert.equal(normalAgain.runtime.save.industry,0);
  assert(normalAgain.runtime.industryGate.body.world);assert(normalAgain.byId('playtestBadge').hidden);
  assert(normalAgain.byId('playtestLink').href.includes('playtest=1'));
+ });
+ await legacyPhase('collector payout',async()=>{
  // A manual operator gets full value, while the later collector leaves
  // heavy scrap alone and earns only the marked automation rate after processing.
- const emptyPile=pb.bulkPile.encoded.split('|').map(()=> '').join('|');
+ emptyPile=pileEncoded.split('|').map(()=> '').join('|');
  const botStore=new Map([[saveKey,JSON.stringify({cash:270,yard:1,auto:1,belt:1,
   shift:{...snapshot,pile:emptyPile,items:[['loose',3,-12.1,.56,5.23],['loose',0,-12.65,.25,5.34]]}})]]);
  const automation=await boot(botStore,()=>.42), ab=automation.runtime;
@@ -3360,6 +3438,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const autoPaid=await boot(botStore);autoPaid.tick(400);
  assert.equal(autoPaid.runtime.save.cash,210);
  assert(autoPaid.runtime.items.some(x=>x.kind===3&&x.mode==='loose'&&!x.gone));
+ });
+ await legacyPhase('five robots',async()=>{
  // Five independent robot purchases, reservations and loaded save slots.
  const robotStore=new Map([[saveKey,JSON.stringify({cash:1500,yard:1,belt:1,auto:1,
   shift:{...snapshot,pile:emptyPile,items:[[-15,-15],[4,12],[7,14],[-7,11],[-14,3],[-16,-16],[-13,0],[4,-18]].map(([x,z])=>['loose',5,x,.22,z])}})]]);
@@ -3393,6 +3473,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(fleetBack.items.filter(s=>s.kind===5&&!s.gone).length,8);
  fleetBack.save.collectorOn=1;pausedFleet.tick(540);
  assert(fleetBack.sorter.queue.length||fleetBack.paperLine.load.length);
+ });
+ await legacyPhase('belt plan resume',async()=>{
  // Complete missing belt sections after a reload. Preserve occupied cells and kit balances on failure.
  for(const [dir,kits,expected] of [[3,3,4],[1,3,1],[3,2,1]]){
   const startPlan=await boot(new Map([[saveKey,JSON.stringify({cash:75,yard:1,auto:1,belt:1,bandbau:1,beltKits:kits,
@@ -3404,6 +3486,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(worker.builtBelts.count,expected);
   assert.equal(worker.save.beltKits,kits-(expected-1));assert.equal(worker.save.cash,75);
  }
+ });
+ await legacyPhase('crafting and conveyor',async()=>{
  // Craft using real held scrap, place three directed modules by aiming,
  // then watch a single piece follow a turn from the custom start to its end.
  const beltStore=new Map([[saveKey,JSON.stringify({cash:95,yard:1,auto:1,belt:1,
@@ -3460,6 +3544,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  for(let i=0;i<650&&!inputPart.gone;i++)machineFeed.tick(1);
  assert(inputPart.gone);assert(inputPart.auto);assert.equal(machineFeed.runtime.save.cash,25);
  assert.equal(machineFeed.runtime.save.earnedMetal,1);
+ });
+ await legacyPhase('mis-sort',async()=>{
  // Wrong material is accepted by hand. The signal and deduction happen
  // only after processing, and the rejected material earns no milestone.
  const badStore=new Map([[saveKey,JSON.stringify({cash:22,shift:{...snapshot,items:[],pile:emptyPile}})]]);
@@ -3483,6 +3569,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(bf.save.cash,26);assert.equal(bf.save.earnedPaper,2);assert(!badAgain.byId('missortFlash').hidden);
  const noDoubleFine=await boot(badStore);noDoubleFine.tick(180);
  assert.equal(noDoubleFine.runtime.save.cash,26);assert(noDoubleFine.byId('missortFlash').hidden);
+ });
+ await legacyPhase('magnet hand',async()=>{
  // A magnet purchase must leave the loaded hand usable.
  const loaded=await boot(new Map([[saveKey,JSON.stringify({cash:15,shift:{...snapshot,pile:emptyPile,
   items:[['hand',0,0,.6,-3,0]]}})]]),()=>.43,'');
@@ -3490,6 +3578,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  loaded.runtime.openShop();loaded.byId('upgrades').children[0].onclick();
  assert.equal(loaded.runtime.save.magnet,1);assert.equal(loaded.runtime.save.cash,0);
  assert.equal(loaded.runtime.state().held.length,1);assert(!loaded.runtime.state().tool);
+ });
+ await legacyPhase('sort mini-game',async()=>{
  // Six accessible bins, frozen main world, real combo threshold,
  // bounded one-time payout, voluntary replay and a purchased faster tier.
  const miniStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,depot:1,utility:1,depotPress:1,depotPressXL:1,
@@ -3529,25 +3619,22 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(!mg.mini.won&&!mg.mini.running);assert.equal(mg.save.cash,106);
  miniTest.byId('miniAgain').onclick();assert(!mg.mini.fast);
  miniTest.byId('miniExit').onclick();assert.equal((await boot(miniStore)).runtime.save.cash,106);
+ });
+ await legacyPhase('furniture circuit',async()=>{
  // The furniture circuit counts each cargo type only once, while
  // repeat deliveries still pay their normal delivery fee.
  const furniture=await boot(haulStore), fm=furniture.runtime;
  fm.pos.set(51.6,0,9.35);furniture.face(51.6,1.16,10.85);furniture.byId('action').onclick();
  assert(furniture.byId('jobMenu').open);assert(!furniture.byId('jobs').children[7].disabled);
  furniture.byId('jobs').children[7].onclick();assert.equal(fm.save.job,8);
- function sendFurniture(run,kind){
-  const game=run.runtime;
-  game.pos.set(57.2,0,10.14);run.face(57.2,.84,11.71);run.byId('action').onclick();
-  assert(run.byId('bulkMenu').open);run.byId('bulkOrder'+kind).onclick();
-  const item=game.items.find(s=>!s.gone&&s.kind===kind);assert(item&&item.material==='bulk');
-  positionMaterial(item,39.65,9.44);run.tick(50);assert(item.gone);
- }
  sendFurniture(furniture,12);assert.equal(fm.save.jobBulkMask,2);assert.equal(fm.save.cash,152);
  const fret=await boot(haulStore);assert.equal(fret.runtime.save.jobBulkMask,2);
  sendFurniture(fret,12);assert.equal(fret.runtime.save.jobBulkMask,2);assert.equal(fret.runtime.save.cash,196);
  sendFurniture(fret,13);assert.equal(fret.runtime.save.jobBulkMask,6);assert.equal(fret.runtime.save.cash,272);
  sendFurniture(fret,11);assert.equal(fret.runtime.save.job,0);assert.equal(fret.runtime.save.cash,376);
  const fl=await boot(haulStore);fl.tick(150);assert.equal(fl.runtime.save.cash,376);assert.equal(fl.runtime.save.jobsDone,1);
+ });
+ await legacyPhase('combined contract',async()=>{
  // The combined contract accepts only the depot press and one sofa.
  const businessStore=new Map([[saveKey,JSON.stringify({cash:0,yard:1,depot:1,utility:1,utilityBed:1,depotPress:1,depotPressXL:1,industry:1,bulkLicense:1,
    shift:{...snapshot,items:[['press',0,0,1,-6.2]],pile:emptyPile,utility:[61.1,7.85,Math.PI/2]}})]]);
@@ -3592,6 +3679,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(td.save.cash,49+tradeSteel+58+48);assert.equal(td.save.job,0);assert.equal(td.save.jobsDone,1);
  const tradePaid=await boot(businessStore);tradePaid.tick(155);
  assert.equal(tradePaid.runtime.save.cash,49+tradeSteel+58+48);assert.equal(tradePaid.runtime.save.jobsDone,1);
+ });
+ await legacyPhase('pickup purchase and swap',async()=>{
  // Buy the second vehicle from the actual shop. Use the yard station,
  // verify both the restrictions and a keyboard drive, then reload with firstCargo.
  const fleetStore=new Map([[saveKey,JSON.stringify({cash:125,yard:1,depot:1,utility:1,utilityBed:1,
@@ -3600,9 +3689,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  fv.pos.set(-7.35,0,.66);pickupRun.face(-9.25,1.53,.66);pickupRun.byId('action').onclick();
  const buyPickup=pickupRun.byId('upgrades').children.find(b=>b.children[0].textContent.startsWith('Pickup freischalten'));
  assert(buyPickup&&!buyPickup.disabled);buyPickup.onclick();assert.equal(fv.save.cash,77);assert(fv.save.pickup);pickupRun.byId('close').onclick();
- function useFleetPult(run){
-  run.runtime.pos.set(15.68,0,8.65);run.face(15.68,.90,9.96);run.byId('action').onclick();
- }
  useFleetPult(pickupRun);assert(!fv.utility.isPickup); // Too far from the bay.
  fv.utility.model.position.set(15.68,0,7.73);
  const firstCargo=fv.spawn(0,15,7,.55);assert(fv.utility.receive(firstCargo));firstCargo.mode='utility';
@@ -3621,6 +3707,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  fa.utility.model.position.set(15.68,0,7.73);useFleetPult(fleetAgain);assert(fa.utility.isPickup);
  fa.utility.ship(()=>true);useFleetPult(fleetAgain);
  assert(!fa.utility.isPickup);assert(fa.utility.expandedBed.visible);assert(fa.utility.hasClawBed);assert.equal(fa.utility.cap,30);
+ });
+ await legacyPhase('pickup contract',async()=>{
  // A normal transporter can process the same metal but cannot earn
  // the pickup bonus. The pickup's bonus pays once at the depot drop-off.
  const shortStore=new Map([[saveKey,JSON.stringify({cash:0,utility:1,yard:1,depot:1,depotPress:1,
@@ -3658,6 +3746,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const shortPaid=await boot(shortStore);shortPaid.tick(220);
  assert.equal(shortPaid.runtime.save.cash,steelMoney+24+deliveryValue);
  assert.equal(shortPaid.runtime.save.jobsDone,1);
+ });
+ await legacyPhase('helper assignment',async()=>{
  // The helper is bought only after a sorting shift, pauses mid-route,
  // crosses the gate without teleporting, retries a full belt and persists a single load.
  const helperStore=new Map([[saveKey,JSON.stringify({cash:100,earnedMetal:8,earnedPaper:5,yard:1,belt:1,auto:1,
@@ -3668,10 +3758,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(helperOffer().disabled);helperOffer().onclick();assert(!hv.save.helper);
  hv.save.earnedPaper=6;hv.buy();assert(!helperOffer().disabled);helperOffer().onclick();helperRun.byId('close').onclick();
  assert(hv.helper.root.visible);assert.equal(hv.save.helperTask,0);assert.equal(hv.save.cash,24);
- function task(run,n){
-  run.runtime.pos.set(12.52,0,8.11);run.face(12.52,.92,9.80);run.byId('action').onclick();
-  assert(run.byId('helperMenu').open);run.byId('helperTask'+n).onclick();assert(!run.byId('helperMenu').open);
- }
  task(helperRun,1);helperRun.tick(165);
  assert(hv.helper.cargo);assert.equal(hv.helper.cargo.kind,0);assert(hv.helper.root.position.x<18&&hv.helper.root.position.x>10.35);
  const helperPicked=hv.helper.cargo;
@@ -3698,6 +3784,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const helperPaid=await boot(helperStore);helperPaid.tick(220);assert.equal(helperPaid.runtime.save.cash,29);
  assert(helperPaid.runtime.items.some(item=>item.kind===5&&!item.gone&&item.mode==='loose'));
  assert(helperPaid.runtime.items.some(item=>item.kind===3&&!item.gone&&item.mode==='loose'));
+ });
+ await legacyPhase('mixed helper',async()=>{
  // The mixed assignment skips cardboard while its box is full, then
  // switches to it once the player starts the carton belt. The delivery count
  // records handoffs, not payouts, and survives resume without a duplicate.
@@ -3718,15 +3806,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(mixedPaid.runtime.save.helperTask,3);assert.equal(mixedPaid.runtime.save.helperDelivered,2);
  assert.equal(mixedPaid.runtime.paperLine.load.length,1);
  assert.equal(mixedPaid.runtime.save.cash,27); // Last delivered carton is not processed yet.
+ });
+ await legacyPhase('automatic supply',async()=>{
  // Automatic supply is opt-in, shares the manual delivery cooldown,
  // runs only with a task and respects contract/stock limits through reload.
  const restockStore=new Map([[saveKey,JSON.stringify({cash:30,yard:1,auto:1,belt:1,helper:1,bonusPallets:1,
   shift:{...snapshot,items:[],pile:emptyPile}})]]);
  const restockRun=await boot(restockStore), sf=restockRun.runtime;
- function supplyPanel(run){
-  run.runtime.pos.set(12.52,0,8.11);run.face(12.52,.92,9.80);run.byId('action').onclick();
-  assert(run.byId('helperMenu').open);
- }
  supplyPanel(restockRun);assert.equal(restockRun.byId('helperSupply')['aria-pressed'],'false');
  restockRun.byId('helperSupply').onclick();
  assert.equal(restockRun.byId('helperSupplyState').textContent,'Nachschub: Wartet · Helfer pausiert');
@@ -3747,6 +3833,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  for(const item of restockState.items)item.gone=true;
  restockReload.tick(740);assert.equal(restockState.items.length,8);
  const restockOff=await boot(restockStore);assert.equal(restockOff.runtime.save.helperSupply,0);
+ });
+ await legacyPhase('carton automation',async()=>{
  // The later carton upgrade is opt-in. Full batches wait in manual mode,
  // settle before auto-start, and pay only once after an interrupted cycle.
  const cartonStore=new Map([[saveKey,JSON.stringify({cash:70,earnedPaper:11,yard:1,auto:1,belt:1,
@@ -3757,10 +3845,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(cartonOffer().disabled);cartonOffer().onclick();assert.equal(ca.save.cash,70);
  ca.save.earnedPaper=12;ca.buy();assert(!cartonOffer().disabled);cartonOffer().onclick();cartonRun.byId('close').onclick();
  assert.equal(ca.save.cash,12);assert.equal(ca.save.cartonAutoOn,0);
- function cartonToggle(run){
-  run.runtime.pos.set(-5.98,0,-3.64);run.face(-5.98,.88,-5.12);run.byId('action').onclick();
- }
- function addCarton(game,n){for(let i=0;i<n;i++)assert(game.depositPaper(game.spawn(5,-4.3,-3.5,.52)));}
  addCarton(ca,2);cartonToggle(cartonRun);assert.equal(ca.save.cartonAutoOn,1);
  cartonRun.tick(85);assert.equal(ca.paperLine.load.length,2);assert(!ca.paperLine.running);assert.equal(ca.save.cash,12);
  addCarton(ca,1);cartonRun.tick(72);assert(ca.paperLine.running);assert.equal(ca.save.cash,12);
@@ -3773,6 +3857,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  addCarton(cartonCleared,3);cartonPaid.tick(155);assert(cartonCleared.paperLine.full);assert(!cartonCleared.paperLine.running);
  cartonCleared.pos.set(-4.3,0,-3.75);cartonPaid.face(-4.3,.77,-5.95);cartonPaid.byId('action').onclick();
  assert(cartonCleared.paperLine.running);cartonPaid.tick(138);assert.equal(cartonCleared.save.cash,36);
+ });
+ await legacyPhase('belt branch and achievement',async()=>{
  // The player places a left branch with R in build mode. A full carton
  // box stops the paper piece on its branch while metal reaches the press.
  const weaveStore=new Map([[saveKey,JSON.stringify({cash:38,yard:1,auto:1,belt:1,bandbau:1,beltKits:2,claimed:31,
@@ -3849,6 +3935,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const linePaid=await boot(weaveStore);linePaid.runtime.openAchievements();
  const claimedLine=linePaid.byId('achievementList').children.find(row=>row.children[0].textContent==='Eigene Sortierlinie');
  assert(claimedLine.children[3].disabled);claimedLine.children[3].onclick();assert.equal(linePaid.runtime.save.cash,79);
+ });
+ await legacyPhase('belt buffer',async()=>{
  // A physical buffer keeps four unpaid pieces across reload; the fifth
  // waits on the floor, and reclaimed storage never destroys what is in it.
  const bufferStore=new Map([[saveKey,JSON.stringify({cash:60,yard:1,belt:1,bandbau:1,beltKits:3,
@@ -3886,6 +3974,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(rb.save.cash,84);assert.equal(rb.paperLine.load.length,1);assert.equal(rb.beltBuffers.size,0);
  const paidBuffer=await boot(bufferStore);paidBuffer.tick(100);
  assert.equal(paidBuffer.runtime.save.cash,84);assert.equal(paidBuffer.runtime.paperLine.load.length,1);
+ });
+ await legacyPhase('roof automation',async()=>{
  // Trichter-Automatik is opt-in, shares the manual cooldown, and does
  // not consume reward pallets or exceed the existing 10,000 floor cap.
  const roofAutoStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,belt:1,bonusPallets:1,shift:{...snapshot,pile:emptyPile,items:[]}})]]);
@@ -3922,15 +4012,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(hatchDisabled.save.chuteAutoOn,0);assert.equal(hatchDisabled.save.cash,36);
  hatchDisabled.pos.set(hatchDisabled.intakeTarget.x,0,hatchDisabled.intakeRow-2.2);hatchOff.face(hatchDisabled.intakeTarget.x,.38,hatchDisabled.intakeRow);hatchOff.byId('action').onclick();
  assert.equal(hatchDisabled.save.bonusPallets,0);assert.equal(hatchDisabled.items.filter(s=>!s.gone).length+hatchDisabled.bulkPile.total,beforeOff+8);
+ });
+ await legacyPhase('machine panel and tablet',async()=>{
  // The same controls work on the physical hall screen and carried
  // tablet, but not from a stale menu callback after putting it down.
  const panelStore=new Map([[saveKey,JSON.stringify({cash:42,yard:1,belt:1,cartonAuto:1,chuteUpgrade:1,chuteAuto:1,collector:1,tablet:1,
   shift:{...snapshot,pile:emptyPile,items:[]}})]]);
  const panelRun=await boot(panelStore), panelGame=panelRun.runtime;
- const hallPanel=run=>{
-  run.runtime.pos.set(-7.35,0,.66);run.face(-9.25,1.53,.66);run.byId('action').onclick();
-  assert(run.byId('shop').open);assert.equal(run.byId('shopTitle').textContent,'Upgrade-Bildschirm');
- };
  hallPanel(panelRun);assert(!panelRun.byId('shopMachines').hidden);
  for(const machine of ['Roof','Carton','Collector']){
   assert(!panelRun.byId('machine'+machine).hidden);assert.equal(panelRun.byId('machine'+machine+'Switch').textContent,'Aus');
@@ -3969,6 +4057,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  hallPanel(sandboxPanel);assert.equal(sandboxPanel.byId('machineRoofSwitch').textContent,'Aus');
  sandboxPanel.byId('machineCollectorSwitch').onclick();
  assert.equal(sandboxPanel.runtime.save.collectorOn,1);assert.equal(panelStore.get(saveKey),normalPanelSave);
+ });
+ await legacyPhase('helper own line',async()=>{
  // Own line is an explicit target. A broken route never consumes or
  // abandons a part that the helper already picked up.
  const helperFeedStore=new Map([[saveKey,JSON.stringify({cash:26,yard:1,auto:1,belt:1,helper:1,bandbau:1,
@@ -4000,6 +4090,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  supplyPanel(feedPaid);feedPaid.byId('helperFeed').onclick();
  assert.equal(feedPaid.runtime.save.helperFeed,0);
  assert.match(feedPaid.byId('helperFeedStatus').textContent,/festes Sortierband/);
+ });
+ await legacyPhase('guided metal belt',async()=>{
  // Build the optional four-piece route through the real controls.
  // A conflicting tile is never replaced, and switching off leaves the band.
  const guideKitStore=new Map([[saveKey,JSON.stringify({cash:100,yard:1,belt:1,auto:1,helper:1,helperFeed:1,bandbau:1,beltKits:3,size:2,
@@ -4030,6 +4122,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const guideReload=await boot(guideKitStore,()=>.43);guideReload.tick(50);
  assert.equal(guideReload.runtime.save.cash,105);assert.equal(guideReload.runtime.builtBelts.count,4);
  assert(guideReload.runtime.planMarkers.every(marker=>!marker.visible));
+ });
+ await legacyPhase('mixed blueprint',async()=>{
  // Expand the first route to a separate carton leg without replacing it
  // automatically. A real batch completes both material paths.
  const twoPlanStore=new Map([[saveKey,JSON.stringify({cash:30,yard:1,belt:1,auto:1,bandbau:1,beltKits:4,size:2,
@@ -4072,6 +4166,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.match(ownCounts.byId('reportManual').textContent,/^2 Teile · .*8$/);
  ownCounts.byId('reportBack').onclick();
 
+ });
+ await legacyPhase('press batching',async()=>{
  // A press with the existing upgrade starts in the original mode,
  // can collect more, and can always finish a partial load by the lever.
  const batchStore=new Map([[saveKey,JSON.stringify({cash:50,yard:1,tablet:1,auto:1,
@@ -4110,6 +4206,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  hallPanel(pressPaid);
  pressPaid.byId('machinePressSwitch').onclick();assert.equal(pressPaid.runtime.save.pressBatch,0);
  const restoredDefault=await boot(batchStore);assert.equal(restoredDefault.runtime.save.pressBatch,0);
+ });
+ await legacyPhase('dual helper cargo',async()=>{
  // Two genuine pieces travel together; a missing carton leg does not hold
  // up metal and each owner survives reload without paying twice.
  const helperPairRoute=[[3,-5,3],[2,-5,3],[1,-5,3],[0,-5,2,1],[-1,-5,3],[-2,-5,2],[-2,-4,3]];
@@ -4151,6 +4249,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(helperPairPaid.runtime.save.cash,52);assert.equal(helperPairPaid.runtime.save.helperDelivered,6);
  const helperPairTest=await boot(new Map(),()=>.43,'?touch=1&playtest=1');
  assert.equal(helperPairTest.runtime.save.helperRack,1);assert.equal(helperPairTest.runtime.save.helperTask,0);
+ });
+ await legacyPhase('sorter feedback',async()=>{
  // The actual blocked branches reach the in-world hint, machine menu and
  // shift report independently without changing what the sorter processes.
  const jamStore=new Map([[saveKey,JSON.stringify({cash:60,yard:1,belt:1,shift:{...snapshot,pile:emptyPile,items:[
@@ -4177,6 +4277,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  jam.byId('reportBack').onclick();jam.tick(150);
  assert.equal(jamGame.sorter.waitingMetal,0);assert(!jamGame.sorter.blocked);
  hallPanel(jam);assert.match(jam.byId('machineSorterDetail').textContent,/0[/]12 Volumen · Bereit/);
+ });
+ await legacyPhase('belt pause and resume',async()=>{
  // Own belts pause independently with both buffered and in-flight parts.
  const pausedBandStore=new Map([[saveKey,JSON.stringify({cash:30,yard:1,belt:1,bandbau:1,auto:1,helper:1,helperTask:1,helperFeed:1,tablet:1,
   shift:{...snapshot,pile:emptyPile.replace("|","00000000|"),helperProgress:4,belts:[[3,-5,3,2],[2,-5,3],[1,-5,3],[0,-5,2]],items:[
@@ -4213,6 +4315,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(settledBand.runtime.save.cash,38+beltSales);assert.equal(settledBand.runtime.save.builtBeltsPaused,0);
  assert.equal(settledBand.runtime.save.builtMetal,3);assert.equal(settledBand.runtime.save.builtRevenue,beltSales);
  assert(!settledBand.runtime.helper.cargo);assert.equal(settledBand.runtime.beltBuffers.size,0);
+ });
+ await legacyPhase('pile geometry',async()=>{
  // Every base layer pose must clear the floor, including simplified far meshes.
  const surfaceRun=await boot(new Map(),()=>.46),surface=surfaceRun.runtime;
  const T88=surface.T,pile88=surface.bulkPile;
@@ -4270,13 +4374,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   }
  }
  console.log('PASS: entire pile, 14 models in 24 tilted floor and wall poses each');
+ });
+ await legacyPhase('precise pickup and recovery',async()=>{
  // Exact near-vs-in-line pickup, true mouse drop, and pre-cycle recovery from both bins.
  const precisionStore=new Map([[saveKey,JSON.stringify({cash:45,yard:1,auto:1,shift:{...snapshot,pile:emptyPile.replace("|","00000000|"),items:[
   ['loose',5,3.00,.14,2.00],['loose',0,3.30,.20,2.62],['loose',0,5.12,.13,1.03]
  ]}})]]);
  const preciseRun=await boot(precisionStore,()=>.43,'');const precise=preciseRun.runtime;
- const mouse=(run,button)=>run.byId('view').onpointerdown({pointerType:'mouse',button,preventDefault(){}});
- const aimPiece=(run,s)=>{run.runtime.pos.set(s.body.position.x,0,s.body.position.z+1.55);run.face(s.body.position.x,s.body.position.y,s.body.position.z);};
  preciseRun.tick(42);
  const chosen=precise.items.find(s=>s.kind===5);
  const decoy=precise.items.find(s=>s.kind===0&&s.body.position.x<4);
@@ -4314,7 +4418,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const mode=touch?'?touch=1':'';
   for(const [owner,x,y,z,kind] of processing){
    const store=new Map([[saveKey,JSON.stringify({cash:49,industry:1,depot:1,depotPress:1,depotPressXL:1,utility:1,yard:1,
-    shift:{...snapshot,items:[['loose',kind,2,.22,2]],pile:pb.bulkPile.encoded}})]]);
+    shift:{...snapshot,items:[['loose',kind,2,.22,2]],pile:pileEncoded}})]]);
    const run=await boot(store,()=>.46,mode);
    run.tick(22);
    const obj=run.runtime.items[0];
@@ -4333,6 +4437,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
    assert.equal(JSON.parse(store.get(saveKey)).shift.items[0][0],'hand');
   }
  }
+ });
+ await legacyPhase('multi-hand processing and reload',async()=>{
  // A deposit must keep the other hand assigned, even over a save/load.
  for(const touch of [false,true]){
   const mode=touch?'?touch=1':'';
@@ -4372,11 +4478,13 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const last=await boot(storage,()=>.46,mode);last.tick(12);
   assert.equal(last.runtime.save.cash,8);assert.equal(hand(last,1).kind,0);
  }
+ });
+ await legacyPhase('misload deductions',async()=>{
  // Loading errors only affect the settlement. Never count a wrong item.
  const fees=new Map([[saveKey,JSON.stringify({cash:50,industry:1,depot:1,depotPress:1,depotPressXL:1,utility:1,yard:1,
   shift:{...snapshot,items:[['industryFiber',6,70,.8,3],['industryFiber',5,70,.8,3],['industryFiber',7,70,.8,3],
   ['industryPlastic',5,70,.8,11],['industryPlastic',6,70,.8,11],['industryPlastic',6,70,.8,11],
-  ['depotPress',5,31,.8,9]],pile:pb.bulkPile.encoded}})]]);
+  ['depotPress',5,31,.8,9]],pile:pileEncoded}})]]);
  const feeRun=await boot(fees);
  fiberAt(feeRun);feeRun.byId('action').onclick();feeRun.byId('retrieve').onclick();
  assert.equal(feeRun.runtime.fiberLine.queue.length,3);assert(feeRun.runtime.fiberLine.running);
@@ -4384,6 +4492,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(feeRun.runtime.save.cash,50+7+12-6);
  assert.equal(feeRun.runtime.save.sold,4);assert.equal(feeRun.runtime.save.plasticProcessed,2);
  const paidOnce=await boot(fees);paidOnce.tick(15);assert.equal(paidOnce.runtime.save.cash,63);
+ });
+ await legacyPhase('walking and magnet clearance',async()=>{
  // A miss must not grab a nearby item. An off-centre hit must remain off-centre.
  const grabRun=await boot(new Map(),()=>.43,'?playtest=1'),machine=grabRun.runtime.crane;
  const walk=grabRun.runtime;
@@ -4415,6 +4525,8 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(Math.abs(edge.mesh.position.x-machine.x-gap)<.001);
  const dropX=edge.mesh.position.x;grabRun.byId('drop').onclick();
  assert(Math.abs(edge.body.position.x-dropX)<.001);
+ });
+ await legacyPhase('multi-task reload and quota',async()=>{
  // Reload in the same frame with three independent tasks in progress.
  const tasks95=new Map([[saveKey,JSON.stringify({cash:40,magnet:1,shift:{...snapshot,items:snapshot.items.slice(0,4)}})]]);
  const a95=await boot(tasks95,()=>.2,''), aGame=a95.runtime;
@@ -4441,5 +4553,6 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  tasks95.set=()=>{throw new Error('quota exceeded')};
  c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,false);
  tasks95.set=storeWrite;c95.runtime.persist();assert.equal(c95.byId('saveError').hidden,true);
+ });
  console.log('PASS: five robots, distinct claims, collision avoidance, fleet cargo reload, touch and WASD, hand carry, manual press, payout and save, upgrades, magnet stillness, automatic press, rat theft and live trap, held sprint and toggle, manual partial-load paper belt, paper sorting, delivery cooldown, pause and saved settings, mixed-material cart and sorter, proximity pet rescue, yard gate, freeze and timed unlock notice, contract payout, batched rewards, receipt details, physical bonus and utility transport, full reload with no replayed payout, two fleet trips and one contract bonus after reload, depot cutscene and drive/loading across the new gate, depot press cargo routing and exactly one payout across reload, two steel trips and outlet-only progress, moving pet owner and unmarked return, physical tablet carry/drop and reload, visible 30-volume bed and full XL press across reload, depot drive wayfinding, optional XL order and full single-trip payout, enlarged hall and roof scatter after reload, optional starter checklist, 64 mixed pieces and expanded roof with stock cap, walkable 4,000-piece pile, capped 500-piece deliveries, crane ignores nonmagnetic stock and releases steel, crane-fed car press and single reload-safe payout, separate paper/plastic batches and mixed replenishment, industrial double-stream contract and three-model wreck contract with reload, two-claw sofa transport over a real drive and no repeat payout, all-unlocked independent playtest mode and full-price collector output across reload, crafted conveyor with working turn, durable layout and machine handoff, manual mis-sort flash and one-time fee, six-bin sorter mini-game, combo cap and no duplicate reward, varied furniture and distinct-type contract, pickup purchase, parking swap, speed, freight and reload, pickup courier route and one-time bonus, moving and parked states at freight bays, open loop attached and blocked conveyor feedback, assigned yard helper across gate pause full belt and reload plus mixed delivery and persistent handoff count, opt-in automatic supply and reload-safe limits, opt-in carton starter and single reload-safe payout, separate sorting branches with full carton box, shift report with separate cash and item counts after reload, combined contract with real steel and crane routes and one reload-safe bonus, buildable four-part buffer with reload, safe reclaim and automatic feeding, custom sort-line badge rewards verified branch sales once despite reload, opt-in 500-piece roof automation and reload-safe shared cooldown, hall and tablet automation control with shared physical switches and isolated playtest, helper with custom line, rerouting, blocked cargo reload and no duplicate payment, optional guided metal belt and mixed blueprint with distinct real product paths, selectable automatic press batching with time limit and manual override, two helper parts per trip with partial blocked handoff and reload, independent sorter status hints and recovery, independently pausing own belts with retained cargo and reload, own-belt sales distinct from other sales and counted once, production badge uses both systems and pays once across reload, crosshair matching, mouse drop and reload-safe removal before processing, 52 sound assets');
 })().catch(e=>{console.error(e);process.exitCode=1});
