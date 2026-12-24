@@ -5,10 +5,13 @@ const branch=String.raw`
   releaseAudio();releaseLateSound();const store=new Map(),r=await boot(store,()=>.43,'?playtest=1',true),g=r.runtime,f=g.roadFleet;
   g.save.helper=0;g.save.collectorOn=0;g.save.helperTask=0;g.save.chuteAutoOn=0;
   assert(g.utility.model.position.distanceTo(g.roadUtilityPad)<.001,'default utility is parked on the separate side bay');
+  // The transverse A2 road is at z=-14.56. The previous berth/panel at
+  // z=-15 was inside this actual route, despite leaving the old gate clear.
+  for(let x=19;x<=44.9;x+=.10)assert(g.obstacles.allows(x,-14.56,1.30),'default vehicle/panel blocks A2 transverse lane '+x);
   // Drive from the real side berth to the original gate through the north
   // access. No teleport, no ignored static or dynamic obstacles.
   const u=g.utility;u.driving=true;u.sync();g.fitObstacles();
-  for(const [x,z] of [[20,-15],[18,-12],[18,-3],[18,6.6]]){
+  for(const [x,z] of [[20,-20.8],[18,-18],[18,-12],[18,-3],[18,6.6]]){
    let reached=false;
    for(let i=0;i<400;i++){
     const p=u.model.position,dist=Math.hypot(p.x-x,p.z-z);if(dist<.65){reached=true;break;}

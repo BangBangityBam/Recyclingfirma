@@ -26,9 +26,10 @@ export function cabHands(cab:T.Group,wheel:T.Group,radius:number,seat:T.Vector3)
   const shoulder=seat.clone().add(new T.Vector3(side*.16,-.42,.115));
   return {arm,sleeveLink,shoulder};
  });
+ let initialized=false;
  const pose=(active:boolean)=>{
   root.visible=shoulders.visible=active;
-  if(!active)return;
+  if(!active&&initialized)return;initialized=true;
   // Only the active cab updates these four transforms. Parked/NPC
   // vehicles do not pay per-frame arm-animation cost.
   wheel.updateWorldMatrix(true,true);cab.updateWorldMatrix(true,false);
@@ -60,10 +61,12 @@ export function craneControlHands(cab:T.Group,levers:readonly T.Group[],seat:T.V
   sleeves.add(sleeveLink);sleeveLink.name=side<0?'Kranfahrer · Ärmel links':'Kranfahrer · Ärmel rechts';
   return {root,arm,sleeveLink,shoulder:seat.clone().add(new T.Vector3(side*.16,-.42,.10))};
  });
+ let initialized=false;
  const pose=(active:boolean)=>{
   sleeves.visible=active;
+  const update=active||!initialized;initialized=true;
   for(const {root,arm,sleeveLink,shoulder} of parts){
-   root.visible=active;if(!active)continue;
+   root.visible=active;if(!update)continue;
    wrist.set(0,-.03,.10);arm.localToWorld(wrist);cab.worldToLocal(wrist);delta.copy(wrist).sub(shoulder);
    sleeveLink.position.copy(shoulder).lerp(wrist,.5);sleeveLink.quaternion.setFromUnitVectors(axis,delta.clone().normalize());
    sleeveLink.scale.set(.118,.108,Math.max(.025,delta.length()+.035));sleeveLink.visible=true;

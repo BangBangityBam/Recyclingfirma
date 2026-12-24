@@ -477,7 +477,7 @@ for(const side of [-1,1]){
 const fleetPad=V(15.68,0,7.73),fleetPanel=V(15.68,.90,9.96);
 // When public-road vehicles arrive, the original central transporter berth
 // must stop occupying the driving aisle. A separate side bay also fits XL.
-const roadUtilityPad=V(26,0,-15),roadUtilityPanel=V(29.2,.90,-15),roadUtilityPadArt=new T.Group();roadUtilityPadArt.name='Hof A · Transporter-Stellplatz neben Fahrbahn';yardScene.add(roadUtilityPadArt);
+const roadUtilityPad=V(26,0,-20.8),roadUtilityPanel=V(29.2,.90,-20.8),roadUtilityPadArt=new T.Group();roadUtilityPadArt.name='Hof A · Transporter-Stellplatz neben Fahrbahn';yardScene.add(roadUtilityPadArt);
 for(const dz of [-.98,.98])box(roadUtilityPadArt,roadUtilityPad.x+.32,.016,roadUtilityPad.z+dz,3.34,.02,.045,0x64c4b0);
 for(const dx of [-1.35,1.99])box(roadUtilityPadArt,roadUtilityPad.x+dx,.016,roadUtilityPad.z,.045,.02,1.96,0x64c4b0);
 box(roadUtilityPadArt,roadUtilityPanel.x,.46,roadUtilityPanel.z,.17,.92,.17,0x294b48);

@@ -14,7 +14,7 @@ const branch=String.raw`
   function go(x,z,reverse=false){
    let count=0;while(Math.hypot(x-u.model.position.x,z-u.model.position.z)>.50&&count++<3000){
     const p=u.model.position,yaw=u.model.rotation.y,dist=Math.hypot(x-p.x,z-p.z),heading=Math.atan2(p.x-x,p.z-z)+(reverse?Math.PI:0),err=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));
-    u.update(.06,(reverse?-1:1)*Math.min(.58,dist/3,Math.abs(err)>.55?.24:.58),Math.max(-1,Math.min(1,(reverse?1:-1)*err*2.7)),g.vanSpace,g.vehicleClearOfHelper);
+    u.update(.06,(reverse?-1:1)*(reverse?Math.min(.55,dist/3,Math.abs(err)>.55?.24:.55):Math.min(.10,dist/12,Math.abs(err)>.55?.04:.10)),Math.max(-1,Math.min(1,(reverse?1:-1)*err*2.7)),g.vanSpace,g.vehicleClearOfHelper);
    }assert(count<3000,'stuck approaching '+[x,z]+' actual '+u.model.position.toArray());for(let j=0;j<40;j++)u.update(.05,0,0,g.vanSpace,g.vehicleClearOfHelper);
   }
   const reports=[];

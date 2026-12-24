@@ -52,6 +52,7 @@ jobs:
           node tests/pet-rescue-distance.test.cjs
           node tests/terminal-view-game.test.cjs
           node tests/road-transition-game.test.cjs
+          node tests/ramp-layout-game.test.cjs
           node tests/road-corridor-game.test.cjs
           node tests/production-receipt-game.test.cjs
           node tests/reward-finds-magnet-game.test.cjs
