@@ -41,7 +41,7 @@ export class RoofFeedArt{
  readonly shutters:{group:T.Mesh;closedZ:number;heightBias:number}[]=[];readonly drives:T.Mesh[]=[];readonly lamps:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[];
  private previous=0;private tail=0;private flowAge=1;private bonus=0;private motion=0;
  readonly lever:IndustrialControl;private pressed=0;
- constructor(scene:T.Scene,box:Box){
+ constructor(scene:T.Scene,box:Box,intakeZ=INTAKE.z){
   const root=this.root;root.name='Dachtrichter · Verteilanlage';root.position.set(CHUTE.x,CHUTE.y,CHUTE.z);scene.add(root);
   // Broad square inlet at the ceiling, tapering almost to the lower
   // mouth. No protruding side pockets or visible external hinged petals.
@@ -107,9 +107,9 @@ export class RoofFeedArt{
   box(root,0,lip+.065,-halfDepth-.13,.30,.12,.16,trim);
   const statusLamp=new T.Mesh(new T.BoxGeometry(.20,.055,.052),new T.MeshBasicMaterial({color:0x68b992}));
   statusLamp.position.set(0,lip+.065,-halfDepth-.235);statusLamp.name='Trichterstatus';root.add(statusLamp);this.lamps.push(statusLamp);
-  // The old control button stays at its existing crosshair target. Its base
+  // The control uses the selected saved layout and shared crosshair target. Its base
   // and lamp are now part of a small clearly marked floor-mounted station.
-  const control=this.control;control.name='Dachtrichter · Lieferpult';control.position.set(INTAKE.x,0,INTAKE.z);scene.add(control);
+  const control=this.control;control.name='Dachtrichter · Lieferpult';control.position.set(INTAKE.x,0,intakeZ);scene.add(control);
   this.lever=new IndustrialControl(control,0,0,box,'NACHSCHUB',false);
   const light=new T.Mesh(new T.BoxGeometry(.28,.058,.063),new T.MeshBasicMaterial({color:0x68b992}));
   light.position.set(0,.90,-.19);light.name='Trichterstatus';control.add(light);this.lamps.push(light);

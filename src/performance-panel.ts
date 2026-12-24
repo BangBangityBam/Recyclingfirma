@@ -59,7 +59,7 @@ export class PerformancePanel{
  private shown=false;
  constructor(private readonly source:()=>MetricSource, touch:boolean){
   if(touch){
-   this.button=document.createElement('button');this.button.textContent='FPS';
+   this.button=document.createElement('button');this.button.id='playtestFPSLaunch';this.button.textContent='FPS';
    this.button.setAttribute('aria-label','Playtest Leistung anzeigen');
    style(this.button,{position:'fixed',top:'8px',right:'8px',zIndex:'80',padding:'.35em .6em',background:'#162936',color:'#d0ead8',border:'1px solid #73b89a',borderRadius:'6px'});
    this.button.onclick=()=>this.toggle();document.body.append(this.button);

@@ -1,8 +1,9 @@
 const assert=require('node:assert/strict');
 const mod={exports:{}};
 new Function('module',require('esbuild').buildSync({entryPoints:[require('node:path').join(__dirname,'../src/tool-inventory-ui.ts')],bundle:true,platform:'node',write:false}).outputFiles[0].text)(mod);
-const {slotLabel,validSwap}=mod.exports;
+const {slotLabel,hotbarLabel,validSwap}=mod.exports;
 assert.equal(slotLabel(null),'Leer');
+assert.equal(hotbarLabel('magnet'),'Magnet');assert.equal(hotbarLabel('trap'),'Falle');assert.equal(hotbarLabel('tablet'),'Tablet');assert.equal(hotbarLabel(null),'Leer');
 assert.equal(slotLabel('magnet'),'Magnetpistole');
 assert.equal(slotLabel('tablet',true),'Tablet');
 assert.equal(slotLabel('trap',true),'Rattenfalle · Aufgestellt');

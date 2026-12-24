@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
+globalThis.inspect = {ROAD_DISPATCH,cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,intakeRow,intakeTarget,roofAutoTarget,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
   fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
@@ -74,7 +74,9 @@ class AudioContext {
 let releaseAudio,releaseLateSound;
 const audioGate=new Promise(resolve=>{releaseAudio=resolve;});
 const lateSoundGate=new Promise(resolve=>{releaseLateSound=resolve;});
-const context={atob,AbortController,setTimeout,clearTimeout,performance,console,Math:Object.create(Math),URLSearchParams,AudioContext,innerWidth:375,innerHeight:800,devicePixelRatio:1,location:{search:'?touch=1'},
+// The legacy top-level frame harness must use the same virtual clock for input events and rAF as the isolated boot fixtures.
+let stamp=performance.now()+2;
+const context={atob,AbortController,setTimeout,clearTimeout,performance:{now:()=>stamp},console,Math:Object.create(Math),URLSearchParams,AudioContext,innerWidth:375,innerHeight:800,devicePixelRatio:1,location:{search:'?touch=1'},
  matchMedia:()=>({matches:true}), addEventListener:(key,cb)=>events.set(key,cb),
  document:{getElementById:get,createElement:el,body:el('body'),addEventListener(){},querySelectorAll:()=>[],exitPointerLock(){}},
  localStorage:{getItem:()=>null,setItem:(k,v)=>writes.set(k,v)},
@@ -82,7 +84,6 @@ const context={atob,AbortController,setTimeout,clearTimeout,performance,console,
  fetch:async name=>({ok:true,arrayBuffer:async()=>{await audioGate;if(name.endsWith("/press_auto.wav"))await lateSoundGate;return {name};}})};
 vm.runInNewContext(bundle,context);
 const g=context.inspect;
-let stamp=performance.now()+2;
 function frames(n){for(let i=0;i<n;i++){stamp+=1000/60;const f=callbacks.shift();assert(f);f(stamp);}}
 function point(x,y,z) {
  const deltaX=x-g.pos.x,deltaZ=z-g.pos.z,deltaY=y-1.66;
@@ -777,6 +778,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(g.state().chutePending,499,'waist-height lever must release exactly one initial part');
   run.tick(3);assert(lever.arm.rotation.x<-.30,'manual lever does not visibly actuate');run.tick(20);assert(Math.abs(lever.arm.rotation.x)<.001);
   g.persist();const re=await boot(store,()=>.43,'?playtest=1');assert(re.runtime.state().chutePending>0);
+  assert.equal(JSON.parse(store.get('recyclinghalle-playtest-01')).intakeRow,g.intakeRow);assert.equal(re.runtime.intakeRow,g.intakeRow);
+  assert.equal(g.roofFeedArt.control.position.z,g.intakeRow);assert.equal(g.roofAutoArt.root.position.z,g.intakeRow);
+  assert(g.obstacles.blocks.some(b=>b.x===g.intakeTarget.x&&b.z===g.intakeRow));assert(g.obstacles.blocks.some(b=>b.x===g.roofAutoTarget.x&&b.z===g.intakeRow));
   const root=g.scene.getObjectByName('Starthalle · Fensterfassade'),floor=g.scene.getObjectByName('Starthalle · Betonboden');
   assert(root&&floor&&g.scene.getObjectByName('Starthalle · Lüftungskanäle'));
   // Original collision body continuity even where there is a high window.
@@ -817,7 +821,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   };
   assert(apertureHits().every(Boolean),'closed shutter does not cover the square outlet');
   const before=g.state().chutePending,cash=g.save.cash;
-  g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
+  g.pos.set(g.intakeTarget.x,0,g.intakeRow-2.2);run.face(g.intakeTarget.x,.38,g.intakeRow);run.byId('action').onclick();
   assert.equal(before,0);assert.equal(g.state().chutePending,499,'manual button no longer releases first item');
   const first=g.items.filter(s=>s.roof&&!s.gone).at(-1);assert(first);
   first.body.updateAABB();
@@ -853,7 +857,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;
   g.save.chuteAutoOn=0;g.save.collectorOn=0;g.save.helper=0;g.rats.timer=1e6;
   const before=g.remainingFloor();
-  g.pos.set(6.75,0,5.3);run.face(6.75,.38,7.5);run.byId('action').onclick();
+  g.pos.set(g.intakeTarget.x,0,g.intakeRow-2.2);run.face(g.intakeTarget.x,.38,g.intakeRow);run.byId('action').onclick();
   assert.equal(g.state().chutePending,499);assert.equal(g.remainingFloor(),before-500);
   run.tick(30);
   assert(g.state().chutePending<=475,'expanded chute must retain its short-term throughput, pending '+g.state().chutePending);
@@ -893,7 +897,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   // Both physical job boards now face the player approaching from the lane,
   // and retain the original usable positions and interaction behavior.
   const boards=[];g.scene.traverse(o=>{if(o.name==='Festes Schild · AUFTRÄGE')boards.push(o);});
-  assert.equal(boards.length,4); // Original boards, roadside dispatch and park administration.
+  assert.equal(boards.length,7); // Yard, industry, park and four faces on the roadside dispatch.
+  const road=g.ROAD_DISPATCH,dispatch=boards.filter(o=>Math.abs(o.position.x-road.x)<.5&&Math.abs(o.position.z-road.z)<.5);
+  assert.equal(dispatch.length,4);
+  for(const [dx,dz,yaw] of [[.406,0,Math.PI/2],[-.406,0,-Math.PI/2],[0,.326,0],[0,-.326,Math.PI]])assert(dispatch.some(o=>Math.abs(o.position.x-road.x-dx)<1e-6&&Math.abs(o.position.z-road.z-dz)<1e-6&&Math.abs(o.rotation.y-yaw)<1e-6),'roadside board face '+yaw);
+  assert(boards.some(o=>o.position.x===g.PARK_OFFICE.x&&Math.abs(o.position.z-g.PARK_OFFICE.z-.201)<1e-6));
   assert(boards.some(o=>o.position.x===13.35&&o.rotation.y===0&&o.position.z>3.45));
   assert(boards.some(o=>o.position.x===g.cSite.jobs.x&&o.rotation.y===Math.PI&&o.position.z<g.cSite.jobs.z));
   g.pos.set(13.35,0,5.18);run.face(13.35,1.16,3.45);run.byId('action').onclick();assert(run.byId('jobMenu').open);run.byId('jobBack').onclick();
@@ -1474,6 +1482,18 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, denied pointer lock fallback moves view without click, touch never captures');
   return;
  }
+ if(process.argv[2]==='--control-guide'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();run.tick(4);g.hud();
+  const el=run.byId('keys'),toggle=run.byId('detailedGuide');assert(!toggle.checked);assert(el.textContent.length<90);
+  toggle.checked=true;toggle.onchange();g.hud();assert(el.textContent.includes('1–5 Werkzeug'));assert(el.textContent.length>150);
+  assert(JSON.parse(store.get('recyclinghalle-settings-01')).detailedGuide);
+  const reload=await boot(store,()=>.43,'?playtest=1',true);assert(reload.byId('detailedGuide').checked);reload.runtime.hud();assert(reload.byId('keys').textContent.includes('1–5 Werkzeug'));
+  reload.byId('detailedGuide').checked=false;reload.byId('detailedGuide').onchange();reload.runtime.hud();
+  assert(reload.byId('keys').textContent.length<90);assert(!JSON.parse(store.get('recyclinghalle-settings-01')).detailedGuide);
+  const detail=reload.byId('hudDetails'),hud=reload.byId('hud');detail.onclick();assert.equal(hud.dataset.expanded,'true');assert.equal(detail['aria-expanded'],'true');detail.onclick();assert.equal(hud.dataset.expanded,'false');
+  console.log('PASS: guide option defaults compact, changes in actual HUD, persists across reload and can be reset');return;
+ }
  if(process.argv[2]==='--playtest-qa'){
   releaseAudio();releaseLateSound();
   const normalStore=new Map(),normal=await boot(normalStore,()=>.43,'',true);normal.flushLock();
@@ -1885,6 +1905,38 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: six actual machine approaches stop at solid footprints');
   return;
  }
+ if(process.argv[2]==='--intake-migration'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),a=await boot(store,()=>.43,'?playtest=1'),g=a.runtime;g.persist();
+  const key='recyclinghalle-playtest-01',old=JSON.parse(store.get(key));delete old.intakeRow;
+  // Controlled migration fixture: unrelated seed stock stays outside the candidate rows.
+  old.shift.items=old.shift.items.filter(p=>p[0]!=='loose'||p[2]<4||p[2]>11||p[4]<7||p[4]>15);
+  old.shift.belts=[];old.shift.robots=[];old.shift.player=[6.75,9.45,0];old.shift.items.push(['loose',0,8.35,.5,10.95]);store.set(key,JSON.stringify(old));
+  const b=await boot(store,()=>.43,'?playtest=1'),m=b.runtime;
+  assert.equal(m.intakeRow,12.45);assert(Math.hypot(m.pos.x-6.75,m.pos.z-9.45)<.05);
+  assert(m.items.some(s=>!s.gone&&s.kind===0&&Math.hypot(s.body.position.x-8.35,s.body.position.z-10.95)<.1));
+  m.persist();assert.equal(JSON.parse(store.get(key)).intakeRow,12.45);
+  const c=await boot(store,()=>.43,'?playtest=1');assert.equal(c.runtime.intakeRow,12.45);
+  console.log('PASS: old save chooses unoccupied control row without moving player or stock; identical row persists across reload');
+  return;
+ }
+ if(process.argv[2]==='--utility-gate'){
+  releaseAudio();releaseLateSound();
+  const r=await boot(new Map(),()=>.43,'?playtest=1'),g=r.runtime,v=g.utility;
+  assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
+  g.save.helperTask=0;g.save.collectorOn=0;g.save.yardLines=0;g.fitObstacles();
+  const blocked=(z)=>{const result=[];for(let x=16.5;x>=7.5;x-=.05)if(!v.fits(x,z,Math.PI/2,g.vanSpace)||!g.vehicleClearOfHelper(x,z,Math.PI/2))result.push(+x.toFixed(2));return result;};
+  // The control island is now physically outside the marked route.
+  const center=blocked(6.86),side=blocked(6.25);
+  assert.equal(center.length,0,'marked centerline must be passable across the gate');
+  assert.equal(side.length,0,'parallel lane clears the full XL footprint');
+  v.model.position.set(16.25,0,6.86);v.model.rotation.y=Math.PI/2;v.sync();g.fitObstacles();
+  g.pos.set(16.25,0,8.45);r.face(16.25,.96,6.86);r.byId('action').onclick();assert(v.driving);
+  g.keys.add('KeyW');for(let i=0;i<240&&v.model.position.x>7.5;i++)r.tick(1);g.keys.clear();
+  assert(v.model.position.x<=7.5,'drive from yard through actual gate using marked centerline');
+  console.log('PASS: moved hopper controls clear marked centerline; real XL vehicle drives through gate');
+  return;
+ }
  if(process.argv[2]==='--cart-gate'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1'),g=run.runtime;
@@ -1900,7 +1952,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   push(8.7,6.85,-Math.PI/2,'KeyW',110);
   assert(g.pos.x>12&&g.cart.root.position.x>13.4,'forward through gate');
   push(13.5,6.85,Math.PI/2,'KeyW',110);
-  assert(g.cart.root.position.x>9,'actual cart corner hits terminal at the old test approach');
+  assert(g.pos.x<9&&g.cart.root.position.x<7.6,'centerline return clears relocated hopper switches');
   push(13.5,6.55,Math.PI/2,'KeyW',110);
   assert(g.pos.x<9&&g.cart.root.position.x<7.6,'return through gate');
   push(9.0,6.55,0,'KeyD',85);
@@ -2218,7 +2270,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(out.position.z,6.85);
  }
  assert(markings.length>=12);
- for(const mark of markings){const x=mark.position.x;assert(!(x>17.2&&x<22.6)&&!(x>41&&x<48)&&!(x>53.15&&x<57.85)&&!(x>64.4&&x<69.6),'mark on loading pad');}
+ // The initial layout now moves C's loading pads off that road. Compare the
+ // entire visible dash width against actual current footprints, not old
+ // X-only bounds (which incorrectly forbid normal road markings in C).
+ const gaps=[[17.74,22.66],[41.15,47.25]];
+ if(!g.productionLayout.depot)gaps.push([g.depotDock.x-1.875,g.depotDock.x+1.875]);
+ if(!g.productionLayout.bulk)gaps.push([g.bulkSite.park.x-1.575,g.bulkSite.park.x+1.575]);
+ if(!g.productionLayout.industry)gaps.push([53.275,57.925],[64.4,69.6]);
+ for(const mark of markings){const x=mark.position.x,w=mark.scale.x/2;assert(gaps.every(([a,b])=>x+w<=a||x-w>=b),'mark on actual loading pad '+x);}
  for(const mark of markings){assert.equal(mark.position.z,6.85);assert(mark.position.y<.09);}
  assert(g.gate.body.world&&g.depotGate.body.world&&g.industryGate.body.world);
  for(const [webgl,cap] of [[false,150],[true,4000]]){
@@ -2282,7 +2341,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(g.save.cash,beforePaper);assert(!paper.gone);assert.equal(g.paperLine.load.length,1);
  get('action').onclick();frames(40);assert(g.paperLine.running);assert(!paper.gone);
  frames(90);assert.equal(g.save.cash,beforePaper+4);assert(!g.paperLine.start(false));assert(paper.gone);assert(audioPlays.some(n=>n.includes('cardboard')));
- const beforeIntake=new Set(g.items);g.pos.set(6.75,0,5.3);point(6.75,.38,7.5);get('action').onclick();
+ const beforeIntake=new Set(g.items);g.pos.set(g.intakeTarget.x,0,g.intakeRow-2.2);point(g.intakeTarget.x,.38,g.intakeRow);get('action').onclick();
  frames(4);
  const arrivals=g.items.filter(s=>s.roof&&!beforeIntake.has(s));
  assert.equal(arrivals.length+g.state().chutePending,500);
@@ -2404,13 +2463,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  // The optional contract supplies its material and survives ordinary persistence.
  g.pos.set(19.15,0,7.18);point(20.65,.44,7.18);const beforeYard=new Set(g.items);key('KeyE');
  const inbound=g.items.filter(s=>!beforeYard.has(s)&&s.material==='paper');assert.equal(inbound.length,6);
- const prevJobs=g.save.jobsDone, prevMoney=g.save.cash;
+ const prevJobs=g.save.jobsDone,prevMoney=g.save.cash,prevCombo=g.save.sortComboEarned;
  for(let i=0;i<inbound.length;i++){
   hold(inbound[i],i%2?'key':'touch');assert.equal(g.state().held.length,1);
   g.pos.set(-4.3,0,-3.75);point(-4.3,.77,-5.95);get('drop').onclick();frames(22);
   if(g.paperLine.full)runPaper();
  }
- assert.equal(g.save.cash,prevMoney+41);assert.equal(g.save.jobsDone,prevJobs+1);assert.equal(g.save.job,0);
+ // V102.29 added two earned sorting-combo dollars for this deterministic shift.
+ assert.equal(g.save.sortComboEarned-prevCombo,2);assert.equal(g.save.cash,prevMoney+41+2);assert.equal(g.save.jobsDone,prevJobs+1);assert.equal(g.save.job,0);
  assert.equal(JSON.parse(writes.get('recyclinghalle-01')).jobsDone,prevJobs+1);
  // Reward claims are optional and idempotent; progress also gives an extra pallet.
  key('KeyH');assert(get('achievements').open);
@@ -2429,7 +2489,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  staleClaim();assert.equal(g.save.cash,beforeClaim+23);assert.equal(g.save.bonusPallets,1);
  get('rewardReceiptClose').onclick();get('achievementBack').onclick();
  // Banked bonus shipment can be called immediately at the original bay (despite cooldown).
- g.pos.set(6.75,0,4.18);point(6.75,.38,7.5);const beforeGift=g.items.filter(s=>!s.gone).length;
+ g.pos.set(g.intakeTarget.x,0,g.intakeRow-3.32);point(g.intakeTarget.x,.38,g.intakeRow);const beforeGift=g.items.filter(s=>!s.gone).length;
  key('KeyE');assert.equal(g.items.filter(s=>!s.gone).length,beforeGift+8);assert.equal(g.save.bonusPallets,0);
  // Full shipment is a gameplay condition, not something the shop sells.
  const full=Array.from({length:10},(_,i)=>g.spawn(i%2,1+i*.22,4,.55));
@@ -2475,7 +2535,25 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  // Simulate the next delivery by placing test materials at the existing loading pad.
  const carriedMetal=g.spawn(0,18.9,6.75,.45), carriedCard=g.spawn(5,19.35,6.25,.5);frames(16);
  get('drop').onclick();assert(g.utility.cargo.includes(carriedMetal)&&g.utility.cargo.includes(carriedCard));
- g.keys.add('KeyW');frames(151);assert(g.utility.model.position.x<10);get('action').onclick();assert(g.utility.driving);
+ // The earlier cart-shipping fixture teleports only the player to the
+ // belt and never parks the cart; its physical chassis can still occupy
+ // the yard traffic lane. Keep that collision, then park the empty cart
+ // in its actual hall parking place to isolate the independent vehicle tour.
+ const beforeReturn=g.utility.model.position.clone();
+ const oldCartPose=g.cart.root.position.clone(),oldCartYaw=g.cart.root.rotation.y;
+ g.keys.add('KeyW');for(let i=0;i<151&&g.utility.model.position.x>=10;i++)frames(1);g.keys.clear();
+ if(g.utility.model.position.x>=10){
+  assert(Math.abs(g.utility.speed)<.15,'vehicle must already be stopped by an obstruction');
+  const hit=g.utility.model.position.clone();
+  const nextX=hit.x-.15;
+  assert(!g.vehicleClearOfHelper(nextX,hit.z,g.utility.model.rotation.y)||!g.utility.fits(nextX,hit.z,g.utility.model.rotation.y,g.vanSpace),'blocked return must have a physical collision');
+  assert(g.utility.cargo.includes(carriedMetal)&&g.utility.cargo.includes(carriedCard));
+  assert(Math.abs(oldCartPose.x-(hit.x-1.31))<1.4&&Math.abs(oldCartPose.z-hit.z)<1.5,'earlier cart in route: '+JSON.stringify({cart:oldCartPose.toArray(),vehicle:hit.toArray(),yaw:oldCartYaw}));
+  g.cart.root.position.set(8.15,0,4.35);g.cart.root.rotation.y=-.25;g.cart.sync();g.fitObstacles();
+  assert(g.vehicleClearOfHelper(nextX,hit.z,g.utility.model.rotation.y)&&g.utility.fits(nextX,hit.z,g.utility.model.rotation.y,g.vanSpace),'parking the cart must free the actual vehicle hull');
+  g.keys.add('KeyW');for(let i=0;i<151&&g.utility.model.position.x>=10;i++)frames(1);
+ }else g.keys.add('KeyW');
+ assert(g.utility.model.position.x<10,'yard return stops at '+JSON.stringify({vehicle:g.utility.model.position.toArray(),start:beforeReturn.toArray(),cart:g.cart.root.position.toArray()}));get('action').onclick();assert(g.utility.driving);
  g.keys.clear();frames(40);assert(Math.abs(g.utility.speed)<.15);get('action').onclick();assert(!g.utility.driving);
  // Known stationary in-hall docking point: reject other materials and retain them for blue box.
  g.utility.driving=true;g.utility.model.position.set(0,0,-3.45);g.utility.model.rotation.y=0;frames(4);key('KeyQ');
@@ -2878,7 +2956,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(fsGame.pos.x>-33.01);
  const chuteStorage=new Map([[saveKey,JSON.stringify({cash:50,shift:{...snapshot,items:[]}})]]);
  const chute=await boot(chuteStorage,()=>.5), cg=chute.runtime;
- cg.pos.set(6.75,0,5.3);chute.face(6.75,.38,7.5);chute.byId('action').onclick();
+ cg.pos.set(cg.intakeTarget.x,0,cg.intakeRow-2.2);chute.face(cg.intakeTarget.x,.38,cg.intakeRow);chute.byId('action').onclick();
  assert.equal(cg.items.length,1);
  assert.equal(cg.state().chutePending,499);
  assert(cg.items[0].body.position.y>=5.2);
@@ -2902,7 +2980,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(roofBuy&&!roofBuy.disabled);
  roofBuy.onclick();ruf.byId('close').onclick();
  assert.equal(rv.save.chuteUpgrade,1);assert.equal(rv.save.cash,23);
- rv.pos.set(6.75,0,5.3);ruf.face(6.75,.38,7.5);ruf.byId('action').onclick();
+ rv.pos.set(rv.intakeTarget.x,0,rv.intakeRow-2.2);ruf.face(rv.intakeTarget.x,.38,rv.intakeRow);ruf.byId('action').onclick();
  assert.equal(rv.items.length,1);ruf.tick(30);assert(rv.items.length>=25&&rv.items.filter(s=>s.material==='paper').length>=8);rv.persist();
  assert.equal(rv.intake.request(40,98,120,true).length,0);
  assert.equal(rv.intake.request(40,82,112,true).length,16);
@@ -2932,7 +3010,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(picked);assert.equal(pb.state().held.length,1);
  bigPile.byId('drop').onclick();assert.equal(pb.state().held.length,0);
  // Exactly 500 ordered pieces survive a reload during a delivery.
- pb.pos.set(6.75,0,5.3);bigPile.face(6.75,.38,7.5);
+ pb.pos.set(pb.intakeTarget.x,0,pb.intakeRow-2.2);bigPile.face(pb.intakeTarget.x,.38,pb.intakeRow);
  const found=pb.items.filter(s=>!s.gone).length+pb.bulkPile.total;
  bigPile.byId('action').onclick();
  const middle=JSON.parse(bigStore.get(saveKey)).shift;
@@ -2943,7 +3021,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const headroom=br.remainingFloor();
  br.bulkPile.addMixed(headroom-17);
  assert.equal(br.remainingFloor(),17);
- br.pos.set(6.75,0,5.3);bigReload.face(6.75,.38,7.5);
+ br.pos.set(br.intakeTarget.x,0,br.intakeRow-2.2);bigReload.face(br.intakeTarget.x,.38,br.intakeRow);
  br.intake.cooldownUntil=0;bigReload.byId('action').onclick();bigReload.tick(185);
  assert.equal(br.remainingFloor(),0);
  assert.equal(br.bulkPile.total+br.items.filter(s=>!s.gone).length,10000);
@@ -3790,7 +3868,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  hatch.tick(120);assert.equal(hatchRuntime.items.length+hatchRuntime.bulkPile.total,0);
  hatchRuntime.bulkPile.addMixed(260);
  function roofSwitch(run){
-  run.runtime.pos.set(8.35,0,5.55);run.face(8.35,.66,7.5);run.byId('action').onclick();
+  run.runtime.pos.set(run.runtime.roofAutoTarget.x,0,run.runtime.intakeRow-1.95);run.face(run.runtime.roofAutoTarget.x,.66,run.runtime.intakeRow);run.byId('action').onclick();
  }
  roofSwitch(hatch);assert.equal(hatchRuntime.save.chuteAutoOn,1);
  hatch.tick(120);assert.equal(hatchRuntime.items.length+hatchRuntime.bulkPile.total,260);
@@ -3811,7 +3889,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const hatchOff=await boot(roofAutoStore,()=>.5), hatchDisabled=hatchOff.runtime;
  hatchOff.tick(420);assert.equal(hatchDisabled.items.filter(s=>!s.gone).length+hatchDisabled.bulkPile.total,beforeOff);
  assert.equal(hatchDisabled.save.chuteAutoOn,0);assert.equal(hatchDisabled.save.cash,36);
- hatchDisabled.pos.set(6.75,0,5.3);hatchOff.face(6.75,.38,7.5);hatchOff.byId('action').onclick();
+ hatchDisabled.pos.set(hatchDisabled.intakeTarget.x,0,hatchDisabled.intakeRow-2.2);hatchOff.face(hatchDisabled.intakeTarget.x,.38,hatchDisabled.intakeRow);hatchOff.byId('action').onclick();
  assert.equal(hatchDisabled.save.bonusPallets,0);assert.equal(hatchDisabled.items.filter(s=>!s.gone).length+hatchDisabled.bulkPile.total,beforeOff+8);
  // The same controls work on the physical hall screen and carried
  // tablet, but not from a stale menu callback after putting it down.

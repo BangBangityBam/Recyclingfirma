@@ -1,3 +1,5 @@
+import {controlGuide} from './control-guide';
+import {selectIntakeRow,validIntakeRow} from './intake-layout';
 import {clipVerge} from './street-finish';
 import {stableBoxBatch} from './stable-box-faces';
 import {magnetTiers} from './magnet-tier';
@@ -59,7 +61,7 @@ import {terminal,selection,meter} from './terminal';
 import {fixedNameplate} from './station-nameplate';
 import {districts,docks,configureDocks,dockStop,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
-import {wayfindingSign,laneDashes} from './wayfinding';
+import {wayfindingSign,laneDashes,depotSpineDashes,industrySpineDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
 import {SortMini, MINI_NAMES} from './sort-mini';
 import {plaque} from './machine-plaques';
@@ -139,6 +141,7 @@ let electronicsBackupPending:string|null=null;
 let plantBackupPending:string|null=null;
 let woodBackupPending:string|null=null;
 let previousServiceRow:number|null|undefined;
+let previousIntakeRow:number|undefined;
 let roadFleet:RoadFleet|null=null;
 const parkedFleet:{type:RoadVehicle;vehicle:RoadFleet}[]=[];
 let autoFleet:AutomaticRoute|null=null;
@@ -175,6 +178,7 @@ try{
   if(read.works)works=new Works(read.works);
   if(PLAYTEST)works.owned=31;
   previousShift=shiftFrom(read.shift);
+  if(validIntakeRow(read.intakeRow))previousIntakeRow=read.intakeRow;
   if(Array.isArray(read.rampLayout)&&read.rampLayout.length===9&&read.rampLayout.every((v:unknown)=>typeof v==='boolean'))priorRamps=read.rampLayout;
   else if(original&&!localStorage.getItem(SAVE+'-v102.7-ramp-backup'))rampBackupPending=original;
   if(read.productionLayout&&typeof read.productionLayout.depot==='boolean'&&typeof read.productionLayout.bulk==='boolean')priorProduction=read.productionLayout;
@@ -186,6 +190,7 @@ try{
   previousInventory=read.toolInventory;previousTrap=read.placedTrap;trackedAchievement=validTrackedAchievement(read.trackedAchievement);
  }
 }catch{}
+const intakeRow=selectIntakeRow(previousShift,previousIntakeRow,previousTrap);
 const rampLayout=priorRamps??docks.map((_,i)=>!rampConflict(i,previousShift));configureDocks(rampLayout);
 const productionLayout={depot:priorProduction?.depot??!depotConflict(previousShift),bulk:priorProduction?.bulk??!bulkConflict(previousShift),industry:priorProduction?.industry??!industryConflict(previousShift)};
 const cSite=productionLayout.industry?INDUSTRY_NEW:INDUSTRY_OLD;
@@ -219,20 +224,20 @@ function persist(){
   if(woodBackupPending){localStorage.setItem(SAVE+'-v102.8-wood-backup',woodBackupPending);woodBackupPending=null;}
   if(warehouseBackupPending){localStorage.setItem(SAVE+'-v102.2-warehouse-backup',warehouseBackupPending);warehouseBackupPending=null;}
   const stockSave=stockroom.snapshot(works);
-  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,dayClock,works:stockSave.works,parkStockroom:stockSave.stockroom,endgame:empire.snapshot(),frameworkContracts:frameworks.snapshot(),parkWarehouse:warehouse.snapshot(),parkShuttle:shuttle.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
+  localStorage.setItem(SAVE,JSON.stringify({...save,layoutVersion:102,rampLayout,productionLayout,serviceGalleryZ:serviceZ,intakeRow,dayClock,works:stockSave.works,parkStockroom:stockSave.stockroom,endgame:empire.snapshot(),frameworkContracts:frameworks.snapshot(),parkWarehouse:warehouse.snapshot(),parkShuttle:shuttle.snapshot(),parkPlastic:parkPlastic.snapshot(),fleetService:fleetService.snapshot(),roadFleet:roadFleet?.serialize(),shift:captureShift(),toolInventory:toolInventory.toJSON(),placedTrap:rats.trapPlacement,trackedAchievement}));
   q('saveError').hidden=true;
  }catch{
   q('saveError').hidden=false;
  }
 }
-const prefs={volume:70,music:20,musicTrack:'bossa-antigua' as MusicChoice,sensitivity:100,bob:true,lowRes:false,toggleSprint:false};
+const prefs={volume:70,music:20,musicTrack:'bossa-antigua' as MusicChoice,sensitivity:100,bob:true,lowRes:false,toggleSprint:false,detailedGuide:false};
 try{
  const stored=JSON.parse(localStorage.getItem('recyclinghalle-settings-01')||'null');
  if(stored&&Number.isFinite(stored.volume)&&Number.isFinite(stored.sensitivity)&&typeof stored.bob==='boolean'){
   prefs.volume=Math.max(0,Math.min(100,stored.volume));prefs.sensitivity=Math.max(35,Math.min(185,stored.sensitivity));prefs.bob=stored.bob;
   prefs.music=Number.isFinite(stored.music)?Math.max(0,Math.min(100,stored.music)):20;
   prefs.musicTrack=musicChoice(stored.musicTrack);
-  prefs.lowRes=stored.lowRes===true;prefs.toggleSprint=stored.toggleSprint===true;
+  prefs.lowRes=stored.lowRes===true;prefs.toggleSprint=stored.toggleSprint===true;prefs.detailedGuide=stored.detailedGuide===true;
  }
 }catch{}
 const sound=new Mix();sound.setVolume(prefs.volume/100);
@@ -355,7 +360,7 @@ box(depotScene,29.5,.82,10.96,11,.10,.09,0x4c585a);
 box(depotScene,46.5,.82,10.96,3,.10,.09,0x4c585a);
 box(depotScene,DEPOT_LIMIT-.07,.82,3.21,.11,.10,1.49,0x4c585a);
 box(depotScene,DEPOT_LIMIT-.07,.82,10.23,.11,.10,1.37,0x4c585a);
-laneDashes(depotScene,box,GATE_Z,[[24.42,40.82,0]]);
+laneDashes(depotScene,box,GATE_Z,depotSpineDashes(productionLayout));
 box(depotScene,44.2,-.001,6.85,6.1,.006,5.05,0x68716a);
 for(const z of [4.35,9.35])box(depotScene,44.2,.006,z,6.10,.006,.095,0xf2c56d);
 // Keep the command console outside the vehicle's actual loading area.
@@ -478,7 +483,7 @@ if(productionLayout.industry)for(const [zone,paint] of [[C_METAL,0x788582],[C_RE
 const industryFloor=solid(60.55,-.2,7.66,25.13,.40,10.98,0x747e78);industryScene.add(industryFloor.mesh);
 const industryGate=solid(INDUSTRY_GATE_X,2.65,GATE_Z,.30,5.3,5.2,0x596155);
 depotScene.add(industryGate.mesh);gateSigns(depotScene,INDUSTRY_GATE_X,'INDUSTRIEHOF','UMSCHLAGLAGER');
-laneDashes(industryScene,box,GATE_Z,productionLayout.industry?[[48.4,72.55,0]]:[[48.4,53.10,0],[58.17,64.02,0]]);
+laneDashes(industryScene,box,GATE_Z,industrySpineDashes(productionLayout.industry));
 for(const z of [3.14,10.96])box(depotScene,INDUSTRY_GATE_X,2.65,z,.27,5.25,1.94,0x4b5957);
 for(const z of [2.23,13.09])box(industryScene,60.55,.79,z,24.86,.12,.13,0x4d5b56);
 for(const z of [2.23,13.09])for(let x=49;x<=73;x+=4)box(industryScene,x,.5,z,.14,1,.14,0x4d5b56);
@@ -691,9 +696,9 @@ for(const z of [HALL.minZ+.25,HALL.maxZ-.25]){
 const props=factoryModel.bind(null,hallDecor);
 for(const x of [-5.57,2.99])props('cone',x,0,-6.89,.32,.52,.32,.1,0xfa964e);
 const intake=new Intake();
-const intakeTarget=V(INTAKE.x,.38,INTAKE.z), paperTarget=V(PAPER_BIN.x,.77,PAPER_BIN.z);
-const roofFeedArt=new RoofFeedArt(scene,box);
-const roofAutoTarget=V(INTAKE.x+1.60,.66,INTAKE.z);
+const intakeTarget=V(INTAKE.x,.38,intakeRow), paperTarget=V(PAPER_BIN.x,.77,PAPER_BIN.z);
+const roofFeedArt=new RoofFeedArt(scene,box,intakeRow);
+const roofAutoTarget=V(INTAKE.x+1.60,.66,intakeRow);
 const roofAutoArt=new IndustrialControl(scene,roofAutoTarget.x,roofAutoTarget.z,box,'TRICHTER AUTO',true);
 const roofAutoSwitch=roofAutoArt.root;roofAutoSwitch.visible=!!save.chuteAuto;roofAutoArt.set(!!save.chuteAutoOn,0,true);
 const chuteExtension=roofFeedArt.extension;chuteExtension.visible=!!save.chuteUpgrade;
@@ -1302,7 +1307,7 @@ function fitObstacles(){
  add(1.1+save.size*.275,-5.53+save.size*.18,.42,.36,.97);
  feeder(cx,cz,1.56,1.25,.78);feeder(cx-2.27,cz,3,.91,.65);
  add(-9.44,.66,.5,2.13,2.16);
- add(INTAKE.x,INTAKE.z,.50,.37,1.0);
+ add(intakeTarget.x,intakeTarget.z,.50,.37,1.0);
 
  for(const x of [-5.57,2.99])add(x,-6.89,.32,.32,.52);
  if(save.bandbau||save.trap)add(WORKBENCH.x,WORKBENCH.z,1.74,.92,.91);
@@ -1604,9 +1609,31 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.36';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.37';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
+// Compact mobile HUD keeps the aim point visible. All secondary
+// information remains available using the explicit details control.
+q('hudDetails').onclick=()=>{
+ const hud=q('hud'),button=q('hudDetails'),open=hud.dataset.expanded!=='true';
+ hud.dataset.expanded=String(open);button.setAttribute('aria-expanded',String(open));
+ button.textContent=open?'Weniger ▴':'Details ▾';
+};
+
+// Mobile controls vary with current equipment and label length. Keep
+// HUD/map/quick slots clear of their measured occupied areas.
+if(typeof ResizeObserver!=='undefined'){
+ const syncUIBounds=()=>{
+  const controls=q('quickControls').getBoundingClientRect().height;
+  document.body.style.setProperty('--quick-controls-height',Math.ceil(controls)+'px');
+  if(touch){const height=Math.max(q('commands').getBoundingClientRect().height,q('stick').getBoundingClientRect().height);
+   document.body.style.setProperty('--touch-controls-height',Math.ceil(height)+'px');}
+ };
+ const uiObserver=new ResizeObserver(syncUIBounds);
+ uiObserver.observe(q('quickControls'));if(touch){uiObserver.observe(q('commands'));uiObserver.observe(q('stick'));}
+ syncUIBounds();
+}
+
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';
 const shop=q<HTMLDialogElement>('shop'), pause=q<HTMLDialogElement>('pause'), settings=q<HTMLDialogElement>('settings'), help=q<HTMLDialogElement>('help'), jobMenu=q<HTMLDialogElement>('jobMenu'), achievementsMenu=q<HTMLDialogElement>('achievements'), rewardReceipt=q<HTMLDialogElement>('rewardReceipt');
 const craftDialog=q<HTMLDialogElement>('craftDialog');
@@ -1834,14 +1861,17 @@ q('settingsBack').onclick=()=>closeGameplayDialog(settings);q('helpBack').onclic
 const volumeInput=q<HTMLInputElement>('volumeSetting'), musicInput=q<HTMLInputElement>('musicSetting'), lookInput=q<HTMLInputElement>('lookSetting'), bobInput=q<HTMLInputElement>('bobSetting'),lowResInput=q<HTMLInputElement>('lowResSetting');
 const musicTrackInput=q<HTMLSelectElement>('musicTrackSetting');
 const toggleSprint=q<HTMLInputElement>('toggleSprint');
+const detailedGuide=q<HTMLInputElement>('detailedGuide');
 toggleSprint.onchange=()=>{sprint.reset();prefs.toggleSprint=toggleSprint.checked;refreshPrefs(true);};
 function refreshPrefs(write=false){
- toggleSprint.checked=prefs.toggleSprint;
+ toggleSprint.checked=prefs.toggleSprint;detailedGuide.checked=prefs.detailedGuide;
+ q('keys').setAttribute('data-expanded',String(prefs.detailedGuide));
  musicTrackInput.value=prefs.musicTrack;
  volumeInput.value=String(prefs.volume);musicInput.value=String(prefs.music);lookInput.value=String(prefs.sensitivity);bobInput.checked=prefs.bob;lowResInput.checked=prefs.lowRes;
  q('volumeNumber').textContent=prefs.volume+' %';q('musicNumber').textContent=prefs.music+' %';q('lookNumber').textContent=prefs.sensitivity+' %';sound.setVolume(prefs.volume/100);soundtrack.setTrack(prefs.musicTrack);soundtrack.setVolume(prefs.music/100);q('currentMusic').textContent=soundtrack.title;
  if(write)try{localStorage.setItem('recyclinghalle-settings-01',JSON.stringify(prefs));}catch{}
 }
+detailedGuide.onchange=()=>{prefs.detailedGuide=detailedGuide.checked;refreshPrefs(true);};
 volumeInput.oninput=()=>{prefs.volume=Number(volumeInput.value);refreshPrefs(true);};
 musicInput.oninput=()=>{prefs.music=Number(musicInput.value);refreshPrefs(true);};
 musicTrackInput.onchange=()=>{prefs.musicTrack=musicChoice(musicTrackInput.value);refreshPrefs(true);};
@@ -5539,7 +5569,7 @@ function hud(){
  if(cycle&&(pressAimed()||grip===lever))text=(elapsed/cycle<.15?'Hebel eingerastet':elapsed/cycle<.54?'Verdichten':elapsed/cycle<.67?'Druck halten':'Rückhub')+' · '+Math.round(100*elapsed/cycle)+' %';
  q('cross').setAttribute('data-grab',grip||canLift(hit)||fits?'yes':'no');
  const rig=activeRig();
- const keyGuide=utility.driving?'WASD Fahren · E Aussteigen · Q/X Laden oder Abladen · V Kamera · Maus Orbit · Mausrad Zoom · P Pause':'WASD Laufen · Shift Sprint · Leertaste Springen · Maus Blick · Maus links / rechts · jeweilige Hand · E Bedienen · Shift+Q / X Werfen · Q Menü · I Inventar · 1–5 Werkzeug · F Hand / Magnet · U Upgrades · H Erfolge · M Hofplan · G Werk · P Pause';
+ const keyGuide=controlGuide(roadDriving()?'road':utility.driving?'utility':'walk',prefs.detailedGuide);
  if(q('keys').textContent!==keyGuide)q('keys').textContent=keyGuide;
  q('keys').hidden=!!rig;q('sprint').hidden=!!rig;q('jump').hidden=!touch||!!rig||cart.pushing||utility.driving||roadDriving()||buildingBelt;q('jump').disabled=airborne;
  if(!rig){q('cross').style.left='50%';q('cross').style.top='50%';q('cross').hidden=(utility.driving||roadDriving())&&vehicleCameras.mode!=='cab';}
@@ -5605,7 +5635,6 @@ function hud(){
  if(roadDriving()&&roadFleet){
   const service=fleetService.state(roadFleet.type),spec=SERVICE_SPECS[roadFleet.type];
   q('hint').textContent=EMPIRE_VEHICLES[roadFleet.type].name+' · '+Math.round(Math.abs(roadFleet.speed)*3.6)+' km/h · Tank '+Math.round(service.fuel/spec.tank*100)+' % · Zustand '+Math.round(service.condition)+' %'+(fleetService.factor(roadFleet.type)<1?' · Notlauf/Verschleiß':'')+' · E Aussteigen';
-  q('keys').textContent='WASD Fahren · E Aussteigen · V Kamera · M Regionenkarte · P Pause';
   q('action').textContent='Aussteigen';q('drop').textContent='Laden';q('tool').hidden=true;q('jump').hidden=true;q('leftHand').hidden=q('rightHand').hidden=true;
   q('buildMode').hidden=true;q('yardGuide').hidden=true;q('routeArrow').hidden=true;return;
  }

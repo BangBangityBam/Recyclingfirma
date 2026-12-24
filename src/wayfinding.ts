@@ -1,3 +1,4 @@
+import {DEPOT_LEGACY,BULK_LEGACY,INDUSTRY_OLD} from './production-yards';
 import * as T from 'three';
 
 // Static, render-only signs. Both faces read naturally when approached.
@@ -65,9 +66,24 @@ export function wayfindingSign(parent:T.Object3D,x:number,y:number,z:number,dire
 type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export function laneDashes(parent:T.Object3D,box:Box,z:number,sections:readonly (readonly [number,number,number])[]){
  for(const [from,to,surface] of sections){
-  for(let x=from+.72;x+.55<=to;x+=2.44){
+  for(let x=from+.72;x+.565<=to+1e-8;x+=2.44){
    const mark=box(parent,x,surface+.012,z,1.13,.008,.135,0xe4ded0);
    mark.name='Markierung Fahrweg';
   }
  }
+}
+
+// The road still crosses older saved factories. Subtract actual legacy
+// loading footprints only when they remain on the central road; new
+// relocated stations must not leave pointless old gaps in that road.
+export function depotSpineDashes(relocated:{depot:boolean;bulk:boolean}):[number,number,number][]{
+ const gaps:[number,number][]=[];
+ if(!relocated.depot)gaps.push([DEPOT_LEGACY.park.x-3.75/2-.15,DEPOT_LEGACY.park.x+3.75/2+.15]);
+ if(!relocated.bulk)gaps.push([BULK_LEGACY.park.x-3.15/2-.15,BULK_LEGACY.park.x+3.15/2+.15]);
+ let spans:[number,number][]=[[24.42,40.82]];
+ for(const [a,b] of gaps)spans=spans.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,Math.max(x,a)],[Math.min(y,b),y]].filter(([l,r])=>r-l>.1) as [number,number][]);
+ return spans.map(([a,b])=>[a,b,0]);
+}
+export function industrySpineDashes(relocated:boolean):[number,number,number][]{
+ return relocated?[[48.4,72.55,0]]:[[48.4,INDUSTRY_OLD.mix.x-4.65/2-.17,0],[INDUSTRY_OLD.mix.x+4.65/2+.17,INDUSTRY_OLD.steel.x-1.5-.38,0]];
 }

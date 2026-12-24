@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+const api={exports:{}};new Function('module','require',esbuild.buildSync({stdin:{contents:"export * from './intake-layout'",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text)(api,require);
+const {selectIntakeRow,INTAKE_SIDE_ROWS,LEGACY_INTAKE_Z,validIntakeRow}=api.exports;
+const empty={v:1,items:[],belts:[],player:[0,0,0],cart:[0,0,0],utility:[0,0,0],cartTour:false};
+const [a,b,c]=INTAKE_SIDE_ROWS;
+assert.equal(selectIntakeRow(null),a);
+assert.equal(selectIntakeRow({...empty,utility:[6.75,a,Math.PI/2]}),c);
+assert.equal(selectIntakeRow({...empty,player:[6.75,a,0]}),b);
+assert.equal(selectIntakeRow({...empty,items:[['loose',0,8.35,0,a]]}),b);
+assert.equal(selectIntakeRow({...empty,items:[['loose',12,8.35,0,b]]}),LEGACY_INTAKE_Z);
+assert.equal(selectIntakeRow(empty,undefined,{x:6.75,z:a}),b);
+assert.equal(selectIntakeRow({...empty,belts:[[4,6,0]]}),b);
+assert.equal(selectIntakeRow({...empty,player:[6.75,a,0]},a),a);
+assert.equal(selectIntakeRow(null,LEGACY_INTAKE_Z),LEGACY_INTAKE_Z);
+assert(!validIntakeRow(NaN)&&!validIntakeRow('9.45')&&!validIntakeRow(8.1));
+console.log('PASS: free side row, physical saved poses, occupied stock/large cargo, custom belt, trap, persistent and strictly validated fallback');

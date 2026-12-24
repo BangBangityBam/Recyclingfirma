@@ -11,6 +11,8 @@ export type ToolInventoryUIStatus={
  hidden?:boolean;
 };
 const TEXT:Record<ToolId,string>={magnet:'Magnetpistole',trap:'Rattenfalle',tablet:'Tablet'};
+const SHORT_TEXT:Record<ToolId,string>={magnet:'Magnet',trap:'Falle',tablet:'Tablet'};
+export function hotbarLabel(slot:ToolSlot){return slot===null?'Leer':SHORT_TEXT[slot];}
 const ns='http://www.w3.org/2000/svg';
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',label=''){
  const e=document.createElement(tag);if(cls)e.className=cls;if(label)e.textContent=label;return e;
@@ -113,8 +115,8 @@ export class ToolInventoryUI{
  private renderSlot(button:HTMLButtonElement,i:number,tool:ToolSlot){
   const deployed=tool==='trap'&&this.deployed,label=slotLabel(tool,deployed);
   button.querySelector('.ti-icon')!.replaceChildren(icon(tool,this.images));
-  button.querySelector('.ti-name')!.textContent=tool?TEXT[tool]:'Leer';
-  button.querySelector('.ti-state')!.textContent=deployed?'Aufgestellt':'';
+  button.querySelector('.ti-name')!.textContent=this.hotButtons.includes(button)?hotbarLabel(tool):tool?TEXT[tool]:'Leer';
+  button.querySelector('.ti-state')!.textContent=deployed?(this.hotButtons.includes(button)?'Aktiv':'Aufgestellt'):'';
   button.classList.toggle('ti-empty',tool===null);button.classList.toggle('ti-active',this.selected===i);
   button.classList.toggle('ti-deployed',deployed);
   button.setAttribute('aria-label','Platz '+i+': '+label+(this.selected===i?', ausgewählt':''));
