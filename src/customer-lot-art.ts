@@ -16,7 +16,7 @@ export function customerLotPlan(s:CustomerSite):CustomerMark[]{
  rect('base',0,0,lot.w,lot.d,s.lotColor);
  // Approach follows the actual 12m access exactly; no planted or parking
  // surface enters it. For the logistics site the road is itself the spine.
- if(s.access)rect('access',0,side*13.3,11.8,17.4,asphalt);
+ if(s.access)rect('access',0,side*13.0,11.8,18.0,asphalt);
  else rect('access',0,0,lot.w,12,asphalt);
  // Individual customer property usage, not eight identical grey slabs.
  for(const sign of [-1,1]){

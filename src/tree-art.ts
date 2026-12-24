@@ -11,6 +11,9 @@ export function safeVergeTree(x:number,z:number,radius:number,extra:readonly Rec
  return ![hall,spine,...sectors.flatMap(s=>[s.lot,s.road]),...extra].some(r=>contains(r,x,z,radius+.25));
 }
 const trunkGeo=/* @__PURE__ */new T.CylinderGeometry(.72,1,1,7),crownGeo=/* @__PURE__ */new T.ConeGeometry(1,1,7),leafGeo=/* @__PURE__ */new T.IcosahedronGeometry(1,1);
+// IcosahedronGeometry starts non-indexed; the Canvas renderer needs a
+// triangle index to render the crown silhouette rather than its box bounds.
+leafGeo.setIndex(Array.from({length:leafGeo.attributes.position.count},(_,i)=>i));
 const trunkMat=/* @__PURE__ */new T.MeshLambertMaterial({color:0x775846}),canopyMat=/* @__PURE__ */new T.MeshLambertMaterial({color:0xffffff});
 const greenMats=new Map([0x34765b,0x57926b,0x49764c,0x6e9757,0x5e895a].map(color=>[color,new T.MeshLambertMaterial({color})]));
 export function addVergeTrees(root:T.Object3D,trees:readonly VergeTree[],webgl:boolean){

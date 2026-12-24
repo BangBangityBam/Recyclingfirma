@@ -1266,6 +1266,7 @@ fixedNameplate(bulkDecor,'SPERRGUT',SOFA_ORDER.x,.91,SOFA_ORDER.z+.19,.38,.15);
 fixedNameplate(industryScene,'STAHL',STEEL_BAY.x,productionLayout.industry?.027:.005,STEEL_BAY.z,1.07,.40,0,true);
 fixedNameplate(customersWorld,'AUSSENLAGER',SATELLITE_PANEL.x,1.38,SATELLITE_PANEL.z-.338,.66,.18,Math.PI);
 fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x+.406,1.37,ROAD_DISPATCH.z,.49,.18,Math.PI/2);
+fixedNameplate(customersWorld,'AUFTRÄGE',ROAD_DISPATCH.x-.406,1.37,ROAD_DISPATCH.z,.60,.24,-Math.PI/2);
 box(customersWorld,DRIVER_DEPOT.x+11,1.30,DRIVER_DEPOT.z+12,.22,2.6,.22,0x52616a);fixedNameplate(customersWorld,'FAHRER-DEPOT',DRIVER_DEPOT.x+11,2.5,DRIVER_DEPOT.z+12,5.3,.9,Math.PI);
 fixedNameplate(customersWorld,'FAHRER-DEPOT 2',DRIVER_DEPOT_2.x+11,2.5,DRIVER_DEPOT_2.z+12,5.3,.9,Math.PI);
 for(const site of CUSTOMER_SITES){
