@@ -55,6 +55,29 @@ with sync_playwright() as pw:
     assert 'SwiftShader' in text and 'WebGL' in text,text
     print('WebGL diagnostic (software, no hardware claims):',text,flush=True)
     assert not errors,errors
+    # Exercise the actual wet-ground shader and rain draw buffer in Chromium.
+    # SwiftShader frame timings are only diagnostic; the deterministic budget
+    # regression independently verifies the number of extra scene submissions.
+    shader_errors=[]
+    page.on('console',lambda m: shader_errors.append(m.text) if m.type=='error' and ('Shader Error' in m.text or 'GL_INVALID' in m.text) else None)
+    page.keyboard.press('F3')
+    dry=page.screenshot(timeout=120000)
+    def force_weather(kind):
+        page.keyboard.press('F4')
+        page.locator('#playtestQA').wait_for(state='visible',timeout=120000)
+        page.locator('#qaWeather').select_option(kind)
+        page.get_by_role('button',name='Fertig · F4',exact=True).click()
+        page.locator('#playtestQA').wait_for(state='hidden',timeout=120000)
+        page.wait_for_timeout(1200)
+        assert page.evaluate("()=>{const gl=document.querySelector('#view canvas')?.getContext('webgl2');return !!gl&&!gl.isContextLost()}")
+        return page.screenshot(timeout=120000)
+    rain=force_weather('rain')
+    storm=force_weather('storm')
+    assert hashlib.sha256(rain).digest()!=hashlib.sha256(dry).digest()
+    assert hashlib.sha256(storm).digest()!=hashlib.sha256(rain).digest()
+    force_weather('clear')
+    assert not errors and not shader_errors,(errors,shader_errors)
+    print('PASS actual WebGL rain, thunder and dry recovery; no shader errors or context loss',flush=True)
     page.close()
 
     # A4 at the actual pedestrian eye height; load only a synthetic saved

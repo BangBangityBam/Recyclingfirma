@@ -441,31 +441,39 @@ export class SimpleRenderer {
   const paintWater=()=>{
    if(paintedWater||!water.length)return;paintedWater=true;
    const wet=atmosphere?.weather.wet??0;if(wet<=.02)return;
+   const bounds=water.flatMap(f=>f.points.map(project));
+   const minX=Math.max(0,Math.min(...bounds.map(p=>p[0]))),maxX=Math.min(w,Math.max(...bounds.map(p=>p[0]))),minY=Math.max(0,Math.min(...bounds.map(p=>p[1]))),maxY=Math.min(h,Math.max(...bounds.map(p=>p[1])));
+   if(maxX<=minX||maxY<=minY)return;
    c.save();c.beginPath();for(const p of water)path(p.points);c.clip();
    // The wet floor retains a little of its underlying pavement color.
-   c.globalAlpha=.72*wet;c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#71818b';c.fillRect(0,0,w,h);
+   c.globalAlpha=.72*wet;c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#71818b';c.fillRect(minX,minY,maxX-minX,maxY-minY);
    // Add a soft grazing-angle sky sheen, not a fixed solid blue decal.
    if(typeof c.createLinearGradient==='function'){
     const g=c.createLinearGradient(0,h*.35,0,h);
     g.addColorStop(0,'rgba(231,239,242,0.35)');g.addColorStop(.46,'rgba(167,189,202,0.14)');g.addColorStop(1,'rgba(40,66,79,0.14)');
-    c.globalAlpha=wet;c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.globalAlpha=wet;c.fillStyle=g;c.fillRect(minX,minY,maxX-minX,maxY-minY);
    }
    const mirrored:Face[]=[];const transform=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,new T.Matrix4().makeTranslation(0,2*WATER_Y,0)).multiply(new T.Matrix4().makeScale(1,-1,1)).multiply(camera.matrixWorld);
-   const bounds=water.flatMap(f=>f.points.map(project));
-   const minX=Math.max(0,Math.min(...bounds.map(p=>p[0]))),maxX=Math.min(w,Math.max(...bounds.map(p=>p[0]))),minY=Math.max(0,Math.min(...bounds.map(p=>p[1]))),maxY=Math.min(h,Math.max(...bounds.map(p=>p[1])));
-   for(const f of list){
-    if((f.pass!==0&&f.pass!==1)||f.screen||f.wire||f.depth>44)continue;
-    const world=f.points.map(p=>p.clone().applyMatrix4(camera.matrixWorld));
-    if(world.every(p=>p.y<.12)||world.some(p=>p.y<-.09))continue;
+   // Mirroring the entire face list used to allocate and project every
+   // eligible face before slicing off excess. Scan front-to-back and
+   // bound actual transformations and fills; preserve nearby silhouettes.
+   const me=camera.matrixWorld.elements;let considered=0;
+   for(let i=list.length-1;i>=0;i--){
+    const f=list[i];if((f.pass!==0&&f.pass!==1)||f.screen||f.wire||f.depth>36)continue;
+    let above=false,below=false;
+    for(const p of f.points){const y=me[1]*p.x+me[5]*p.y+me[9]*p.z+me[13];above||=y>=.12;below||=y<-.09;}
+    if(!above||below)continue;
+    if(++considered>900)break;
     const points=clip(f.points.map(p=>p.clone().applyMatrix4(transform)));if(points.length<3)continue;
     const screen=points.map(project);
     if(screen.every(p=>p[0]<minX)||screen.every(p=>p[0]>maxX)||screen.every(p=>p[1]<minY)||screen.every(p=>p[1]>maxY))continue;
     mirrored.push({...f,points,depth:distance(points)});
+    if(mirrored.length>=240)break;
    }
    mirrored.sort((a,b)=>b.depth-a.depth);
    c.globalAlpha=.55*wet;
-   for(const f of mirrored.slice(-750)){c.beginPath();path(f.points);c.fillStyle=f.paint;c.fill();}
-   c.globalAlpha=.13*wet;c.fillStyle='#354d59';c.fillRect(0,0,w,h);
+   for(const f of mirrored){c.beginPath();path(f.points);c.fillStyle=f.paint;c.fill();}
+   c.globalAlpha=.13*wet;c.fillStyle='#354d59';c.fillRect(minX,minY,maxX-minX,maxY-minY);
    // Reflect the actual outdoor luminaires as soft white glints. Unlike a
    // painted highlight the position moves correctly with the camera.
    if(typeof c.createRadialGradient==='function'&&atmosphere?.floodlightLevel>.025){

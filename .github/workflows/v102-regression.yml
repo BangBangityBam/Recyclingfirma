@@ -127,6 +127,8 @@ jobs:
           node tests/game.test.cjs --crane-traffic
           node tests/hall-geometry.test.cjs
           node tests/weather-geometry.test.cjs
+          node tests/wet-reflections.test.cjs
+          node tests/weather-storm-game.test.cjs
           node tests/game.test.cjs --hall-controls
           node tests/game.test.cjs --main-upgrade-display
           node tests/game.test.cjs --v100-tools

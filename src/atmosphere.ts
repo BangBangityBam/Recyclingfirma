@@ -28,6 +28,9 @@ export function climate(elapsed:number):Weather{
  return {rain,wet,storm,lightning,thunder,day,hour,moon:(1-Math.cos(day/8*TAU))/2,daylight:smooth(sunHeight,-.13,.24),sunHeight};
 }
 const rand=(n:number)=>{const a=Math.sin(n*79.319+2.17)*43758.5453;return a-Math.floor(a);};
+const RAIN_SPAN=14,RAIN_ROOFS=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS];
+const rainSeeds=Array.from({length:RAIN_DROPS},(_,i)=>({x:rand(i*23+3)*RAIN_SPAN,z:rand(i*43+19)*RAIN_SPAN,y:rand(i*11+19)*8,speed:9+rand(i+44)*4,length:.28+rand(i+81)*.31}));
+const wrapRain=(n:number,range:number)=>((n%range)+range)%range;
 const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorStorm=new T.Color(0x303a4b),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xffffff);
 const skyDir=(az:number,el:number,r=1)=>new T.Vector3(Math.cos(az)*Math.cos(el)*r,Math.sin(el)*r,Math.sin(az)*Math.cos(el)*r);
 function hallAt(x:number,z:number){return x>=HALL.minX&&x<HALL.maxX&&z>=HALL.minZ&&z<=HALL.maxZ;}
@@ -44,6 +47,7 @@ export class Atmosphere{
  readonly wetPatches:T.Mesh[]=[];
  private readonly rainPosition=new Float32Array(RAIN_DROPS*6);
  private rainCount=0;
+ private rainRoofX=Infinity;private rainRoofZ=Infinity;private rainRoofs:typeof RAIN_ROOFS=[];
  readonly reflection:WetReflections|null;
  private floodLevel=0;
  private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
@@ -226,16 +230,19 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
   const raining=this.outside&&w.rain>.02;this.lines.visible=this.webgl&&raining;this.rainMat.opacity=w.rain*.68;
   this.rainCount=0;
   if(raining){
-   const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute,span=14,wrap=(n:number,range:number)=>((n%range)+range)%range;
-   const roofs=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS].filter(o=>Math.abs(view.position.x-o.x)<span+o.w/2&&Math.abs(view.position.z-o.z)<span+o.d/2);
-   const count=Math.round(70+(RAIN_DROPS-70)*w.rain);
+   const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute,span=RAIN_SPAN;
+   if(Math.abs(view.position.x-this.rainRoofX)>2||Math.abs(view.position.z-this.rainRoofZ)>2){
+    this.rainRoofX=view.position.x;this.rainRoofZ=view.position.z;
+    this.rainRoofs=RAIN_ROOFS.filter(o=>Math.abs(this.rainRoofX-o.x)<span+2+o.w/2&&Math.abs(this.rainRoofZ-o.z)<span+2+o.d/2);
+   }
+   const roofs=this.rainRoofs,count=Math.round(70+(RAIN_DROPS-70)*w.rain),baseY=Math.max(0,view.position.y-4);
    for(let i=0;i<count;i++){
     // Periodically wrap at the far edge of the local volume; walking
     // does not drag already visible rain along with the camera.
-    const x=view.position.x+wrap(rand(i*23+3)*span-view.position.x+span/2,span)-span/2,z=view.position.z+wrap(rand(i*43+19)*span-view.position.z+span/2,span)-span/2;
-    const y=wrap(rand(i*11+19)*8-elapsed*(9+rand(i+44)*4),8)+Math.max(0,view.position.y-4);
+    const seed=rainSeeds[i],x=view.position.x+wrapRain(seed.x-view.position.x+span/2,span)-span/2,z=view.position.z+wrapRain(seed.z-view.position.z+span/2,span)-span/2;
+    const y=wrapRain(seed.y-elapsed*seed.speed,8)+baseY;
     if(hallAt(x,z)||roofs.some(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2&&y<o.h+.05))continue;
-    const length=.28+rand(i+81)*.31,j=this.rainCount++*2;a.setXYZ(j,x,y,z);a.setXYZ(j+1,x-.075,y+length,z+.025);
+    const j=this.rainCount++*2;a.setXYZ(j,x,y,z);a.setXYZ(j+1,x-.075,y+seed.length,z+.025);
    }
    a.needsUpdate=true;
   }
@@ -243,7 +250,7 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
   if(w.thunder&&w.thunder!==this.lastThunder){this.lastThunder=w.thunder;onThunder();}if(!w.thunder)this.lastThunder=0;
  }
  get floodlightLevel(){return this.floodLevel;}
- renderReflections(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){const rain=this.lines.visible;this.lines.visible=false;try{return this.reflection?.render(renderer,this.scene,camera,this.puddles)??false;}finally{this.lines.visible=rain;}}
+ renderReflections(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,now=performance.now(),reduced=false){const rain=this.lines.visible;this.lines.visible=false;try{return this.reflection?.render(renderer,this.scene,camera,this.puddles,now,reduced||!this.outside)??false;}finally{this.lines.visible=rain;}}
  get brightness(){return this.localBrightness;}
  lightStrength(area:number){return this.lightStrengths[area]??1;}
  // Canvas fallback paints celestial bodies without creating hundreds of triangles.

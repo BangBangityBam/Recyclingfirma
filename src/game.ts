@@ -1709,7 +1709,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.99';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.100';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary
@@ -6006,7 +6006,7 @@ function renderWorld(view:T.PerspectiveCamera){
  if(view.far!==far){view.far=far;view.updateProjectionMatrix();}
  bulkPile.cull(view);
  qa?.updateBoxes();
- if(!(renderer instanceof SimpleRenderer))atmosphere.renderReflections(renderer,view);
+ if(!(renderer instanceof SimpleRenderer))atmosphere.renderReflections(renderer,view,performance.now(),prefs.lowRes);
  renderer.render(scene,view);
  if(performancePanel?.enabled)performanceCamera=view;
 }
