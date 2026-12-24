@@ -308,9 +308,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const store=new Map(),run=await boot(store,()=>.43,'?playtest=1'),g=run.runtime;
   await g.mix.decoding;const a=g.atmosphere;g.save.collectorOn=0;g.save.helperTask=0;
   g.pos.set(16,0,7);run.tick(2);const first=a.cloudModels[0].position.clone();
-  assert(a.weather.daylight>.95);assert(a.lamps.filter(l=>l.area>0).every(l=>l.lens.color.getHex()!==0xf2f9ff));
+  assert(a.weather.daylight>.95);assert(a.lamps.filter(l=>l.area>0).every(l=>l.lens.color.getHex()!==0xffffff));
   run.tick(120);assert(a.cloudModels[0].position.distanceTo(first)>.12,'moving clouds');
-  g.setDayClock(525);run.tick(2);assert(a.weather.daylight<.1);assert(g.sun.intensity<.5);assert(a.lamps.some(l=>l.area===1&&l.lens.color.getHex()===0xf2f9ff));
+  g.setDayClock(525);run.tick(2);assert(a.weather.daylight<.1);assert(g.sun.intensity<.5);assert(a.lamps.some(l=>l.area===1&&l.lens.color.getHex()===0xffffff));
   g.save.yardLights=0;run.tick(1);const brightness=a.brightness;g.save.yardLights=2;run.tick(1);assert(a.brightness>brightness+.10);
   g.setDayClock(900+590);run.tick(2);assert(a.weather.rain>.9&&a.weather.storm&&a.puddles.every(m=>m.visible));assert(g.mix.driveLoops.get('rain').speed>.2);
   g.setDayClock(900+569);run.tick(2);assert(a.weather.lightning>.1&&a.bolt.visible);g.setDayClock(900+570.5);run.tick(2);assert(audioPlays.some(n=>n.includes('thunder')));

@@ -35,6 +35,13 @@ export function parkLotPaint(p:Lot,slots:readonly Slot[]=[]):PlotPaint[]{
  rect('pedestrian',walk,p.walk.x,p.walk.z,p.walk.w,p.walk.d);
  rect('walking-edge',0xb8bfb5,p.walk.x+p.walk.w-.11,p.walk.z,.11,p.walk.d);
  for(let z=p.walk.z+3;z<p.walk.z+p.walk.d-1;z+=3)rect('walk-joint',0x9ca49c,p.walk.x,z,p.walk.w,.055);
+ // Storm drains at the apron margins look like inset iron grates, not
+ // raised obstacles. Keep them clear of marked bays, driveway and sidewalk.
+ for(const x of [apron.x+.7,apron.x+apron.w-.7])for(const z of [apron.z+4,apron.z+apron.d-4]){
+  rect('drain-frame',0x68716e,x-.35,z-.60,.70,1.20);
+  rect('drain-recess',0x38494b,x-.28,z-.53,.56,1.06);
+  for(let j=0;j<7;j++)rect('drain-bar',0x89938f,x-.28,z-.49+j*.15,.56,.065);
+ }
  // Only unobtrusive service-strip joints and actual parking stalls.
  if(p.status==='parking'){
   for(const slot of slots){

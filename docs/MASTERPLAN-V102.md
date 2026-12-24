@@ -217,3 +217,6 @@ Die bisherigen Fahr-/Kollisionsflächen bleiben unverändert. Ein einziges durch
 
 ### V102.31 – Klarere Referenzplan-Straßen und industrielle Gebäude
 Die drei Ursprungshöfe erhalten ein geschlossenes, gut lesbares Straßennetz mit angemessenen weißen Markierungen, abgerundeten Außenlinien, echten Tor- und Ladezufahrten. Die 21 Industriepark-Grundstücke erhalten die Grundstücksgliederung, Grün- und Fußgängerstreifen und strukturierten Industrie-Dächer der Referenz, ohne die erprobte Positionierung und Routen zu ändern. Individuellere Anlagenfronten bleiben innerhalb der bestehenden Kollisions- und Bewegungsgrenzen.
+
+### V102.32 – Wet pavement and lighting
+Shared planar rain-puddle reflections, neutral-white floodlights (including storm lighting in the Canvas backend), 40 park puddles, industrial LED housings and inset drainage grates. Existing physical/collision footprints and progression are unchanged.

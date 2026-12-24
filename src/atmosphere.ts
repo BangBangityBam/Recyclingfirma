@@ -3,6 +3,8 @@ import type {QAWeather} from './playtest-qa';
 import {HALL,roofLightZ} from './hall';
 import {sectors,districts,campusSpace} from './campus';
 import {storageFootprints,compactStorageFootprints} from './campus-storage';
+import {WetReflections,WATER_Y} from './wet-reflections';
+import {PARK_PLOTS,parkBlocked} from './empire-campus';
 
 export const DAY_SECONDS=900;
 const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8;
@@ -24,7 +26,7 @@ export function climate(elapsed:number):Weather{
  return {rain,wet,storm,lightning,thunder,day,hour,moon:(1-Math.cos(day/8*TAU))/2,daylight:smooth(sunHeight,-.13,.24),sunHeight};
 }
 const rand=(n:number)=>{const a=Math.sin(n*79.319+2.17)*43758.5453;return a-Math.floor(a);};
-const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorStorm=new T.Color(0x303a4b),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xf2f9ff);
+const colorNight=new T.Color(0x14233c),colorRain=new T.Color(0x737f8d),colorStorm=new T.Color(0x303a4b),colorDawn=new T.Color(0xe5a67f),colorWhite=new T.Color(0xffffff),warmSun=new T.Color(0xffb56a),cloudNight=new T.Color(0x32425c),cloudRain=new T.Color(0x747e89),lampWhite=new T.Color(0xffffff);
 const skyDir=(az:number,el:number,r=1)=>new T.Vector3(Math.cos(az)*Math.cos(el)*r,Math.sin(el)*r,Math.sin(az)*Math.cos(el)*r);
 function hallAt(x:number,z:number){return x>=HALL.minX&&x<HALL.maxX&&z>=HALL.minZ&&z<=HALL.maxZ;}
 function zoneAt(x:number,z:number){if(hallAt(x,z))return 0;for(let i=0;i<sectors.length;i++){const s=sectors[i];for(const r of [s.lot,s.road])if(x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d)return i+1;}return x<27?1:x<49?2:3;}
@@ -37,6 +39,8 @@ export class Atmosphere{
  private lightOwners:(Lamp|undefined)[]=[];private previousElapsed:number|undefined;private previousOverride:QAWeather='auto';
  readonly pool:T.PointLight[]=[];
  readonly puddles:T.Mesh[]=[];
+ readonly reflection:WetReflections|null;
+ private floodLevel=0;
  private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
  private readonly cloudShadow=new T.MeshBasicMaterial({color:0xc4d3dc,depthWrite:false,depthTest:false});
  private readonly sunDisk=new T.Mesh(new T.SphereGeometry(1.5,24,12),new T.MeshBasicMaterial({color:0xffecd3,depthWrite:false,depthTest:false}));
@@ -46,6 +50,7 @@ export class Atmosphere{
  private lightStrengths=[1,1,1,1];private access=[true,false,false,false];private lastMoon=-1;private lastThunder=0;
  private localBrightness=1;private outside=false;private view=new T.Vector3();private readonly skyColor=new T.Color();private readonly daylightColor=new T.Color();
  constructor(private scene:T.Scene,private dome:T.Mesh|null,private hemisphere:T.HemisphereLight,private sun:T.DirectionalLight,groups:T.Group[],private webgl:boolean,remote:readonly RemoteLamp[]=[]){
+  this.reflection=webgl?new WetReflections():null;
   this.sky.name='Atmosphäre · wandernde Wolken und Gestirne';scene.add(this.sky);this.sky.visible=webgl;
   const cloudGeo=new T.IcosahedronGeometry(1,2);
   for(let i=0;i<12;i++){
@@ -68,7 +73,7 @@ export class Atmosphere{
   this.sunDisk.renderOrder=-995;this.sky.add(this.sunDisk);
   this.moonCanvas=document.createElement('canvas');this.moonCanvas.width=this.moonCanvas.height=96;this.moonTexture=new T.CanvasTexture(this.moonCanvas);this.moonTexture.colorSpace=T.SRGBColorSpace;
   this.moonDisk=new T.Mesh(new T.PlaneGeometry(3.8,3.8),new T.MeshBasicMaterial({map:this.moonTexture,transparent:true,depthTest:true,depthWrite:false,side:T.DoubleSide}));this.moonDisk.renderOrder=-995;this.sky.add(this.moonDisk);
-  const boxGeo=new T.BoxGeometry(),poleMat=new T.MeshLambertMaterial({color:0x53636b}),housing=new T.MeshLambertMaterial({color:0x2c3640});
+  const boxGeo=new T.BoxGeometry(),poleMat=new T.MeshLambertMaterial({color:0x53636b}),housing=new T.MeshLambertMaterial({color:0x2c3640}),rim=new T.MeshLambertMaterial({color:0x87939a});
   function box(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,material:T.Material){const m=new T.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;}
   // Hall strips are mounted above the working height. Their nearest four emit actual light.
   for(const z0 of [-20,-12,-4,4,12,20])for(const x of [-28,-17,-5,6]){
@@ -81,8 +86,15 @@ export class Atmosphere{
    box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,(shaft+.38)*.5,0,.15,shaft-.38,.15,poleMat);box(root,0,shaft-.05,0,1.16,.13,.21,poleMat);
    const lens=new T.MeshBasicMaterial({color:0x6d7b85});for(const side of [-1,1]){
     const head=new T.Group();head.position.set(side*.39,shaft-.16,(front||inward)*.10);head.rotation.z=side*.15;head.rotation.x=(front||inward)*.42;root.add(head);
-    box(head,0,0,0,.64,.25,.42,housing);box(head,0,-.15,0,.51,.043,.33,lens).userData.emissiveFixture=true;
+    box(head,0,0,0,.64,.25,.42,housing);
+    // Recessed two-bank LED lens, protective border and cooling fins.
+    box(head,0,-.137,0,.59,.020,.37,rim);
+    for(const bank of [-1,1])box(head,bank*.138,-.157,0,.245,.025,.29,lens).userData.emissiveFixture=true;
+    for(const fin of [-.20,0,.20])box(head,fin,.147,0,.035,.039,.32,rim);
    }
+   // Anchor plates and access hatches remain entirely within the existing mast footprint.
+   for(const dx of [-.15,.15])for(const dz of [-.15,.15])box(root,dx,.402,dz,.062,.044,.062,rim);
+   box(root,0,.67,.085,.105,.25,.020,housing);
    this.lamps.push({pos:new T.Vector3(x+inward*2,height-.45,z+front*3),area,lens,parent:root});
   }
   for(let i=0;i<sectors.length;i++){
@@ -101,7 +113,7 @@ export class Atmosphere{
   // masts on existing blocked structures, not obstacles in the loading bays.
   // The existing six pooled local point lights are sufficient everywhere.
   for(const l of remote)flood.call(this,l.parent,l.x,l.z,3,0,l.height??l.baseY+2.05,l.baseY,l.front);
-  if(webgl)for(let i=0;i<6;i++){const l=new T.PointLight(0xe1edff,0,28,1.7);l.name='Dynamische Nahbereichsbeleuchtung';scene.add(l);this.pool.push(l);}
+  if(webgl)for(let i=0;i<6;i++){const l=new T.PointLight(0xffffff,0,28,1.7);l.name='Dynamische Nahbereichsbeleuchtung';scene.add(l);this.pool.push(l);}
   // A closed radial fan shares its last vertex with its first. The old
   // 17-triangle fan painted its first sector twice, making a dark seam.
   const pg=new T.BufferGeometry(),verts:number[]=[];
@@ -113,10 +125,24 @@ export class Atmosphere{
    for(let j=0;j<80&&placed<9;j++){
     const x=lot.x+8+(lot.w-16)*rand(i*81+j*4),z=lot.z+8+(lot.d-16)*rand(i*73+j*4+2),r=1.4+rand(j+30)*1.7;
     if(campusSpace(x,z,r+.2,true,true,true)!==true||[...storageFootprints,...compactStorageFootprints].some(p=>Math.abs(p.x-x)<p.w/2+r&&Math.abs(p.z-z)<p.d/2+r)||this.puddles.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<r+p.scale.x+.25))continue;
-    const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze';m.userData.groundPuddle=true;m.position.set(x,.026,z);m.scale.set(r,1,.55+rand(j+52)*.82);m.rotation.y=rand(i*91+j)*TAU;m.visible=false;groups[i].add(m);this.puddles.push(m);placed++;
+    const m=new T.Mesh(pg,this.reflection?.material??this.puddleMat);m.name='Regenpfütze';m.userData.groundPuddle=true;m.position.set(x,WATER_Y,z);m.scale.set(r,1,.55+rand(j+52)*.82);m.rotation.y=rand(i*91+j)*TAU;m.visible=false;groups[i].add(m);this.puddles.push(m);placed++;
    }
   }
-  for(const [x,z,area] of [[14,6.6,1],[20,8.8,1],[29,5.8,2],[42,8.5,2],[53,5.9,3],[65,8.5,3]]){const m=new T.Mesh(pg,this.puddleMat);m.name='Regenpfütze · Zufahrt';m.userData.groundPuddle=true;m.position.set(x,.028,z);m.scale.set(1.2,1,.61);m.visible=false;groups[area-1].add(m);this.puddles.push(m);}
+  for(const [x,z,area] of [[14,6.6,1],[20,8.8,1],[29,5.8,2],[42,8.5,2],[53,5.9,3],[65,8.5,3]]){const m=new T.Mesh(pg,this.reflection?.material??this.puddleMat);m.name='Regenpfütze · Zufahrt';m.userData.groundPuddle=true;m.position.set(x,WATER_Y,z);m.scale.set(1.2,1,.61);m.visible=false;groups[area-1].add(m);this.puddles.push(m);}
+  // A pair of irregular shallow puddles on every industrial plot apron,
+  // away from solid equipment, planting strips and vehicle parking stalls.
+  for(const p of PARK_PLOTS){
+   if(p.status==='parking')continue;
+   for(const side of [-1,1]){
+    for(let t=0;t<5;t++){
+     const x=p.apron.x+p.apron.w*(side<0?.23:.77)+(rand(p.id*93+t)*2-1)*3,
+      z=p.apron.z+p.apron.d*(.56+t*.075),r=1.9+rand(p.id*7+t)*.65;
+     if(parkBlocked(x,z,r+1.2))continue;
+     const m=new T.Mesh(pg,this.reflection?.material??this.puddleMat);m.name='Regenpfütze · Industriepark';m.userData.groundPuddle=true;m.position.set(x,WATER_Y,z);m.scale.set(r,1,r*.47);m.rotation.y=rand(p.id*23+side)*TAU;m.visible=false;groups[2].add(m);this.puddles.push(m);break;
+    }
+   }
+  }
+  // The material for the Canvas fallback retains its opacity API.
   const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(150*6),3));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
   scene.userData.atmosphere=this;
  }
@@ -141,7 +167,7 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
    const az=i*TAU/12+elapsed*(2*TAU/CYCLE),el=.19+rand(i*13+12)*.48;cloud.position.copy(skyDir(az,el,46));cloud.rotation.y=-az+Math.PI/2;
   }
   this.cloudMaterial.color.set(0xecefe9).lerp(cloudNight,1-w.daylight).lerp(cloudRain,w.rain*.65*w.daylight).lerp(colorStorm,stormCover*.72);this.cloudShadow.color.copy(this.cloudMaterial.color).multiplyScalar(.78);
-  const lampOn=Math.max(1-smooth(effectiveDay,.18,.58),stormCover), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})).filter(x=>x.d<70**2) .sort((a,b)=>(a.d-(this.lightOwners.includes(a.l)?36:0))-(b.d-(this.lightOwners.includes(b.l)?36:0)));
+  const lampOn=this.floodLevel=Math.max(1-smooth(effectiveDay,.18,.58),stormCover), local=this.lamps.filter(l=>this.access[l.area]&&(l.area===0?!this.outside:this.outside)).map(l=>({l,d:l.pos.distanceToSquared(view.position)})).filter(x=>x.d<70**2) .sort((a,b)=>(a.d-(this.lightOwners.includes(a.l)?36:0))-(b.d-(this.lightOwners.includes(b.l)?36:0)));
   for(const l of this.lamps){const on=l.area===0?1:lampOn; l.lens.color.set(0x57616d).lerp(lampWhite,on);}
   // The six real lights are re-used with stable ownership. Switching the
   // nearest set used to teleport a luminous point light while walking.
@@ -163,11 +189,13 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
   }
   const localLamp=local.length?1-smooth(Math.sqrt(local[0].d),14,42):0;
   this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*effectiveDay+lampOn*.13*localLamp*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*effectiveDay+.10*this.lightStrengths[0])+w.lightning*.24,.30,1.08);
-  this.puddleMat.opacity=w.wet*.68;for(const m of this.puddles)m.visible=w.wet>.02;
+  this.puddleMat.opacity=w.wet*.68;this.reflection?.update(w.wet,w.rain,elapsed,this.skyColor);for(const m of this.puddles)m.visible=w.wet>.02;
   this.lines.visible=this.webgl&&this.outside&&w.rain>.02;this.rainMat.opacity=w.rain*.50;
   if(this.lines.visible){const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute;for(let i=0;i<150;i++){const x=view.position.x+(rand(i*23+3)-.5)*23,z=view.position.z+(rand(i*43+19)-.5)*23,y=((rand(i+19)*15-elapsed*11)%15+15)%15;a.setXYZ(i*2,x,y,z);a.setXYZ(i*2+1,x-.10,y+.54,z+.045);}a.needsUpdate=true;}
   if(w.thunder&&w.thunder!==this.lastThunder){this.lastThunder=w.thunder;onThunder();}if(!w.thunder)this.lastThunder=0;
  }
+ get floodlightLevel(){return this.floodLevel;}
+ renderReflections(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){const rain=this.lines.visible;this.lines.visible=false;try{return this.reflection?.render(renderer,this.scene,camera,this.puddles)??false;}finally{this.lines.visible=rain;}}
  get brightness(){return this.localBrightness;}
  lightStrength(area:number){return this.lightStrengths[area]??1;}
  // Canvas fallback paints celestial bodies without creating hundreds of triangles.

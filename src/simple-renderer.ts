@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {HALL} from './hall';
+import {WATER_Y} from './wet-reflections';
 // Canvas fallback for browsers where a WebGL context cannot be created.
 export class SimpleRenderer {
  domElement=document.createElement('canvas');
@@ -19,6 +20,7 @@ export class SimpleRenderer {
   const gold=new T.Color(0xffcd20);
   type Face={screen?:HTMLCanvasElement,points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean;noStroke?:boolean};
   const list:Face[]=[];
+  const water:Face[]=[];
   const a=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]];
   const sides=[[3,2,1,0],[4,5,6,7],[0,4,7,3],[5,1,2,6],[7,6,2,3],[0,1,5,4]];
   const shadow=[.68,.85,.72,.91,1.09,.63],near=-camera.near;
@@ -86,7 +88,11 @@ export class SimpleRenderer {
 
 
    if(obj.userData.groundPuddle){
-    if(!realCanvas)return;const pos=box.getAttribute('position');for(let i=0;i<pos.count;i+=3){const shape=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(pos,i+j).applyMatrix4(model));const points=clip(shape);if(points.length<3)continue;list.push({points,depth:distance(points),paint:'rgba(62,94,112,'+((obj.material as T.MeshBasicMaterial).opacity*.8)+')',pass:layer(.65),wire:false,noStroke:true});}return;
+    if(!realCanvas)return;
+    const pos=box.getAttribute('position'),ring:T.Vector3[]=[];
+    for(let i=1;i<pos.count;i+=3)ring.push(new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(model));
+    const points=clip(ring);if(points.length>=3)water.push({points,depth:distance(points),paint:'',pass:layer(.65),wire:false,noStroke:true});
+    return;
    }
    if(obj.userData.groundPaint){
     if(!realCanvas)return;
@@ -168,18 +174,49 @@ export class SimpleRenderer {
   visit(scene);
   // Low-cost projected ground illumination in the Canvas fallback.
   // Only nearby lit outdoor masts contribute; WebGL uses real point lights.
-  if(realCanvas&&atmosphere&&!insideHall&&atmosphere.weather.daylight<.55){
-   const lampOn=1-T.MathUtils.smoothstep(atmosphere.weather.daylight,0,.55);
+  if(realCanvas&&atmosphere&&!insideHall&&atmosphere.floodlightLevel>.025){
+   const lampOn=atmosphere.floodlightLevel;
    const visible=(o:T.Object3D)=>{for(let p:T.Object3D|null=o;p;p=p.parent)if(!p.visible)return false;return true;};
    const lamps=(atmosphere.lamps as {pos:T.Vector3;area:number;parent:T.Object3D}[]).filter(l=>l.area>0&&visible(l.parent)).map(l=>({l,d:l.pos.distanceToSquared(eye)})).filter(v=>v.d<38*38).sort((a,b)=>a.d-b.d);
    for(const {l,d} of lamps)for(let j=0;j<5;j++){
     const radius=10.7-j*1.80,points:T.Vector3[]=[];
     for(let i=0;i<18;i++){const angle=i*Math.PI/9;points.push(new T.Vector3(l.pos.x+radius*Math.cos(angle),.012,l.pos.z+radius*.78*Math.sin(angle)).applyMatrix4(camera.matrixWorldInverse));}
-    const face=clip(points);if(face.length>=3)list.push({points:face,depth:distance(face),paint:'rgba(225,236,255,'+(.044*lampOn*(1-T.MathUtils.smoothstep(Math.sqrt(d),27,38))*atmosphere.lightStrength(l.area))+')',pass:.67,wire:false,noStroke:true});
+    const face=clip(points);if(face.length>=3)list.push({points:face,depth:distance(face),paint:'rgba(255,255,255,'+(.044*lampOn*(1-T.MathUtils.smoothstep(Math.sqrt(d),27,38))*atmosphere.lightStrength(l.area))+')',pass:.61,wire:false,noStroke:true});
    }
   }
   list.sort((a,b)=>a.pass-b.pass||b.depth-a.depth);
+  // The Canvas fallback has no GPU reflection target. Reflect projected
+  // silhouettes of the actual surrounding meshes through the ground plane
+  // and clip them to puddle outlines. This uses the existing draw list,
+  // not a second traversal of the scene or a synthetic mirror picture.
+  const project=(p:T.Vector3)=>[w*.5-zoom*p.x/p.z,h*.5+zoom*p.y/p.z] as const;
+  const path=(points:T.Vector3[])=>{for(let i=0;i<points.length;i++){const [x,y]=project(points[i]);if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.closePath();};
+  let paintedWater=false;
+  const paintWater=()=>{
+   if(paintedWater||!water.length)return;paintedWater=true;
+   const wet=atmosphere?.weather.wet??0;if(wet<=.02)return;
+   c.save();c.beginPath();for(const p of water)path(p.points);c.clip();
+   // The wet floor retains a little of its underlying pavement color.
+   c.globalAlpha=.72*wet;c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#71818b';c.fillRect(0,0,w,h);
+   const mirrored:Face[]=[];const transform=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,new T.Matrix4().makeTranslation(0,2*WATER_Y,0)).multiply(new T.Matrix4().makeScale(1,-1,1)).multiply(camera.matrixWorld);
+   const bounds=water.flatMap(f=>f.points.map(project));
+   const minX=Math.max(0,Math.min(...bounds.map(p=>p[0]))),maxX=Math.min(w,Math.max(...bounds.map(p=>p[0]))),minY=Math.max(0,Math.min(...bounds.map(p=>p[1]))),maxY=Math.min(h,Math.max(...bounds.map(p=>p[1])));
+   for(const f of list){
+    if((f.pass!==0&&f.pass!==1)||f.screen||f.wire||f.depth>44)continue;
+    const world=f.points.map(p=>p.clone().applyMatrix4(camera.matrixWorld));
+    if(world.every(p=>p.y<.12)||world.some(p=>p.y<-.09))continue;
+    const points=clip(f.points.map(p=>p.clone().applyMatrix4(transform)));if(points.length<3)continue;
+    const screen=points.map(project);
+    if(screen.every(p=>p[0]<minX)||screen.every(p=>p[0]>maxX)||screen.every(p=>p[1]<minY)||screen.every(p=>p[1]>maxY))continue;
+    mirrored.push({...f,points,depth:distance(points)});
+   }
+   mirrored.sort((a,b)=>b.depth-a.depth);
+   c.globalAlpha=.55*wet;
+   for(const f of mirrored.slice(-750)){c.beginPath();path(f.points);c.fillStyle=f.paint;c.fill();}
+   c.globalAlpha=.13*wet;c.fillStyle='#354d59';c.fillRect(0,0,w,h);c.restore();
+  };
   for(const face of list){
+   if(face.pass>.65)paintWater();
    if(face.screen){
     const canvas=face.screen;
     const [a,b,r,d]=face.points.map(p=>({x:w*.5-zoom*p.x/p.z,y:h*.5+zoom*p.y/p.z}));
@@ -205,6 +242,7 @@ export class SimpleRenderer {
    if(face.wire){c.strokeStyle=face.paint;c.stroke();}
    else{c.fillStyle=face.paint;c.fill();if(!face.noStroke){c.strokeStyle=face.paint;c.lineWidth=.45;c.stroke();}}
   }
+  paintWater();
   if(realCanvas&&atmosphere)atmosphere.paintRain(c,w,h);
  }
 }
