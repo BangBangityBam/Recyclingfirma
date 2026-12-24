@@ -4861,7 +4861,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const a95=await boot(tasks95,()=>.2,''), aGame=a95.runtime;
  aGame.beginPress(true);assert(aGame.launchPaper());
  aGame.pets.timer=0;a95.tick(2);aGame.pets.pickup();a95.tick(75);
- const before95=aGame.pets.remaining,owner95=aGame.pets.owner.position.clone();
+ const before95=aGame.pets.remaining,owner95=aGame.pets.owner.position.clone(),distance95=aGame.pets.distance,kind95=aGame.pets.kind;
+ // Pet payout is intentionally distance-based now. Calculate the exact
+ // expected reward from the immutable spawn-to-owner distance before saving.
+ const reward95=(kind95==='Katze'?15:18)+Math.min(45,Math.floor(Math.max(0,distance95-8)*.45));
+ assert.equal(aGame.pets.reward,reward95);const priorRescues95=aGame.save.petsHelped;
  const height95=aGame.piston.position.y;
  aGame.persist();
  const b95=await boot(tasks95,()=>.2,''), bGame=b95.runtime;
@@ -4869,14 +4873,14 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert(bGame.state().cycle>0);assert(Math.abs(bGame.piston.position.y-height95)<.001);
  assert(bGame.paperLine.elapsed>1.2);assert.equal(bGame.save.cash,40);
  assert(bGame.pets.carrying&&bGame.pets.owner.visible);
- assert.equal(bGame.pets.remaining,before95);assert(bGame.pets.owner.position.equals(owner95));
+ assert.equal(bGame.pets.remaining,before95);assert(bGame.pets.owner.position.equals(owner95));assert.equal(bGame.pets.distance,distance95);assert.equal(bGame.pets.kind,kind95);assert.equal(bGame.pets.reward,reward95);
  bGame.setTool();assert(!bGame.state().tool);
  b95.tick(52);assert.equal(bGame.save.cash,57);
  const dest95=bGame.pets.target.clone();
  bGame.pos.set(dest95.x,0,dest95.z+1.3);b95.face(dest95.x,dest95.y,dest95.z);
- b95.byId('action').onclick();assert.equal(bGame.save.cash,72);
+ b95.byId('action').onclick();assert.equal(bGame.save.cash,57+reward95);assert.equal(bGame.save.petsHelped,priorRescues95+1);
  const c95=await boot(tasks95,()=>.2,'');c95.tick(150);
- assert.equal(c95.runtime.save.cash,72);assert(!c95.runtime.pets.active);
+ assert.equal(c95.runtime.save.cash,57+reward95);assert.equal(c95.runtime.save.petsHelped,priorRescues95+1);assert(!c95.runtime.pets.active);
  console.log('PASS: resume press, paper line and pet return, no duplicate rewards');
  const storeWrite=tasks95.set;
  tasks95.set=()=>{throw new Error('quota exceeded')};

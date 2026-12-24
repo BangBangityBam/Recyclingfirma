@@ -53,6 +53,8 @@ jobs:
           node tests/pet-rescue-distance.test.cjs
           node tests/terminal-view-game.test.cjs
           node tests/machine-upgrade-cutscene.test.cjs
+          node tests/press-upgrade-live.test.cjs
+          node tests/menu-resume-matrix.test.cjs
           node tests/road-transition-game.test.cjs
           node tests/road-turn-game.test.cjs
           node tests/map-clearance-game.test.cjs
