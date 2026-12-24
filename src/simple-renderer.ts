@@ -109,7 +109,7 @@ export class SimpleRenderer {
      if(view.every(v=>v.z>near)||view.every(v=>v.x> -v.z*ratio)||view.every(v=>v.x< v.z*ratio)||
       view.every(v=>v.y> -v.z*vertical)||view.every(v=>v.y< v.z*vertical))continue;
      const points=clip(view);if(points.length<3)continue;
-     list.push({points,depth:-i,paint:tintPaint(p.paint),pass:layer(.5),wire:false,noStroke:true});
+     list.push({points,depth:-i,paint:tintPaint(p.paint),pass:layer(obj.userData.groundPaintPass??.5),wire:false,noStroke:true});
     }
     return;
    }
@@ -125,6 +125,19 @@ export class SimpleRenderer {
    const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
    const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.floorPaint?.55:obj.userData.shell?0:1);
    const intensity=obj.userData.emissiveFixture?1:illumination;
+   // A Canvas painter cannot compare a tall facade's average height with
+   // a low door. For upright building faces use the same eye-height depth
+   // datum. Their actual world-space depth then decides the layer, as in
+   // WebGL, so wall paint cannot cover shutter bays when looking down.
+   const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
+    if(!obj.userData.architectureSurface)return distance(points);
+    const wn=normal.clone().transformDirection(camera.matrixWorld);
+    if(Math.abs(wn.y)>.15)return distance(points);
+    return -points.reduce((sum,p)=>{
+     const v=p.clone().applyMatrix4(camera.matrixWorld);v.y=eye.y;
+     return sum+v.applyMatrix4(camera.matrixWorldInverse).z;
+    },0)/points.length;
+   };
    if(realCanvas&&obj.userData.stableFaces&&box.index){
     // Stable box fragments contain explicit four-vertex rectangles.
     // Keep a rectangle intact in the painter pass. Sorting its two
@@ -137,7 +150,7 @@ export class SimpleRenderer {
      if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
      const points=clip(shape);if(points.length<3)continue;
-     const d=distance(points),shade=.66+.29*Math.max(0,ni.dot(light));
+     const d=facadeDepth(points,ni),shade=.66+.29*Math.max(0,ni.dot(light));
      const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
      list.push({points,depth:d,paint,pass,wire:false,noStroke:true});
     }
@@ -166,7 +179,7 @@ export class SimpleRenderer {
     const normal=shape[1].clone().sub(origin).cross(shape[2].clone().sub(origin));
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
     const points=clip(shape);if(points.length<3)continue;
-    const depth=distance(points);
+    const depth=facadeDepth(points,normal);
     const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(depth)).getStyle();
     list.push({points,depth,paint,pass,wire:material.wireframe===true});
    }

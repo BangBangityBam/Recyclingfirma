@@ -88,7 +88,7 @@ function flatRoofDetails(p:DetailPart,w:number,d:number,h:number,form:BuildingFo
 export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:number;h:number;d:number},form:BuildingForm,color:number,webgl:boolean,front=1){
  const {x,z,w,h,d}=b,office=form==='office'||form==='research'||form==='residential',retail=form==='market',farm=form==='farm';
  // Walls are inset 6 cm and trim occupies the original physical volume.
- const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;
+ const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;body.userData.architectureSurface=true;
  const style=roofStyles[form];
  const roof=box(root,x,h-(style ? .25 : .12),z,w,style ? .14 : .24,d,style?.base??0x775b49);roof.name='Dach · '+form;
  const g=details(root,box,'Fassade · '+form,x,z,webgl,p=>{
@@ -148,12 +148,37 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
    const count=w>20?3:1,cell=w/(count+1),doorWidth=Math.min(6.1,cell*.69),doorHeight=Math.min(3.85,h*.66);
    for(let k=0;k<count;k++){
     const dx=(k-(count-1)/2)*cell;
-    f(dx,doorHeight/2+.08,doorWidth+.32,doorHeight+.16,palette.dark,1);
-    f(dx,doorHeight/2,doorWidth,doorHeight,0x82969e,2);
-    for(let j=.20;j<doorHeight-.05;j+=.40)f(dx,j,doorWidth-.1,.065,palette.rail,3);
-    p(dx,doorHeight+.28,front*(d/2-.17),doorWidth+.42,.30,.34,palette.steel);
-    f(dx,doorHeight+.22,doorWidth+.42,.29,palette.steel,3);
-    for(const side of [-1,1]){f(dx+side*(doorWidth/2+.13),.8,.12,1.35,palette.amber,3);f(dx+side*(doorWidth/2+.19),doorHeight+.44,.24,.17,palette.light,3);}
+    // Roll-up doors have distinct dark frames, substantial sectional
+    // slats, overhead inspection windows, handles and protective jambs.
+    // Everything remains within the original warehouse collision hull.
+    const frame=0x344952,door=form==='fleet'?0x718c9f:form==='logistics'?0x889b9d:0x647c85;
+    f(dx,doorHeight/2+.09,doorWidth+.46,doorHeight+.18,frame,1);
+    f(dx,doorHeight/2,doorWidth-.12,doorHeight-.06,door,2);
+    for(let y=.23;y<doorHeight-.12;y+=.36){f(dx,y,doorWidth-.22,.065,0x364f59,3);f(dx,y+.085,doorWidth-.24,.034,0x9aaeb0,3);}
+    const rowY=doorHeight*.71;
+    for(let j=0;j<3;j++){
+     const t=dx+(j-1)*doorWidth*.27;f(t,rowY,doorWidth*.23,.43,frame,3);f(t,rowY,doorWidth*.23-.13,.28,0x6c9bad,4);
+    }
+    p(dx,doorHeight+.30,front*(d/2-.17),doorWidth+.5,.34,.34,frame);
+    f(dx,doorHeight+.30,doorWidth+.5,.24,palette.steel,3);
+    f(dx,doorHeight+.30,.62,.16,form==='fleet'?0xe5b65a:0xa4c3c4,4);
+    f(dx,.43,doorWidth*.29,.12,frame,3);
+    f(dx,.43,doorWidth*.22,.045,palette.steel,4);
+    for(const side of [-1,1]){
+     const q=dx+side*(doorWidth/2+.16);
+     f(q,doorHeight*.50,.22,doorHeight,frame,3);
+     f(q,.78,.17,1.4,palette.amber,4);
+     for(let j=0;j<3;j++)f(q,.40+j*.39,.17,.095,frame,4.5);
+     f(dx+side*(doorWidth/2+.34),doorHeight+.46,.28,.18,palette.light,3);
+    }
+   }
+   // Metal cladding in the clear strips between the shutter bays.
+   for(let k=0;k<count+1;k++){
+    const gx=(k-count/2)*cell;
+    if(Math.abs(gx)>w/2-1.2)continue;
+    f(gx,h*.51,.34,h*.78,0x52666e,1);
+    f(gx,1.35,.72,1.46,0x435c65,2);
+    for(let j=0;j<5;j++)f(gx,.88+j*.185,.58,.072,palette.steel,3);
    }
    if(h>5.0){for(let k=-2;k<=2;k++){const dx=k*w*.16;f(dx,h*.72,w*.13,.95,palette.dark,1);f(dx,h*.72,w*.13-.15,.72,palette.glass,2);f(dx,h*.72,.06,.72,palette.rail,3);}}
    // Loading doors and coloured fascia show the separate use of each hall.
@@ -166,7 +191,7 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
   p(-w*.29,1.16,-front*(d/2-.035),1.15,2.22,.036,palette.dark);
   for(const dx of [-w*.25,w*.25])p(dx,h*.68,-front*(d/2-.035),w*.22,.85,.036,palette.glass);
  });
- g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';return g;
+ g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.traverse(o=>{if(o instanceof T.Mesh)o.userData.architectureSurface=true;});return g;
 }
 const rollerGeo=/* @__PURE__ */ new T.CylinderGeometry(.5,.5,1,12);
 const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});

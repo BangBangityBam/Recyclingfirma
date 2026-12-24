@@ -135,6 +135,38 @@ export function parkRoadPaint(r:Rect):StreetMark[]{
  }
  return marks.filter(m=>m.w>.01&&m.d>.01);
 }
+// Functional loading/maintenance-bay markings. The centre of the
+// road-side edge stays open, and alignment marks stop before the label.
+// One flat paint batch rather than intersecting raised strips.
+type BayVisual={x:number;z:number;w:number;d:number};
+export function bayGuideMarks(b:BayVisual,accent:number,service=false):StreetMark[]{
+ const x=b.x-b.w/2,z=b.z-b.d/2,w=b.w,d=b.d,r:StreetMark[]=[];
+ const add=(dx:number,dz:number,ww:number,dd:number,color:number)=>r.push({x:x+dx,z:z+dz,w:ww,d:dd,color});
+ const line=.12;
+ add(.12,.12,w-.24,line,accent);
+ for(const dx of [.12,w-.12-line]){
+  add(dx,.24,line,d-.48,accent);
+ }
+ // Short open entrance corners at the road side, no transverse line
+ // through the driving lane, and two clear wheel guides near the centre.
+ add(.24,d-.24,w/2-3.2-.24,line,accent);
+ add(w/2+3.2,d-.24,w/2-3.2-.24,line,accent);
+ const guide=service?0xccd5cd:0xd3d8ce;
+ for(const dx of [w/2-1.45,w/2+1.45]){
+  for(let j=0;j<4;j++)add(dx-.065,1.15+j*2.05,.13,1.1,guide);
+  add(dx-.35,1.02,.70,.10,guide);
+ }
+ // Category-specific rear stopping zone, with short warning corner
+ // bars kept well inside the outlined pad and outside the tyre track.
+ for(const dx of [.55,w-1.28])for(let j=0;j<4;j++)add(dx,.65+j*.40,.73,.15,accent);
+ return r;
+}
+function paintBay(root:T.Group,box:Box,b:BayVisual,color:number,accent:number,webgl:boolean,service=false){
+ box(root,b.x,.017,b.z,b.w,.010,b.d,color).userData.floorPaint=true;
+ const r={x:b.x-b.w/2,z:b.z-b.d/2,w:b.w,d:b.d};
+ const mark=streetPaintMesh(root,r,bayGuideMarks(b,accent,service),webgl,'Ladebucht · Einfahrts- und Spurführung');
+ mark.position.y=.024;mark.userData.groundPaintPass=.58;return mark;
+}
 export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,webgl=false){
  root.name='Industriepark · Masterplan';parkMotion.length=0;
  const slab=(r:Rect,c:number)=>{const m=solid(r.x+r.w/2,-.20,r.z+r.d/2,r.w,.4,r.d,c).mesh;root.add(m);m.userData.shell=true;};
@@ -194,6 +226,12 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(root,o.x,.78,o.z+.162,.39,.77,.049,0x65828a);
  for(const side of [-1,1])box(root,o.x+side*.35,.24,o.z,.14,.22,.43,0x77898c);
  box(root,o.x,1.43,o.z,1.04,.41,.38,0x2d4751);
+ // Individual steel control cabinet with a lower recessed service panel.
+ box(root,o.x,.66,o.z+.183,.45,.47,.029,0x394f56);
+ for(let j=0;j<4;j++)box(root,o.x,.49+j*.105,o.z+.205,.34,.032,.014,0x92a5a3);
+ box(root,o.x,1.13,o.z+.15,.80,.072,.14,0x819394);
+ box(root,o.x-.46,1.43,o.z+.194,.045,.40,.029,0x80989a);
+ box(root,o.x+.46,1.43,o.z+.194,.045,.40,.029,0x80989a);
  // Existing CC0 control-console component, kept behind its fixed plaque.
  factoryModel(root,'screen-panel-wide',o.x,1.24,o.z-.04,.94,.37,.23,0,0x2d4751);
  box(root,o.x-.34,1.18,o.z+.174,.16,.11,.072,0xe0ac4c);
@@ -203,8 +241,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.
  for(const [bay,label] of [[PARK_STORAGE_BAY,'06 · INTERNE BELADUNG'],[PARK_SORT_BAY,'07 · SORTIERANNAHME'],[PARK_WRECK_BAY,'12 · ALTFAHRZEUGE'],[PARK_WOOD_BAY,'14 · SPERRGUT'],...[8,10,19,20,21].map(i=>[STOCK_BAYS[i],i+' · LAGERFRACHT'] as const),...plantMaterials.map(m=>[PARK_PLANTS[m].bay,PLANTS[m].plot+' · '+PLANTS[m].input.toUpperCase()] as const)] as const){
-  box(root,bay.x,.017,bay.z,bay.w,.010,bay.d,0x465960).userData.floorPaint=true;
-  for(const side of [-1,1]){box(root,bay.x+side*bay.w/2,.025,bay.z,.14,.013,bay.d,0xdcc370);box(root,bay.x,.025,bay.z+side*bay.d/2,bay.w,.013,.14,0xdcc370);}
+  paintBay(root,box,bay,0x465960,0xdcc370,webgl);
   sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
  }
  const m=PARK_SORT_MACHINE,sorter=new T.Group();sorter.name='Sortierzentrum · Materialband';root.add(sorter);
@@ -386,8 +423,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  parkResearchMotion=(owned,active,progress)=>{researchLamps.forEach((v,i)=>v.visible=!!(owned&(1<<i))||i===active);meter.visible=active>=0;meter.scale.x=Math.max(.001,progress);meter.position.x=rb.x-2.1+2.1*progress;};
  parkResearchMotion(0,-1,0);
  const sb=PARK_SERVICE_BAY,pump=PARK_FUEL_PUMP;
- box(root,sb.x,.017,sb.z,sb.w,.010,sb.d,0x40565a).userData.floorPaint=true;
- for(const side of [-1,1]){box(root,sb.x+side*sb.w/2,.025,sb.z,.14,.013,sb.d,0xd58b51);box(root,sb.x,.025,sb.z+side*sb.d/2,sb.w,.013,.14,0xd58b51);}
+ paintBay(root,box,sb,0x40565a,0xd58b51,webgl,true);
  sign(root,'03 · TANKEN / WARTUNG',sb.x,.037,sb.z+5,12,1.4,0,true);
  box(root,pump.x,pump.h/2,pump.z,pump.w,pump.h,pump.d,0x4d696c);
  box(root,pump.x,1.6,pump.z+.334,.49,.31,.025,0x152b2d);
@@ -400,12 +436,10 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(root,pump.x+.19,1.02,pump.z+.292,.13,.26,.08,0x273d44);
  sign(root,'KRAFTSTOFF',pump.x,1.96,pump.z+.344,.72,.19,0);
  const pad=PARK_VEHICLE_PAD;
- box(root,pad.x,.017,pad.z,pad.w,.010,pad.d,0x485c60).userData.floorPaint=true;
- for(const side of [-1,1]){box(root,pad.x+side*pad.w/2,.025,pad.z,.14,.013,pad.d,0x77c2b5);box(root,pad.x,.025,pad.z+side*pad.d/2,pad.w,.013,.14,0x77c2b5);}
+ paintBay(root,box,pad,0x485c60,0x77c2b5,webgl);
  sign(root,'FAHRZEUGWECHSEL',pad.x,.037,pad.z+5,10,1.4,0,true);
  const d=PARK_DROP;
- box(root,d.x,.017,d.z,d.w,.010,d.d,0x45595e).userData.floorPaint=true;
- for(const side of [-1,1]){box(root,d.x+side*d.w/2,.025,d.z,.14,.013,d.d,0xe7c87c);box(root,d.x,.025,d.z+side*d.d/2,d.w,.013,.14,0xe7c87c);}
+ paintBay(root,box,d,0x45595e,0xe7c87c,webgl);
  sign(root,'WAAGE / ANLIEFERUNG',d.x,.037,d.z+5,10,1.4,0,true);
  // Street portal: signs face approaching drivers, with supports outside
  // the paved access lane. Paint remains the only thing on the asphalt.

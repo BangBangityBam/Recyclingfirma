@@ -220,3 +220,6 @@ Die drei Ursprungshöfe erhalten ein geschlossenes, gut lesbares Straßennetz mi
 
 ### V102.32 – Wet pavement and lighting
 Shared planar rain-puddle reflections, neutral-white floodlights (including storm lighting in the Canvas backend), 40 park puddles, industrial LED housings and inset drainage grates. Existing physical/collision footprints and progression are unchanged.
+
+### V102.33 – Industrial frontages and working bays
+Correct low-door visibility in Canvas, recognizable profiled shutters and utility panels, open access to real truck pads with practical floor guides. Same collision footprints, original art style.
