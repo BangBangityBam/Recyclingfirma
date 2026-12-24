@@ -3,7 +3,7 @@ The fixture only positions the player at the real terminal and exposes state.
 """
 from pathlib import Path
 from urllib.parse import urlsplit
-import shutil, subprocess
+import os, shutil, subprocess
 from playwright.sync_api import sync_playwright
 
 bundle=subprocess.check_output(['node','-e',r"""
@@ -25,17 +25,18 @@ def serve(route):
     if not path.is_relative_to(root) or not path.is_file():return route.fulfill(status=404)
     return route.fulfill(path=path)
 script="""(()=>{
- let locked=null;window.lockCalls=[];
+ let locked=null;window.lockCalls=[];window.denyNextLock=false;
  Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>locked});
  HTMLElement.prototype.requestPointerLock=function(){
   window.lockCalls.push({active:navigator.userActivation.isActive,element:this.id,open:[...document.querySelectorAll('dialog[open]')].map(e=>e.id)});
+  if(window.denyNextLock){window.denyNextLock=false;return Promise.reject(new Error('denied fixture'));}
   if(!navigator.userActivation.isActive)return Promise.reject(new Error('no activation'));
   locked=this;setTimeout(()=>document.dispatchEvent(new Event('pointerlockchange')),0);return Promise.resolve();
  };
  document.exitPointerLock=function(){if(locked){locked=null;setTimeout(()=>document.dispatchEvent(new Event('pointerlockchange')),0);}}
 })()"""
 with sync_playwright() as pw:
- browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-webgl'])
+ browser=pw.chromium.launch(executable_path=None if os.getenv('PLAYWRIGHT_USE_MANAGED') else shutil.which('chromium'),args=['--disable-webgl'])
  for touch in [False,True]:
   p=browser.new_page(viewport={'width':940,'height':580},has_touch=touch)
   p.add_init_script(script);p.route('https://fixture.test/**',serve);errors=[]
@@ -56,6 +57,7 @@ with sync_playwright() as pw:
     p.evaluate("dispatchEvent(new MouseEvent('mousemove',{movementX:25,movementY:0}))")
     assert p.evaluate('pointerTest.yaw()')!=before
    assert not p.evaluate('pointerTest.paused()')
+   assert (p.locator('#view').evaluate('(e)=>getComputedStyle(e).cursor')=='none')== (not touch)
   # Main menu child close must not lock.
   click('.settingsOpen:visible');click('#settingsBack')
   assert calls()==0
@@ -81,6 +83,14 @@ with sync_playwright() as pw:
   # Map and works buttons.
   for op,cl in [('#planButton','#closePlan'),('#workButton','#workClose')]:
    click(op);verify_unlock();old=calls();click(cl);verify_resume(old)
+  # Real Chromium CSS must hide the pointer even if native capture is refused.
+  if not touch:
+   p.keyboard.press('i');verify_unlock();p.evaluate('window.denyNextLock=true')
+   p.keyboard.press('i');assert not p.evaluate('pointerTest.paused()')
+   assert p.evaluate('document.pointerLockElement===null')
+   assert p.locator('#view').evaluate('(e)=>getComputedStyle(e).cursor')=='none'
+   before=p.evaluate('pointerTest.yaw()');p.mouse.move(380,260);p.mouse.move(420,260)
+   assert p.evaluate('pointerTest.yaw()')!=before
   # Escape cancel is handled synchronously where browser grants key activation.
   if not touch:
    p.keyboard.press('q');old=calls()

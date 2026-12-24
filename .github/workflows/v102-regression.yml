@@ -44,6 +44,11 @@ jobs:
           node tests/game.test.cjs --playtest-qa
           node tests/game.test.cjs --control-guide
           node tests/game.test.cjs --pointer-lock-resume
+          node tests/owner-bugfix-game.test.cjs
+          node tests/road-transition-game.test.cjs
+          node tests/road-corridor-game.test.cjs
+          node tests/production-receipt-game.test.cjs
+          node tests/reward-finds-magnet-game.test.cjs
           node tests/game.test.cjs --road-map-camera
           node tests/campus-buildings.test.cjs
           node tests/stockyard-render.test.cjs

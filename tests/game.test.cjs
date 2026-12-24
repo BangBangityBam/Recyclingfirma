@@ -1766,11 +1766,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const free=await boot(new Map(),()=>.43,'?playtest=1',true),f=free.runtime;
   free.flushLock();assert(f.aimFirstTerminal());f.openShop();free.flushLock();
   free.byId('view').requestPointerLock=()=>Promise.reject(new Error('denied'));
-  free.byId('close').onclick();assert(!f.paused()&&!free.document.pointerLockElement);
+  free.byId('close').onclick();assert(!f.paused()&&!free.document.pointerLockElement);assert.equal(free.byId('view').style.cursor,'none','no visible cursor even with denied native lock');
   const before=f.cameraYaw(),move=x=>free.byId('view').onpointermove({pointerType:'mouse',pointerId:1,clientX:x,clientY:300});
   move(500);move(552);assert.notEqual(f.cameraYaw(),before);
-  free.byId('pauseButton').onclick();const pausedYaw=f.cameraYaw();move(610);assert.equal(f.cameraYaw(),pausedYaw);
-  const touch=await boot(new Map(),()=>.43,'?playtest=1&touch=1',true);assert.equal(touch.lockCalls.length,0);touch.byId('works').showModal();touch.byId('workClose').onclick();assert.equal(touch.lockCalls.length,0);
+  free.byId('pauseButton').onclick();assert.equal(free.byId('view').style.cursor,'','menu cursor returns');const pausedYaw=f.cameraYaw();move(610);assert.equal(f.cameraYaw(),pausedYaw);
+  const touch=await boot(new Map(),()=>.43,'?playtest=1&touch=1',true);assert.equal(touch.lockCalls.length,0);touch.byId('works').showModal();touch.byId('workClose').onclick();assert.equal(touch.lockCalls.length,0);assert.equal(touch.byId('view').style.cursor,'');
   console.log('PASS: desktop actual modal handlers reacquire pointer lock, immediate mouse look, nested modal Escape and home guards, denied pointer lock fallback moves view without click, touch never captures');
   return;
  }

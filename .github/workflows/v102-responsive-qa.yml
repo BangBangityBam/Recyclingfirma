@@ -7,6 +7,7 @@ on:
       - 'dist/index.html'
       - 'dist/game.js'
       - 'tests/responsive-ui.py'
+      - 'tests/pointer-lock-resume.py'
       - 'qa/dynamic-responsive.py'
       - 'qa/customer-hud-responsive.py'
       - 'qa/road-map-responsive.py'
@@ -49,6 +50,15 @@ jobs:
         env:
           PLAYWRIGHT_USE_MANAGED: '1'
         run: python qa/road-map-responsive.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install game dependencies for browser input fixture
+        run: npm ci --no-audit --no-fund
+      - name: Test pointer capture and no-click cursor fallback in Chromium
+        env:
+          PLAYWRIGHT_USE_MANAGED: '1'
+        run: python tests/pointer-lock-resume.py
       - name: Test diagnostic interruption and JSON export
         env:
           PLAYWRIGHT_USE_MANAGED: '1'

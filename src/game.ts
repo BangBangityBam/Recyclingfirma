@@ -779,25 +779,25 @@ box(piston,0,.14,0,.48,.08,.44,0x42586b);
 box(piston,0,-.075,.625,1.52,.06,.02,0x23354a);
 for(let i=-3;i<=3;i++)box(piston,i*.20,.023,.628,.094,.115,.018,0x2c3d49).rotation.z=-.42;
 const pressBed=.78;
-// The bale is a machine output animation, not a second physical item.
-// It stays on the existing bed, below the actual jaw and away from the portal.
+// Output keeps every original object's silhouette. The temporary display
+// is not an additional stock item: payout still consumes the original load.
 const pressBale=new T.Group();pressBale.name='Metallpresse · verdichtetes Produkt';press.add(pressBale);pressBale.visible=false;
-box(pressBale,0,.029,0,.62,.058,.42,0x82969f);
-for(let i=0;i<6;i++)box(pressBale,(i-2.5)*.095,.059,0,.08,.004,.405,i%2?0xb8c6c8:0x536b79);
-for(const x of [-.19,.19]){
- box(pressBale,x,.063,0,.032,.005,.426,0x344b56);
- box(pressBale,x,.029,.213,.032,.058,.006,0x344b56);
-}
 let pressBaleUntil=0;
-function clearPressBale(){pressBale.visible=false;pressBaleUntil=0;}
+function clearPressBale(){pressBale.visible=false;pressBale.clear();pressBaleUntil=0;}
 function showPressBale(f:number){
  const ready=f>=.63&&load.length>0&&load.every(s=>s.material==='metal');
  pressBale.visible=ready;
  if(!ready)return;
- const rise=T.MathUtils.smoothstep(f,.70,.98);
- pressBale.position.set(0,pressBed+.001,.04+.25*rise);
- pressBale.scale.set(1,Math.min(1.65,(jaw-.115-pressBed)/.066),1);
- for(const s of load)s.mesh.visible=false;
+ if(pressBale.children.length!==load.length){
+  pressBale.clear();
+  for(const s of load)pressBale.add(s.mesh.clone(true));
+ }
+ for(const [i,s] of load.entries()){
+  const visual=pressBale.children[i];
+  visual.position.copy(s.mesh.position).sub(press.position);
+  visual.quaternion.copy(s.mesh.quaternion);visual.scale.copy(s.mesh.scale);
+  visual.visible=true;s.mesh.visible=false;
+ }
 }
 
 const lamps=Array.from({length:7},()=>box(press,0,0,0,.11,.055,.035,0x1b3545));
@@ -1260,7 +1260,11 @@ function refreshMeters(){
 fixedNameplate(scene,'UPGRADES',-9.299,2.036,.66,1.67,.19,Math.PI/2);
 fixedNameplate(scene,'SERVICE · UPGRADES',0,3.15,HALL.minZ+.23,9.0,.85);
 fixedNameplate(scene,'ANLIEFERUNG · MATERIALSORTIERUNG',HALL.minX+.23,3.2,6,9.4,.82,Math.PI/2);
-fixedNameplate(scene,'VERARBEITUNG',HALL.maxX-.23,3.2,-6.5,6.0,.82,-Math.PI/2);
+// The east-wall upright at z=-8 protrudes to x=9.87; mount the
+// whole processing board on its inner face rather than behind the steel.
+box(scene,HALL.maxX-.51,3.2,-6.5,.08,.88,6.06,0x2f444b).name='Verarbeitungsschild · Trägerplatte';
+for(const z of [-9.28,-3.72])box(scene,HALL.maxX-.30,3.2,z,.37,.13,.20,0x53646a).name='Verarbeitungsschild · Wandhalter';
+fixedNameplate(scene,'VERARBEITUNG',HALL.maxX-.56,3.2,-6.5,6.0,.82,-Math.PI/2);
 fixedNameplate(workbench,'WERKBANK',WORKBENCH.x,.84,WORKBENCH.z+.465,1.25,.12);
 fixedNameplate(helperDesk,'HELFER',helperPanel.x,.91,helperPanel.z-.154,.54,.16,Math.PI);
 fixedNameplate(helperFeedMark,'ÜBERGABE',0,.019,.36,1.14,.24,0,true);
@@ -1659,8 +1663,12 @@ let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
 function clearInput(){syncWorkClock();sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;}
 // Pointer lock requires a fresh user gesture, so reacquire during the close
 // button/key/cancel handler, never in the later asynchronous 'close' event.
+function syncGameplayCursor(){
+ const style=q('view').style,cursor=running&&!touch&&!paused()&&!document.hidden?'none':'';
+ if(style.cursor!==cursor)style.cursor=cursor;
+}
 function resumeGameplayLook(){
- clearInput();prev=Math.max(prev,performance.now());sound.resume();soundtrack.retry();
+ clearInput();syncGameplayCursor();prev=Math.max(prev,performance.now());sound.resume();soundtrack.retry();
  if(running&&!touch&&!paused()&&!document.hidden)lock();
 }
 function closeGameplayDialog(dialog:HTMLDialogElement){
@@ -1883,6 +1891,7 @@ bobInput.onchange=()=>{prefs.bob=bobInput.checked;refreshPrefs(true);};
 lowResInput.onchange=()=>{prefs.lowRes=lowResInput.checked;resize();refreshPrefs(true);};refreshPrefs();
 let hadPointer=false,expectedPointerRelease=false;
 function releasePointerLock(){
+ q('view').style.cursor='';
  sound.interrupt();
  // Unlocking for a dialog is not the same as escaping gameplay. A delayed
  // pointerlockchange must not reopen pause after the dialog has closed.
@@ -2061,10 +2070,11 @@ function takePile(p:PilePick|null){
  if(!p||liveStock()>=(chutePending?STREAM_LIMIT:MAX_LIVE_STOCK)||!bulkPile.take(p))return null;
  const s=spawn(p.kind,p.x,p.z,p.y);s.body.quaternion.copy(p.rotation as any);s.mesh.quaternion.copy(p.rotation);return s;
 }
+const magnetReleasedAt=new WeakMap<Scrap,number>();
 function choose(range:number,cone:number,hand:boolean,maxMass=Infinity,maxVolume=Infinity){
  const aim=forward();let best=Infinity,target:Scrap|null=null;
  for(const s of items){
-  if(s.mode!=='loose'||s.gone||(!hand&&s.material!=='metal')||(hand&&s.mass>2)||s.mass>maxMass||s.volume>maxVolume) continue;
+  if(s.mode!=='loose'||s.gone||(!hand&&(s.material!=='metal'||(magnetReleasedAt.get(s)??-Infinity)>now))||(hand&&s.mass>2)||s.mass>maxMass||s.volume>maxVolume) continue;
   const off=V(s.body.position.x,s.body.position.y,s.body.position.z).sub(camera.position), d=off.length();
   const dot=off.normalize().dot(aim);
   if(d>range||dot<1-cone)continue;
@@ -2600,11 +2610,13 @@ const customerCargo=(a:NonNullable<Endgame['active']>):RoadCargo=>({jobId:a.id,v
 // Swept vehicle movement also checks existing dynamic obstacles and loose
 // factory scrap. The road fleet is separate from the original yard utility.
 const roadSpace:RoadAvailable=(x,z,w,d,yaw,old)=>{
- if(!save.industry||x<109)return false;
+ if(!save.industry)return false;
  const c=Math.cos(yaw),sn=Math.sin(yaw),f=roadFleet!;
  for(const u of [-w/2,0,w/2])for(const v of [-d/2,-d/4,0,d/4,d/2]){
   const px=x+c*u+sn*v,pz=z-sn*u+c*v;
-  if(!yardInside(px,pz,!!save.yard,.09,!!save.depot,!!save.industry))return false;
+  // Trucks may use the connected outdoor access road. Only the starter
+  // hall and closed/off-map areas remain excluded, not the x=109 seam.
+  if(px<GATE_X+.25||!yardInside(px,pz,!!save.yard,.09,!!save.depot,!!save.industry))return false;
  }
  if(!obstacles.allowsFootprint(x,z,w,d,yaw,old,f.model))return false;
  if(!looseContacts.allowsChassis(x,z,w,d,yaw,old))return false;
@@ -4555,9 +4567,9 @@ function posePress(f:number){
  const bottom=1.99-1.024*T.MathUtils.smoothstep(f,.10,.54);
  jaw=bottom+1.024*T.MathUtils.smoothstep(f,.67,1);
  for(const s of load){
-  const h=types[s.kind].size[1],top=scrapBounds.get(s.kind)!.max.y+h/2;
-  s.mesh.scale.y=Math.min(1,(bottom-.115-pressBed)/top);
-  s.mesh.position.y=pressBed+h*s.mesh.scale.y/2;
+  const bounds=scrapBounds.get(s.kind)!,height=bounds.max.y-bounds.min.y;
+  s.mesh.scale.y=Math.min(1,Math.max(.02,(bottom-.115-pressBed)/height));
+  s.mesh.position.y=pressBed-bounds.min.y*s.mesh.scale.y;
  }
  showPressBale(f);
 }
@@ -5210,7 +5222,7 @@ q('start').onclick=async()=>{
  }
  clearInput();prev=performance.now();workClockAt=prev;running=true;playStarted=true;starting=false;
  b.disabled=false;b.textContent='Weiterspielen';q('overlay').hidden=true;q('workButton').hidden=q('planButton').hidden=q('pauseButton').hidden=false;
- q('game').inert=false;q('startup').hidden=true;
+ q('game').inert=false;q('startup').hidden=true;syncGameplayCursor();
 };
 function lock(){if(document.pointerLockElement===q('view'))return;try{const r=q('view').requestPointerLock?.();(r as unknown as Promise<void>|undefined)?.catch?.(()=>{});}catch{}}
 function look(dx:number,dy:number){
@@ -5351,6 +5363,7 @@ function moveStick(e:PointerEvent){
 stick.onpointerdown=e=>{if(!running||paused())return;stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e);};
 stick.onpointermove=moveStick;
 stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickId){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}};
+const magnetAttachAge=new WeakMap<Scrap,number>(),magnetStrain=new WeakMap<Scrap,number>();
 function updateMag(dt:number){
  if(!tool||!active)return;
  const {capacity:max,range,mass,pulse}=magnetTiers[save.magnet];
@@ -5358,7 +5371,7 @@ function updateMag(dt:number){
  for(let i=0;i<pulse&&mag.length<max;i++){
   const s=choose(range,.15,false,mass)??takePile(grabPile(false,range,.26,mass));
   if(s && s.mass<=mass){
-   s.forkRouted=false;s.builtRouted=false;s.mode='magnet';s.since=now+.065;s.body.wakeUp();mag.push(s);claimRare(s);
+   s.forkRouted=false;s.builtRouted=false;s.mode='magnet';s.since=now+.065;s.body.wakeUp();mag.push(s);magnetAttachAge.set(s,0);magnetStrain.set(s,0);claimRare(s);
   }else break;
  }
  if(mag.length>previous)sound.play('tick_'+(mag.length%4),.36,.32,1+.08*(save.magnet-1));
@@ -5366,7 +5379,15 @@ function updateMag(dt:number){
   const col=i%3-1,row=Math.floor(i/3);
   const spot=V(.22+col*.32,-.05-row*.20,-(s.mass>5?1.65:1.28)-row*.32).applyQuaternion(camera.quaternion).add(camera.position);
   const distance=spot.clone().sub(V(s.body.position.x,s.body.position.y,s.body.position.z));
-  if(distance.length()>5.8){s.mode='loose';return;}
+  const age=(magnetAttachAge.get(s)??0)+dt;magnetAttachAge.set(s,age);
+  // Allow a distant item to be pulled in initially. Once attached, an
+  // item stuck behind a structure must not remain an invisible tether.
+  const separation=distance.length(),strain=age>.75&&separation>2.25?(magnetStrain.get(s)??0)+dt:0;
+  magnetStrain.set(s,strain);
+  if(separation>5.8||strain>.42){
+   s.mode='loose';s.since=now+.065;magnetReleasedAt.set(s,now+1.2);
+   magnetAttachAge.delete(s);magnetStrain.delete(s);s.body.wakeUp();return;
+  }
   const k=s.mass>5?36:50, d=s.mass>5?8.4:7.5, vel=s.body.velocity;
   const f=distance.multiplyScalar(k).sub(V(vel.x,vel.y,vel.z).multiplyScalar(d));f.y+=9.81;
   if(f.lengthSq()>4800)f.setLength(Math.sqrt(4800));
@@ -5738,6 +5759,7 @@ function renderWorld(view:T.PerspectiveCamera){
 const MAX_MOTION_STEP=1/30,MAX_MOTION_STEPS=8;
 function frame(t:number){
  requestAnimationFrame(frame);
+ syncGameplayCursor();
  const delta=(t-prev)/1000;prev=Math.max(prev,t);syncWorkClock(t);
  const frameSeconds=Number.isFinite(delta)?Math.max(0,delta):0;
  // A backgrounded/suspended tab never grants production or movement debt.
