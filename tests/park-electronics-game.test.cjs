@@ -43,8 +43,8 @@ const branch=String.raw`
   function open(){g.pos.set(panel.x,0,panel.z+2);r.face(panel.x,1.44,panel.z);assert.equal(g.warehouseMode(),'electronics');r.byId('action').onclick();}
   function button(name){return r.byId('parkWarehouse').children.find(e=>e.tag==='button'&&e.textContent.includes(name));}
   open();const metal=g.works.stock[0],b=button('Elektroschrott getrennt erfassen');assert(b&&!b.disabled);b.onclick();assert.equal(g.warehouse.plant('electronics').firstLeft,8);
-  r.tick(180);assert.equal(g.warehouse.plant('electronics').firstLeft,8);r.byId('jobBack').onclick();r.tick(240);g.persist();
-  r=await boot(store,()=>.43,'?playtest=1',true);g=r.runtime;quiet();assert(g.warehouse.plant('electronics').firstLeft>0&&g.warehouse.plant('electronics').firstLeft<8);r.tick(300);
+  r.tick(180);assert.equal(g.warehouse.plant('electronics').firstLeft,8);r.byId('jobBack').onclick();r.tick(240);assert(g.scene.getObjectByName('Betriebsanzeige · electronics 0').userData.running);assert(!g.scene.getObjectByName('Betriebsanzeige · electronics 1').userData.running);g.persist();
+  r=await boot(store,()=>.43,'?playtest=1',true);g=r.runtime;quiet();assert(g.warehouse.plant('electronics').firstLeft>0&&g.warehouse.plant('electronics').firstLeft<8);assert(g.scene.getObjectByName('Betriebsanzeige · electronics 0').userData.running);r.tick(300);assert(!g.scene.getObjectByName('Betriebsanzeige · electronics 0').userData.running);
   assert.equal(g.warehouse.plant('electronics').queue,15);assert.equal(g.warehouse.plant('electronics').raw,2);assert.equal(g.works.stock[0],metal);
   open();button('Recyclingbauteile prüfen und bündeln').onclick();assert.equal(g.warehouse.plant('electronics').secondLeft,10);r.byId('jobBack').onclick();r.tick(180);g.persist();
   r=await boot(store,()=>.43,'?playtest=1',true);g=r.runtime;quiet();r.tick(450);assert.equal(g.warehouse.plant('electronics').products,1);

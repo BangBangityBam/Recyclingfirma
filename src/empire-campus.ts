@@ -1,3 +1,5 @@
+import {plantCycleIndicator} from './plant-cycle-art';
+import {residueContainer,recoveredSteelStack} from './plant-residue-art';
 import {parkTerminalArt} from './park-terminal-art';
 import {weighbridgeArt} from './weighbridge-art';
 import {rooflineNameplate,rooflinePlan} from './roofline-nameplate';
@@ -15,7 +17,7 @@ import * as T from 'three';
 import {goods} from './works';
 import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
-import {industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
+import {fixedInventoryDetail,industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
 import {rearWorkshopProps,workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
@@ -235,7 +237,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   parkMotion[m.recipe](0,0,false);
  }
  for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RESEARCH,'FORSCHUNG'],[PARK_STOCKROOM,'ZENTRALLAGER'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WRECK,'AUTOVERWERTUNG'],[PARK_WOOD,'HOLZVERWERTUNG'],...plantMaterials.map(m=>[PARK_PLANTS[m].panel,PLANTS[m].name.toUpperCase()] as const),[PARK_WORKSHOP,'FUHRPARK'],[PARK_SERVICE_PANEL,'SERVICE'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
-  parkTerminalArt(root,box,sign,o,label);
+  fixedInventoryDetail(parkTerminalArt(root,box,sign,o,label),webgl);
  }
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.
@@ -271,7 +273,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
   plasticMachineHardware(machine,box,m,m.index);
   const work=plasticCargo(machine,box,m.index);work.position.set(m.x-2.1,1.35,m.z);
-  const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);
+  const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);indicator.name='Betriebslinse · Kunststoff '+m.index;
   const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;
   let prior=-1;
   plasticAnim[m.index]=(progress,stock)=>{
@@ -285,12 +287,13 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  box(lift,wreck.x,.19,wreck.z,wreck.w,.38,wreck.d,0x42565c);
  for(const side of [-1,1]){box(lift,wreck.x+side*3.55,1.6,wreck.z,.28,3.2,2.8,0x687a7b);box(lift,wreck.x+side*3.55,3.3,wreck.z,.38,.32,2.8,0xc6a05f);}
  const liftHardware=wreckLiftHardware(lift,box,wreck);
- const vehicle=new T.Group();lift.add(vehicle);
+ const liftStatus=plantCycleIndicator(lift,box,wreck,'autoverwertung',{dx:3.55,y:2.75,faceZ:1.434,width:.25});
+ const vehicle=new T.Group();vehicle.name='Autoverwertung · tatsächliches Wrack';lift.add(vehicle);
  factoryModel(vehicle,'car-wreck-sedan',0,0,0,3.6,1.10,1.8,Math.PI/2,0x8e7255);
  const platform=box(lift,wreck.x,.45,wreck.z,2.8,.15,3.9,0xa9b5b0);
  parkWreckMotion=(queue,progress,active)=>{
   if(!root.visible)return;
-  const h=active?.45+1.35*Math.sin(progress*Math.PI):.45;
+  liftStatus.set(active);const h=active?.45+1.35*Math.sin(progress*Math.PI):.45;
   platform.position.y=h;liftHardware.pose(h);vehicle.visible=queue>0;vehicle.position.set(wreck.x,h+.08,wreck.z);
  };parkWreckMotion(0,0,false);
  // Separate demolition and board presses, straddling the real truck lane.
@@ -301,14 +304,15 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl);machineTrim(machine,box,m,'wood',m.index,webgl);
   for(const side of [-1,1])box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d);
   for(const dx of [-1.35,1.35])for(const side of [-1,1]){const post=box(machine,m.x+dx,2.13,m.z+side*(m.d/2-.16),.25,1.8,.26,0x8e7751);post.name='Portalstütze · Holz';}
-  box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);factoryModel(machine,m.index?'machine-fortified':'scanner-high',m.x-2.8,1.20,m.z-1.30,.75,1.88,.72,0,0x8e7751);
+  box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);
+  const status=plantCycleIndicator(machine,box,m,'holz '+m.index,{dx:1.31,y:3.42,faceZ:m.d/2-.006});factoryModel(machine,m.index?'machine-fortified':'scanner-high',m.x-2.8,1.20,m.z-1.30,.75,1.88,.72,0,0x8e7751);
   sortWoodHardware(machine,box,m,'wood',m.index,webgl);
   const head=box(machine,m.x,2.7,m.z,2.24,.44,m.d-.4,0x697e80);head.name='Bewegter Presskopf · Holz';
   const load=new T.Group();load.name='Bewegte Fracht · Holz';machine.add(load);
   if(m.index){for(let k=0;k<3;k++)box(load,0,.12+k*.12,0,1.7,.10,1.1,0xb99966);}
   else factoryModel(load,'furniture-sofa',0,0,0,1.65,1.10,1.1,0,0x916d4a);
   const modelHeight=new T.Box3().setFromObject(load).max.y;
-  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;load.visible=count>0||progress>=0;load.position.set(m.x+(progress>=0?progress*4.4-2.2:2.2),1.16,m.z);head.position.y=progress>=0?2.7-.85*Math.sin(Math.PI*progress):2.7;
+  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;status.set(progress>=0);load.visible=count>0||progress>=0;load.position.set(m.x+(progress>=0?progress*4.4-2.2:2.2),1.16,m.z);head.position.y=progress>=0?2.7-.85*Math.sin(Math.PI*progress):2.7;
    // The animated material is compressed against the actual underside of
    // the head, never drawn through it. Return to the authored shape at rest.
    load.scale.y=progress>=0?Math.min(1,Math.max(.12,(head.position.y-.22-load.position.y-.015)/Math.max(.01,modelHeight))):1;
@@ -327,7 +331,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    const a=new T.Group();rack.add(a);a.position.set(m.x-1.15+(j%2)*2.3,.35,m.z-1.85+Math.floor(j/2)*1.85);
    if(m.index)for(let k=0;k<4;k++)box(a,0,.065+k*.09,0,1.8,.075,1.35,0xc0a06f);
    else factoryModel(a,j%3===0?'furniture-chair':j%3===1?'furniture-sofa':'furniture-cabinet',0,0,0,1.8,1.08,1.2,0,0x876b53);
-   a.visible=false;models.push(a);
+   a.name='Fester Puffer · Holz '+m.index+' '+j;fixedInventoryDetail(a,webgl);a.visible=false;models.push(a);
   }
   stockModels[m.index]=models;
   sign(rack,m.index?'RECYCLINGPLATTEN':'SPERRGUTPUFFER',m.x,2.3,m.z+2.91,4.5,.38,0);
@@ -341,11 +345,14 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   const plant=PARK_PLANTS[material],c=PLANTS[material],motions:((p:number,count:number)=>void)[]=[],stocks:T.Group[][]=[];
   for(const m of plant.machines){
    const machine=new T.Group();root.add(machine);machine.name=c.name+' · '+(m.index?c.second:c.first);
-   box(machine,m.x,.48,m.z,m.w,.96,m.d-.17,0x46686b);
-   rollers(machine,m.x,1.13,m.z,7.9,m.d,10,.14,webgl);machineTrim(machine,box,m,material,m.index,webgl);
-   for(const side of [-1,1])box(machine,m.x,1.32,m.z+side*1.92,m.w,.42,.14,0x536d69);
+   const deck=box(machine,m.x,.48,m.z,m.w,.96,m.d-.17,0x46686b);
+   if(!webgl){deck.userData.conveyorDeckCuts={x:Array.from({length:9},(_,i)=>m.x+(i-4)*.79),z:[m.z-1,m.z,m.z+1]};}
+   rollers(machine,m.x,1.13,m.z,7.9,m.d,10,.14,webgl,true);machineTrim(machine,box,m,material,m.index,webgl);
+   const rollerCuts=Array.from({length:10},(_,i)=>{const x=m.x+(i-4.5)*.79;return [x-.24,x-.14,x+.14,x+.24];}).flat();
+   for(const side of [-1,1]){const rail=box(machine,m.x,1.32,m.z+side*1.92,m.w,.42,.14,0x536d69);rail.name='Förderband · Seitenführung';if(!webgl){rail.userData.architectureSurface=true;rail.userData.conveyorRailCuts=rollerCuts;}}
    for(const end of [-1,1])for(const side of [-1,1]){const post=box(machine,m.x+end*1.35,2.1,m.z+side*(m.d/2-.16),.24,1.8,.26,0x46746a);post.name='Portalstütze · '+material;}
    box(machine,m.x,3.1,m.z,3.2,.55,3.9,m.index?0xa67a48:0x497e70);
+   const status=plantCycleIndicator(machine,box,m,material+' '+m.index);
    // Existing CC0 components give each process a recognisable tool profile.
    // Fit within the 8×4×3.5 m envelope; leave the central ram/cargo path open.
    const attachment=material==='rubble'&&!m.index?'hopper-high-square':material==='glass'&&!m.index?'hopper-square':material==='electronics'?'scanner-high':material==='hazardous'?'machine-window-bar':material==='bio'?'pipe-large-bend':material==='tires'?'machine-connection-hole':'machine-fortified';
@@ -359,7 +366,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    const product=new T.Group();product.name='Bewegte Fracht · '+material;machine.add(product);
    materialSample(product,box,material,!!m.index,m.index?c.productColor:c.inputColor,.90);
    const productHeight=new T.Box3().setFromObject(product).max.y;
-   motions[m.index]=(p,count)=>{product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=material==='hazardous'?2.65:p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;
+   motions[m.index]=(p,count)=>{status.set(p>=0);product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=material==='hazardous'?2.65:p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;
     product.scale.y=p>=0&&material!=='hazardous'?Math.min(1,Math.max(.12,(head.position.y-.25-product.position.y-.015)/Math.max(.01,productHeight))):1;
    };
    motions[m.index](-1,0);sign(machine,m.index?c.secondSign:c.firstSign,m.x,3.1,m.z+1.975,3.12,.31,0);
@@ -375,22 +382,22 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
     for(const s of [-1,1])box(g,s*.83,.32,0,.14,.65,1.35,0x526b6b);
     box(g,0,.14,0,1.8,.27,1.35,0x526b6b);
     const sample=materialSample(g,box,material,!!rack.index,rack.index?c.productColor:c.inputColor,.92);sample.position.y+=.28;
-    g.visible=false;list.push(g);
+    g.name='Fester Materialpuffer · '+material+' '+rack.index+' '+j;fixedInventoryDetail(g,webgl);g.visible=false;list.push(g);
    }
    stocks[rack.index]=list;sign(r,rack.index?c.product.toUpperCase():c.input.toUpperCase(),rack.x,2.3,rack.z+2.91,4.5,.38,0);
   }
   const sealed:T.Group[]=[];
   if(plant.residue){const r=plant.residue;box(root,r.x,.16,r.z,r.w,.32,r.d,0x596365);box(root,r.x,1.2,r.z-r.d/2+.12,r.w,2,.2,0x49585a);
    for(const side of [-1,1])box(root,r.x+side*(r.w/2-.12),1.2,r.z,.2,2,r.d,0x49585a);
-   sign(root,material==='electronics'?'VERSIEGELTE RESTSTOFFE':material==='rubble'?'MINERALISCHE RESTSTOFFE':material==='bio'?'ORGANISCHE RESTMASSE':'TEXTIL- UND GUMMIRESTE',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
+   sign(root,material==='electronics'?'VERSIEGELTE RESTSTOFFE':material==='rubble'?'MINERALISCHE RESTSTOFFE':material==='bio'?'ORGANISCHE RESTMASSE':'TEXTIL- UND GUMMIRESTE',r.x,.16,r.z+r.d/2+.004,3.65,.26,0);
    for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.32,r.z+(Math.floor(i/2)-1)*1.07);
-    box(g,0,.45,0,1.26,.9,.92,0xb88a37);box(g,0,.94,0,1.32,.12,.98,0x5c6262);box(g,0,.5,.47,.66,.29,.02,0xe5ce79);g.visible=false;sealed.push(g);}
+    residueContainer(g,box,sign,material,webgl);fixedInventoryDetail(g,webgl);g.visible=false;sealed.push(g);}
   }
   const metalBins:T.Group[]=[];
   if(plant.metal){const r=plant.metal;box(root,r.x,.18,r.z,r.w,.36,r.d,0x52676e);box(root,r.x,1.2,r.z-r.d/2+.12,r.w,2,.2,0x46585e);
    for(const side of [-1,1])box(root,r.x+side*(r.w/2-.12),1.2,r.z,.2,2,r.d,0x46585e);
-   sign(root,'RÜCKGEWONNENER STAHL',r.x,2.12,r.z-r.d/2+.24,3.65,.28,0);
-   for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.36,r.z+(Math.floor(i/2)-1)*1.07);for(let k=0;k<4;k++)box(g,0,.13+k*.13,(k%2-.5)*.15,1.2,.12,.85,0x909b9e);g.visible=false;metalBins.push(g);}
+   sign(root,'RÜCKGEWONNENER STAHL',r.x,.18,r.z+r.d/2+.004,3.65,.26,0);
+   for(let i=0;i<6;i++){const g=new T.Group();root.add(g);g.position.set(r.x+(i%2-.5)*1.48,.36,r.z+(Math.floor(i/2)-1)*1.07);recoveredSteelStack(g,box,webgl);fixedInventoryDetail(g,webgl);g.visible=false;metalBins.push(g);}
   }
   let energyMeter:T.Mesh|undefined,energyLamp:T.Mesh|undefined;
   if(plant.energy){const r=plant.energy;
@@ -445,7 +452,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    else if(r.good===0){for(let k=0;k<4;k++)factoryModel(m,k%2?'cog-a':'piston-thin-round',(k%2-.5)*.73,.18,(Math.floor(k/2)-.5)*.62,.69,.40,.60,k*Math.PI/2,0x81939b);}
    else if(r.good===1){for(let j=0;j<6;j++)box(m,(j%2-.5)*.06,.224+j*.081,0,1.42,.073,1.06,j%2?0xd1c5a6:0xb7aa89);for(const x of [-.43,.43])box(m,x,.50,0,.045,.64,1.08,0x697875);}
    else for(let k=0;k<4;k++)factoryModel(m,'box-small',(k%2-.5)*.73,.18,(Math.floor(k/2)-.5)*.62,.66,.46,.57,0,0x528b81);
-   m.visible=false;models.push(m);}
+   m.name='Feste Lagerpalette · '+r.good+' '+i;fixedInventoryDetail(m,webgl);m.visible=false;models.push(m);}
   sign(rack,goods[r.good].toUpperCase(),r.x,2.43,r.z+r.d/2+.02,4.0,.35,0);rackModels[r.good]=models;
  }
  const visibleStock=Array(goods.length).fill(-1);parkStockMotion=(stock)=>{for(const r of PARK_STOCK_RACKS){const n=Math.min(6,Math.ceil((stock[r.good]??0)/2));if(visibleStock[r.good]===n)continue;visibleStock[r.good]=n;rackModels[r.good].forEach((m,i)=>m.visible=i<n);}};parkStockMotion([]);

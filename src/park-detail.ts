@@ -30,6 +30,16 @@ export function freezeFixedParkDetails(root:T.Object3D){
   o.traverse(part=>{part.matrixAutoUpdate=false;part.matrixWorldAutoUpdate=false;part.userData.fixedParkDetail=true;});
  });
 }
+// These inventory models have fixed locations; only their independent
+// stock-driven visibility changes. Canvas can reject their entire subtree
+// with a conservative sphere, without a distance cut or altered artwork.
+export function fixedInventoryDetail(g:T.Group,webgl:boolean){
+ if(webgl)return;
+ g.updateWorldMatrix(true,true);
+ g.userData.staticDetailSphere=new T.Box3().setFromObject(g,true).applyMatrix4(g.matrixWorld.clone().invert()).getBoundingSphere(new T.Sphere());
+ g.userData.staticDetailDistance=Infinity;
+ g.userData.fixedWorldDetail=true;g.userData.fixedInventoryDetail=true;
+}
 export type BuildingForm='office'|'research'|'fleet'|'logistics'|'production'|'residential'|'market'|'farm'|'workshop';
 type DetailPart=(dx:number,y:number,dz:number,w:number,h:number,d:number,c:number)=>void;
 // Flat industrial roofs follow the plan image's visible metal roof bays,
@@ -267,10 +277,10 @@ const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
 const rollerFallback=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});
 // Same contact and animation datum, now with explicit faceted profiles
 // in the near Canvas renderer as well as the WebGL instance batch.
-export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean){
+export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean,guardAligned=false){
  const length=d-.24,spacing=w/n,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
  if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
- else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
+ else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.userData.scaledRollerNormals=true;if(guardAligned){m.userData.architectureSurface=true;m.userData.conveyorRollerCuts=[z-1,z,z+1];}m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
 }
 // Distinct service-panel shapes echo the individual processes, not
 // just a recolour of one press. These are fixed low panels on the chassis:

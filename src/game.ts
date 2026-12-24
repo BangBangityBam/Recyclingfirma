@@ -59,7 +59,7 @@ import {Obstacles,BELT_CARGO} from './obstacles';
 import {LooseContacts} from './loose-contact';
 import type {MobileCrane} from './mobile-crane';
 import {buildCampus,workMotion,campusAmbient,dockControlArt} from './campus-art';
-import {buildCustomerWorld,CUSTOMER_FOOTPRINTS} from './customer-world';
+import {buildCustomerWorld,CUSTOMER_FOOTPRINTS,CUSTOMER_DECOR} from './customer-world';
 import {storageFootprints,compactStorageFootprints,buildCompactStorage} from './campus-storage';
 import {dockStatus} from './dock-status';
 import {terminal,selection,meter} from './terminal';
@@ -643,6 +643,21 @@ const mini=new SortMini(box,(cash,won)=>{
 const lineArt=buildCampus([yardScene,depotScene,industryScene],phys,fullHall);
 const customersWorld=new T.Group();industryScene.add(customersWorld);buildCustomerWorld(customersWorld,box,solid,fullHall);
 const empireCampusArt=new T.Group();industryScene.add(empireCampusArt);buildEmpireCampus(empireCampusArt,box,solid,fixedNameplate,fullHall);
+// Restore real saved plant cycles and stock before the very first rendered frame.
+function syncParkPlantVisuals(){for(const m of plantMaterials){const s=warehouse.plant(m),c=PLANTS[m];parkPlantMotion[m]?.(s.queue,s.firstLeft?1-s.firstLeft/c.firstSeconds:-1,s.raw,s.secondLeft?1-s.secondLeft/c.secondSeconds:-1,s.products,warehouse.residueHeld(m),warehouse.metalHeld(m),warehouse.energyHeld(m),!!s.energyJob);}}
+// Stock and operating animations have their own saved timers. Showing the
+// park must not advance them or display the default empty/idle scene.
+function syncParkSavedVisuals(){
+ syncParkPlantVisuals();
+ parkWreckMotion?.(warehouse.dismantling,warehouse.dismantleLeft>0?1-warehouse.dismantleLeft/dismantleSeconds:0,warehouse.dismantleLeft>0);
+ parkWoodMotion?.(warehouse.woodQueue,warehouse.woodLeft>0?1-warehouse.woodLeft/woodDismantleSeconds:-1,warehouse.woodRaw,warehouse.boardLeft>0?1-warehouse.boardLeft/woodBoardSeconds:-1,warehouse.woodBoards);
+ parkPlasticMotion?.(parkPlastic.remaining('granulate')>0?1-parkPlastic.remaining('granulate')/PLASTIC_PROCESS.granulate.seconds:-1,parkPlastic.remaining('mold')>0?1-parkPlastic.remaining('mold')/PLASTIC_PROCESS.mold.seconds:-1,parkPlastic.granulate,parkPlastic.crates);
+ parkStockMotion?.(stockroom.stock);
+ const r=warehouse.research;parkResearchMotion?.(r.owned,r.active?.id??-1,r.active?1-r.active.left/RESEARCH[r.active.id].seconds:0);
+ const c=warehouse.cycle;parkSortMotion?.(warehouse.sortingUsed,c?1-c.remaining/sortingSeconds(c.amount):0,!!c);
+ for(let i=0;i<parkMotion.length;i++)parkMotion[i]?.(works.left[i]?1-works.left[i]/recipes[i].seconds:0,works.stock[3+i],works.left[i]>0);
+}
+if(save.industry)syncParkSavedVisuals();
 if(!fullHall){freezeFixedParkDetails(customersWorld);freezeFixedParkDetails(empireCampusArt);}
 // Reserved working van berth, separate from the manual receiving bay.
 for(const side of [-1,1]){box(empireCampusArt,SHUTTLE_BERTH.x+side*2.6,.016,SHUTTLE_BERTH.z,.10,.018,2.7,0xf2d475);box(empireCampusArt,SHUTTLE_BERTH.x,.016,SHUTTLE_BERTH.z+side*1.35,5.2,.018,.10,0xf2d475);}
@@ -1272,13 +1287,14 @@ for(const site of CUSTOMER_SITES){
 }
 fixedNameplate(bulkPad,'SPERRGUT',bulkSite.receiving.x,productionLayout.bulk?.022:.005,bulkSite.receiving.z,1.24,.35,0,true);
 const obstacles=new Obstacles(phys);
+const outdoorDecorBodies=[...PARK_SERVICE_PROPS,...CUSTOMER_DECOR];
 function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
  for(const f of HALL_SERVICE_FIXTURES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
  for(const f of floorDecor)add(f.x,f.z,f.w,f.d,f.h);
  for(const f of WEST_SERVICES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
- if(save.industry){for(const f of PARK_ROOF_SIGN_BODIES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_SERVICE_PROPS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
+ if(save.industry){for(const f of PARK_ROOF_SIGN_BODIES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...outdoorDecorBodies,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
  for(const f of yardCorners)if(save[f.sector.key])add(f.x,f.z,f.w,f.d,f.h);
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
@@ -2328,11 +2344,11 @@ function safeCabExit(x:number,z:number){
  // a saved player, tablet or loose piece could occupy their interior.
  // Recover only poses that overlap one of the newly installed bodies.
 function parkServiceConflict(x:number,z:number,padX:number,padZ=padX,low=0,high=1.78){
- return !!save.industry&&PARK_SERVICE_PROPS.some(p=>low<p.h&&high>0&&Math.abs(x-p.x)<p.w/2+padX&&Math.abs(z-p.z)<p.d/2+padZ);
+ return !!save.industry&&outdoorDecorBodies.some(p=>low<p.h&&high>0&&Math.abs(x-p.x)<p.w/2+padX&&Math.abs(z-p.z)<p.d/2+padZ);
 }
 function parkServiceEscape(x:number,z:number,pad:number,valid:(x:number,z:number)=>boolean){
  const candidates:{x:number;z:number}[]=[];
- for(const p of PARK_SERVICE_PROPS)if(Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad){
+ for(const p of outdoorDecorBodies)if(Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad){
   for(const side of [-1,1])for(const extra of [.08,.35,.75,1.3,2]){
    candidates.push({x:p.x+side*(p.w/2+pad+extra),z},{x,z:p.z+side*(p.d/2+pad+extra)});
   }
@@ -5691,7 +5707,9 @@ function renderWorld(view:T.PerspectiveCamera){
  const far=sectorAt(view.position.x,view.position.z)?80:69;
  // The large master-plan section is not traversed by the renderer from
  // the starting hall; terrain and old customer routes remain independent.
- empireCampusArt.visible=!!save.industry&&view.position.x>145&&view.position.x<850&&view.position.z<80;
+ const showPark=!!save.industry&&view.position.x>145&&view.position.x<850&&view.position.z<80,wasParkVisible=empireCampusArt.visible;
+ empireCampusArt.visible=showPark;
+ if(showPark&&!wasParkVisible)syncParkSavedVisuals();
  parkedVehicleParent.visible=empireCampusArt.visible;
  if(view.far!==far){view.far=far;view.updateProjectionMatrix();}
  bulkPile.cull(view);
@@ -5754,7 +5772,7 @@ function frame(t:number){
    const researchBefore=warehouse.research.owned,plantsChanged=warehouse.tickPlants(clockDt),energyIncome=warehouse.claimEnergy('bio');if(plantsChanged||energyIncome){if(energyIncome)save.cash+=energyIncome;msg(energyIncome?'Biogas eingespeist · +'+money(energyIncome):researchBefore!==warehouse.research.owned?'Forschung abgeschlossen · Automatik verfügbar.':'Recyclingcharge fertig.');persist();}
    parkStockMotion?.(stockroom.stock);
    const rs=warehouse.research;parkResearchMotion?.(rs.owned,rs.active?.id??-1,rs.active?1-rs.active.left/RESEARCH[rs.active.id].seconds:0);
-   for(const m of plantMaterials){const s=warehouse.plant(m),c=PLANTS[m];parkPlantMotion[m]?.(s.queue,s.firstLeft?1-s.firstLeft/c.firstSeconds:-1,s.raw,s.secondLeft?1-s.secondLeft/c.secondSeconds:-1,s.products,warehouse.residueHeld(m),warehouse.metalHeld(m),warehouse.energyHeld(m),!!s.energyJob);}
+   syncParkPlantVisuals();
    if(warehouse.tickWood(clockDt,works)){msg('Holzverwertung · Charge fertig.');persist();}
    parkWoodMotion?.(warehouse.woodQueue,warehouse.woodLeft>0?1-warehouse.woodLeft/woodDismantleSeconds:-1,warehouse.woodRaw,warehouse.boardLeft>0?1-warehouse.boardLeft/woodBoardSeconds:-1,warehouse.woodBoards);
    if(parkPlastic.tick(clockDt)){msg('Kunststoffcharge fertig.');persist();}

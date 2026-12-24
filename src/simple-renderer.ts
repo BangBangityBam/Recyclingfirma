@@ -197,18 +197,23 @@ export class SimpleRenderer {
    // One broad rear-wall polygon cannot be depth-sorted against a tiny
    // surface-mounted fitting at a distant end. Slice only tagged park
    // rear faces, in world X, with no extra meshes or WebGL draw calls.
-   const rearCuts=obj.userData.parkRearCuts as number[]|undefined;
-   const rearBands=(shape:T.Vector3[],normal:T.Vector3)=>{
-    if(!rearCuts)return undefined;
-    const wn=normal.clone().transformDirection(camera.matrixWorld);if(wn.z>-.95)return undefined;
-    const m=camera.matrixWorld.elements,wx=(v:T.Vector3)=>m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12];
-    const xs=shape.map(wx),lo=Math.min(...xs),hi=Math.max(...xs);
-    if(hi-lo<=.02)return undefined;
-    const limits=[lo,...rearCuts.filter((x:number)=>x>lo+1e-5&&x<hi-1e-5),hi];if(limits.length<3)return undefined;
-    const split=(poly:T.Vector3[],limit:number,greater:boolean)=>{
-     const out:T.Vector3[]=[];for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],a=wx(u)-limit,b=wx(v)-limit,inside=greater?a>=-1e-8:a<=1e-8,next=greater?b>=-1e-8:b<=1e-8;if(inside)out.push(u);if(inside!==next)out.push(u.clone().lerp(v,a/(a-b)));}return out;
+   const railCuts=obj.userData.conveyorRailCuts as number[]|undefined,rearCuts=(railCuts??obj.userData.parkRearCuts) as number[]|undefined;
+   const deckCuts=obj.userData.conveyorDeckCuts as {x:number[];z:number[]}|undefined,rollerCuts=obj.userData.conveyorRollerCuts as number[]|undefined;
+   const slicedSurface=(shape:T.Vector3[],normal:T.Vector3)=>{
+    if(!rearCuts&&!deckCuts&&!rollerCuts)return undefined;
+    const wn=normal.clone().transformDirection(camera.matrixWorld),m=camera.matrixWorld.elements;
+    const cut=(polys:T.Vector3[][],cuts:number[],axis:0|2)=>{
+     const at=(v:T.Vector3)=>m[axis]*v.x+m[axis+4]*v.y+m[axis+8]*v.z+m[axis+12],out:T.Vector3[][]=[];
+     const split=(poly:T.Vector3[],limit:number,greater:boolean)=>{
+      const result:T.Vector3[]=[];for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],a=at(u)-limit,b=at(v)-limit,inside=greater?a>=-1e-8:a<=1e-8,next=greater?b>=-1e-8:b<=1e-8;if(inside)result.push(u);if(inside!==next)result.push(u.clone().lerp(v,a/(a-b)));}return result;
+     };
+     for(const poly of polys){const xs=poly.map(at),lo=Math.min(...xs),hi=Math.max(...xs);if(hi-lo<=.02){out.push(poly);continue;}const limits=[lo,...cuts.filter(x=>x>lo+1e-5&&x<hi-1e-5),hi];if(limits.length<3){out.push(poly);continue;}for(let i=0;i<limits.length-1;i++){const q=split(split(poly,limits[i],true),limits[i+1],false);if(q.length>=3)out.push(q);}}
+     return out;
     };
-    const bands:T.Vector3[][]=[];for(let i=0;i<limits.length-1;i++){const q=split(split(shape,limits[i],true),limits[i+1],false);if(q.length>=3)bands.push(q);}return bands;
+    if(rollerCuts&&wn.y>.20){const out=cut([shape],rollerCuts,2);return out.length>1?out:undefined;}
+    if(deckCuts&&wn.y>.95){const out=cut(cut([shape],deckCuts.x,0),deckCuts.z,2);return out.length>1?out:undefined;}
+    if(!rearCuts||(railCuts?Math.abs(wn.z)<.95:wn.z>-.95))return undefined;
+    const out=cut([shape],rearCuts,0);return out.length>1?out:undefined;
    };
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
     if(tankDepth)return tankOrder(points);
@@ -288,12 +293,16 @@ export class SimpleRenderer {
     // when another surface is nearly parallel to the view direction.
     const verts=box.getAttribute('position'),colors=box.getAttribute('color'),normals=box.getAttribute('normal');
     const projected=this.projectVertices(obj,verts,model);
+    // Rollers have a highly non-uniform axial scale. Their chamfer
+    // normals require inverse-transpose, not a transformed direction;
+    // otherwise the painter culls legitimately visible curved facets.
+    const normalMatrix=obj.userData.scaledRollerNormals?new T.Matrix3().getNormalMatrix(model):undefined;
     for(let i=0;i<verts.count;i+=4){
      const shape=[projected[i],projected[i+1],projected[i+2],projected[i+3]];
-     const ni=new T.Vector3().fromBufferAttribute(normals,i).transformDirection(model);
+     const ni=new T.Vector3().fromBufferAttribute(normals,i);if(normalMatrix)ni.applyNormalMatrix(normalMatrix);else ni.transformDirection(model);
      if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
-     const slices=rearCuts?rearBands(shape,ni):undefined;
+     const slices=rearCuts||deckCuts||rollerCuts?slicedSurface(shape,ni):undefined;
      if(slices){
       const whole=clip(shape);if(whole.length<3)continue;
       const shade=.66+.29*Math.max(0,ni.dot(light));
@@ -355,7 +364,7 @@ export class SimpleRenderer {
     const shape=sides[k].map(i=>cv[i]), origin=shape[0];
     const normal=shape[1].clone().sub(origin).cross(shape[2].clone().sub(origin));
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
-    const slices=rearCuts?rearBands(shape,normal):undefined;
+    const slices=rearCuts||deckCuts?slicedSurface(shape,normal):undefined;
     if(slices){
      const whole=clip(shape);if(whole.length<3)continue;
      const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(facadeDepth(whole,normal))).getStyle();

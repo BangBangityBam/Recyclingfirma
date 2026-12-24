@@ -8,6 +8,7 @@ import {TERRAIN} from './landscape';
 import {safeVergeTree,addVergeTrees,type VergeTree} from './tree-art';
 import {industrialFacade,pitchedRoof,details,type BuildingForm} from './park-detail';
 import {customerLotSurface} from './customer-lot-art';
+import {customerDecorPlan,customerServiceArt} from './customer-service-art';
 export type CustomerSiteId='residential'|'supermarket'|'construction'|'workshop'|'logistics'|'satellite'|'farm'|'tradepark';
 import {FACTORY_EXIT,CUSTOMER_RING,DRIVER_BERTH,DRIVER_BERTH_2} from './customer-network';
 export {FACTORY_EXIT,CUSTOMER_RING} from './customer-network';
@@ -65,6 +66,7 @@ const roadRects:Rect[]=[
 const lots=CUSTOMER_SITES.map(s=>s.lot);
 const surfaces=[...roadRects,...lots,ROAD_DEPOT_LOT,DRIVER_DEPOT_LOT,DRIVER_DEPOT_2_LOT];
 export const CUSTOMER_FOOTPRINTS=CUSTOMER_SITES.flatMap(s=>s.buildings);
+export const CUSTOMER_DECOR=customerDecorPlan(CUSTOMER_SITES);
 // Place signs beyond the main and crossing road envelopes. The entire
 // board (not merely its post) stays at least 0.35 m from the lane.
 export const CUSTOMER_ROAD_SIGNS=[
@@ -78,7 +80,7 @@ export const CUSTOMER_SIGN_POSTS=CUSTOMER_ROAD_SIGNS.filter(s=>s.base===0).map(s
 // Only boards whose posts stand on traversable pavement are reachable.
 // They have actual elevated depth, not an invisible floor-to-top wall.
 export const CUSTOMER_SIGN_BOARDS=CUSTOMER_ROAD_SIGNS.filter(s=>s.base===0).map(s=>({x:s.x,z:s.z,w:Math.abs(Math.cos(s.yaw))*s.w+Math.abs(Math.sin(s.yaw))*.096,d:Math.abs(Math.sin(s.yaw))*s.w+Math.abs(Math.cos(s.yaw))*.096,h:s.h,bottom:s.y-s.h/2}));
-const obstacles=[...CUSTOMER_FOOTPRINTS,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS];
+const obstacles=[...CUSTOMER_FOOTPRINTS,...CUSTOMER_DECOR,ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS];
 function contains(r:Rect,x:number,z:number){return x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d;}
 export function customerSiteAt(x:number,z:number){return CUSTOMER_SITES.find(s=>contains(s.lot,x,z));}
 function onSurface(x:number,z:number){
@@ -143,6 +145,7 @@ export function buildCustomerWorld(root:T.Group,box:Box,solid?:Solid,webgl=false
    if(gable)pitchedRoof(root,b,eave,form==='residential'?0x985e48:0x7e6b50);
   }
   customerLotSurface(root,site,webgl);
+  const decor=CUSTOMER_DECOR.find(d=>d.kind===site.id);if(decor)customerServiceArt(root,box,decor,webgl);
  }
  // Mark the outside road vehicle staging/return depot on its own floor.
  // No stored road vehicle occupies an original industrial traffic lane.
