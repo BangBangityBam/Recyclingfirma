@@ -512,3 +512,13 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
  body.touch #siteMap{right:auto;left:calc(44vw + 14px);width:clamp(44px,calc(44vh - 75px),68px)}
  body.touch:has(#playtestQALaunch:not([hidden])) #siteMap,body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap,body.touch #siteMap{top:calc(50% + 10px)}
 }
+
+/* The crane crosshair follows the projected hook rather than screen center.
+   In compact landscape, reserve the low left gap beside the joystick for
+   the map only while the crane is occupied, keeping the work area clear. */
+@media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+ body.touch:has(#vehicleCamera:not([hidden])):has(#keys[hidden]) #siteMap{
+  left:calc(max(14px,env(safe-area-inset-left)) + clamp(76px,17vw,106px) + 10px);
+  right:auto;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
+ }
+}
