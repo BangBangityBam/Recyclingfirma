@@ -100,7 +100,11 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
   for(const side of [-1,1]){
    p(0,.35,side*(d/2-.22),w-.10,.70,.44,palette.concrete);
    p(0,h-.40,side*(d/2-.20),w,.26,.40,palette.dark);
-   for(const dx of [-w*.46,-w*.25,w*.25,w*.46])p(dx,h*.49,side*(d/2-.23),.38,h-.92,.46,palette.rail);
+   // Keep load-bearing pilasters between, never across, the roll-up
+   // doors. The previous outer columns were on the middle of two doors.
+   const industrialFront=side===front&&!office&&!retail;
+   const piers=industrialFront?(w>20?[-w*.46,-w*.375,-w*.125,w*.125,w*.375,w*.46]:[-w*.43,w*.43]):[-w*.46,-w*.25,w*.25,w*.46];
+   for(const dx of piers)p(dx,h*.49,side*(d/2-.23),.38,h-.92,.46,palette.rail);
    p(side*(w/2-.13),.35,0,.26,.70,d-.12,palette.concrete);
    p(side*(w/2-.13),h-.40,0,.26,.26,d,palette.dark);
   }
@@ -177,8 +181,8 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
     const gx=(k-count/2)*cell;
     if(Math.abs(gx)>w/2-1.2)continue;
     f(gx,h*.51,.34,h*.78,0x52666e,1);
-    f(gx,1.35,.72,1.46,0x435c65,2);
-    for(let j=0;j<5;j++)f(gx,.88+j*.185,.58,.072,palette.steel,3);
+    f(gx+.69,1.35,.72,1.46,0x435c65,2);
+    for(let j=0;j<5;j++)f(gx+.69,.88+j*.185,.58,.072,palette.steel,3);
    }
    if(h>5.0){for(let k=-2;k<=2;k++){const dx=k*w*.16;f(dx,h*.72,w*.13,.95,palette.dark,1);f(dx,h*.72,w*.13-.15,.72,palette.glass,2);f(dx,h*.72,.06,.72,palette.rail,3);}}
    // Loading doors and coloured fascia show the separate use of each hall.

@@ -16,6 +16,7 @@ for(const form of ['fleet','logistics','production']){
  renderer.render(scene,cam);
  const at=(x,y,z)=>{const p=new T.Vector3(x,y,z).project(cam);const screen=[500+p.x*500,350-p.y*350];return renderer.domElement.ctx.polys.filter(q=>within(screen,q.points)).at(-1)?.paint;};
  const door=at(dims.x,1.18,dims.z+12),wall=at(dims.x+4.1,1.18,dims.z+12);
+ for(const dx of [-10,10])assert.equal(at(dims.x+dx,1.18,dims.z+12),door,form+' structural pillar crosses outside shutter');
  assert(door&&wall&&door!==wall,form+' roll-up door must be painted in front of wall at downward camera pitch (door '+door+' wall '+wall+')');
 }
 const b={x:300,z:-310,w:16,d:16};
