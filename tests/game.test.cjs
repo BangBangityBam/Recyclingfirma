@@ -4511,10 +4511,20 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const walk=grabRun.runtime;
  walk.save.collectorOn=0;walk.save.helperTask=0;
  // Approach the real conveyor intake, not the removed decorative scanner.
- for(const [x,z,front] of [[4.56,-7.1,-8.04],[-4.3,-3.8,-5.1],[0,-3.75,-4.85],[8.15,6.35,5.30],[19.43,8.7,6.86],[70.75,5.6,4.57]]){
+ // New playtest profiles use the expanded production layout; aim at the
+ // actual active fiber machine, not its removed historical coordinates.
+ const fiber=walk.cSite.fiber;
+ for(const [x,z,front] of [[4.56,-7.1,-8.04],[-4.3,-3.8,-5.1],[0,-3.75,-4.85],[8.15,6.35,5.30],[19.43,8.7,6.86],[fiber.x,fiber.z+2.06,fiber.z+1.06]]){
   walk.pos.set(x,0,z);walk.aim(0,0);applyDrive(grabRun,'KeyW',42);
   assert(walk.pos.z>front-.05&&walk.pos.z<front+.25,'blocked at '+[x,z,walk.pos.z]);
  }
+ // A pre-migration save can still choose the legacy position; retain that
+ // identical collision guarantee on the supported older layout too.
+ const oldIndustry=await boot(new Map([['recyclinghalle-playtest-01',JSON.stringify({productionLayout:{depot:false,bulk:false,industry:false},rampLayout:Array(9).fill(false)})]]),()=>.43,'?playtest=1');
+ const oldWalk=oldIndustry.runtime,oldFiber=oldWalk.cSite.fiber;
+ assert.equal(oldFiber.x,70.75);oldWalk.save.collectorOn=0;oldWalk.save.helperTask=0;
+ oldWalk.pos.set(oldFiber.x,0,oldFiber.z+2.06);oldWalk.aim(0,0);applyDrive(oldIndustry,'KeyW',42);
+ assert(oldWalk.pos.z>oldFiber.z+1.01&&oldWalk.pos.z<oldFiber.z+1.31,'legacy fiber clearance '+oldWalk.pos.z);
  walk.pos.set(5.42,0,-10.68);walk.save.collectorOn=1;grabRun.tick(12);
  assert(walk.collector.point.distanceTo(walk.pos)>=1);
  const fromDock=walk.collector.point.clone();
