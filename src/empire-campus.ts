@@ -1,3 +1,4 @@
+import {weighbridgeArt} from './weighbridge-art';
 import {rooflineNameplate,rooflinePlan} from './roofline-nameplate';
 import {roundedFallback,hydraulicCylinder} from './round-motion';
 import {stableBoxBatch} from './stable-box-faces';
@@ -511,6 +512,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  sign(root,'FAHRZEUGWECHSEL',pad.x,.037,pad.z+5,10,1.4,0,true);
  const d=PARK_DROP;
  paintBay(root,box,d,0x45595e,0xe7c87c,webgl);
+ weighbridgeArt(root,box,d,webgl);
  sign(root,'WAAGE / ANLIEFERUNG',d.x,.037,d.z+5,10,1.4,0,true);
  // Street portal: signs face approaching drivers, with supports outside
  // the paved access lane. Paint remains the only thing on the asphalt.

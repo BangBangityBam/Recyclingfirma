@@ -19,5 +19,9 @@ export function rooflineNameplate(parent:T.Object3D,box:Box,p:RooflineNameplate,
   const canvas=webgl?source:document.createElement('canvas');if(!webgl){canvas.width=b-a;canvas.height=H;canvas.getContext('2d')!.drawImage(source,a,0,b-a,H,0,0,b-a,H);}
   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;const face=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:tex}));face.name='Schild · Schriftfeld '+(i+1);face.position.set(dx,center,.096);face.scale.set(w,height,1);face.userData.display=canvas;group.add(face);faces.push(face);
  }
+ // Fixed sign bays are rigid. Reject the entire sign before visiting
+ // its panels and legs on the software path; retain conservative full
+ // drawable-distance coverage and the exact same world transforms.
+ if(!webgl){group.updateWorldMatrix(true,true);group.userData.staticDetailSphere=new T.Box3().setFromObject(group,true).applyMatrix4(group.matrixWorld.clone().invert()).getBoundingSphere(new T.Sphere());group.userData.staticDetailDistance=85;group.userData.fixedWorldDetail=true;}
  return {group,faces};
 }

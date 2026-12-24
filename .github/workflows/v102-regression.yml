@@ -49,6 +49,8 @@ jobs:
           node tests/stockyard-render.test.cjs
           node tests/art-camera-sweep.test.cjs
           node tests/ground-paint-projection.test.cjs
+          node tests/weighbridge-art.test.cjs
+          node tests/park-receipt-transfer-game.test.cjs
           node tests/render-vertex-cache.test.cjs
           node tests/workshop-geometry.test.cjs
           node tests/game.test.cjs --performance-panel

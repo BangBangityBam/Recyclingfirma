@@ -5,9 +5,10 @@ import type {Shift} from './shift-store';
 type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type FloorProp={kind:'spares'|'bins'|'workbench'|'cases';x:number;z:number;w:number;d:number;h:number};
 const cube=/* @__PURE__ */new T.BoxGeometry(1,1,1);
-const planned:readonly FloorProp[]=[{kind:'spares',x:-31.4,z:-22.2,w:2.55,d:1.08,h:2.05},{kind:'bins',x:7.4,z:22,w:2.35,d:1.22,h:1.18},
- {kind:'workbench',x:-20.2,z:-22.65,w:3.10,d:1.20,h:1.35},
- {kind:'cases',x:-14.8,z:22.45,w:3.00,d:1.16,h:1.22}];
+const planned:readonly FloorProp[]=[{kind:'spares',x:-31.4,z:-22.2,w:2.55,d:1.08,h:2.05},{kind:'bins',x:3.2,z:22,w:2.35,d:1.22,h:1.18},
+ // Keep the previously-published service-panel approach points free.
+ {kind:'workbench',x:-17.3,z:-22.65,w:3.10,d:1.20,h:1.35},
+ {kind:'cases',x:-10.5,z:22.45,w:3.00,d:1.16,h:1.22}];
 // Existing saved furniture, loose material, player and crafted structures
 // take priority. If one corner is occupied on reload, omit only its new
 // decoration; never move/delete the user's inventory or conveyor layout.
