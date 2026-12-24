@@ -1709,7 +1709,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.98';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.99';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary
@@ -2193,15 +2193,44 @@ function canLift(target:HandTarget|null){
  const spec=types[target.kind];return spec.mass<=2&&spec.vol<=(held.length?1:2);
 }
 const inHandRange=()=>{const hit=aimHand();return canLift(hit)?hit?.scrap:null;};
+// A magnet cannot acquire material through a real wall or machine. In
+// particular, after an obstructed part is released, its short cooldown
+// must not create a repeating invisible tether across the same barrier.
+// Only fixed/kinematic collision bodies block; other loose scrap may be
+// acquired together. Limit the ray to competitive cone candidates.
+const magnetRayFrom=new P.Vec3(),magnetRayTo=new P.Vec3();
+function magnetLineClear(x:number,y:number,z:number){
+ const at=camera.position,d=Math.hypot(x-at.x,y-at.y,z-at.z);
+ if(d<.12)return true;
+ magnetRayFrom.set(at.x,at.y,at.z);magnetRayTo.set(x,y,z);
+ let clear=true;
+ phys.raycastAll(magnetRayFrom,magnetRayTo,{skipBackfaces:true,checkCollisionResponse:true},hit=>{
+  const body=hit.body;
+  if(body&&(body.type===P.Body.STATIC||body.type===P.Body.KINEMATIC)&&hit.distance>.035&&hit.distance<d-.08){clear=false;hit.abort();}
+ });
+ return clear;
+}
 function grabPile(hand:boolean,range:number,cone:number,maxMass=Infinity,maxVolume=Infinity){
  if(!hand&&items.reduce((n,s)=>n+(!s.gone?1:0),0)>=MAX_LIVE_STOCK-1)return null;
- return bulkPile.pick(camera.position,forward(),range,1-cone,hand,maxMass,maxVolume);
+ const piece=bulkPile.pick(camera.position,forward(),range,1-cone,hand,maxMass,maxVolume);
+ return piece&&!hand&&!magnetLineClear(piece.x,piece.y,piece.z)?null:piece;
 }
 function takePile(p:PilePick|null){
  if(!p||liveStock()>=(chutePending?STREAM_LIMIT:MAX_LIVE_STOCK)||!bulkPile.take(p))return null;
  const s=spawn(p.kind,p.x,p.z,p.y);s.body.quaternion.copy(p.rotation as any);s.mesh.quaternion.copy(p.rotation);return s;
 }
 const magnetReleasedAt=new WeakMap<Scrap,number>();
+type BlockedMagnetRay={until:number;ax:number;ay:number;az:number;bx:number;by:number;bz:number};
+const blockedMagnetRays=new WeakMap<Scrap,BlockedMagnetRay>();
+function magnetCandidateClear(s:Scrap){
+ const a=camera.position,b=s.body.position,old=blockedMagnetRays.get(s);
+ // A large stationary pile behind a wall should not fire dozens of
+ // identical physics rays every frame. Movement invalidates immediately,
+ // and doors/moving equipment get rechecked after a short 100 ms interval.
+ if(old&&now<old.until&&(a.x-old.ax)**2+(a.y-old.ay)**2+(a.z-old.az)**2<.08**2&&(b.x-old.bx)**2+(b.y-old.by)**2+(b.z-old.bz)**2<.08**2)return false;
+ if(magnetLineClear(b.x,b.y,b.z)){blockedMagnetRays.delete(s);return true;}
+ blockedMagnetRays.set(s,{until:now+.10,ax:a.x,ay:a.y,az:a.z,bx:b.x,by:b.y,bz:b.z});return false;
+}
 function choose(range:number,cone:number,hand:boolean,maxMass=Infinity,maxVolume=Infinity){
  const aim=forward();let best=Infinity,target:Scrap|null=null;
  for(const s of items){
@@ -2210,7 +2239,7 @@ function choose(range:number,cone:number,hand:boolean,maxMass=Infinity,maxVolume
   const dot=off.normalize().dot(aim);
   if(d>range||dot<1-cone)continue;
   const rank=d+(1-dot)*11;
-  if(rank<best){target=s;best=rank;}
+  if(rank<best&&(hand||magnetCandidateClear(s))){target=s;best=rank;}
  }
  return target;
 }
