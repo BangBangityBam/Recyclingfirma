@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -54,5 +55,28 @@ with sync_playwright() as pw:
     assert 'SwiftShader' in text and 'WebGL' in text,text
     print('WebGL diagnostic (software, no hardware claims):',text,flush=True)
     assert not errors,errors
+    page.close()
+
+    # A4 at the actual pedestrian eye height; load only a synthetic saved
+    # position so rendering the new heap never touches owner progression.
+    stock=chromium.new_page(viewport={'width':1024,'height':768})
+    stock.route('https://fixture.test/**',serve)
+    stock_errors=[];stock.on('pageerror',lambda e:stock_errors.append(str(e)))
+    seed=dict(cash=50,productionLayout=dict(depot=True,bulk=True,industry=True),rampLayout=[True]*9,
+              shift=dict(v=1,items=[],player=[72.8,-21.2,0],cart=[6.25,4.1,0],utility=[40,27,0]))
+    stock.add_init_script(script='localStorage.setItem("recyclinghalle-playtest-01",'+repr(json.dumps(seed))+');')
+    stock.goto('https://fixture.test/?playtest=1',wait_until='domcontentloaded',timeout=120000)
+    stock.locator('#start').click(timeout=120000)
+    stock.locator('#overlay').wait_for(state='hidden',timeout=120000)
+    stock.locator('#siteMap').wait_for(state='visible',timeout=120000)
+    assert 'A' in stock.locator('#district').inner_text()
+    assert stock.evaluate("()=>{const gl=document.querySelector('#view canvas')?.getContext('webgl2');return !!gl&&!gl.isContextLost()}")
+    view=stock.screenshot(timeout=120000);assert hashlib.sha256(view).digest() not in (hashlib.sha256(hall).digest(),hashlib.sha256(district).digest())
+    stock.keyboard.press('F3');stock_diag=stock.get_by_label('Playtest Leistungsdiagnose')
+    stock_diag.wait_for(state='visible',timeout=120000)
+    expect(stock_diag).to_contain_text('GPU:',timeout=120000)
+    expect(stock_diag).to_contain_text(re.compile(r'FPS aktuell / Ø / 1% low: [0-9]'),timeout=120000)
+    print('A4 stockyard real renderer (software measurements only):',stock_diag.inner_text(),flush=True)
+    assert not stock_errors,stock_errors
     chromium.close()
-print('PASS actual WebGL startup, hall, district teleport, minimap and diagnostics')
+print('PASS actual WebGL startup, hall, district teleport, minimap, diagnostics and seeded A4 stockyard')

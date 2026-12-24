@@ -9,6 +9,7 @@ on:
       - 'tests/responsive-ui.py'
       - 'qa/dynamic-responsive.py'
       - 'qa/customer-hud-responsive.py'
+      - 'qa/road-map-responsive.py'
       - '.github/workflows/v102-responsive-qa.yml'
   workflow_dispatch:
 permissions:
@@ -43,3 +44,7 @@ jobs:
         env:
           PLAYWRIGHT_USE_MANAGED: '1'
         run: python qa/customer-hud-responsive.py
+      - name: Test road-fleet camera and district minimap
+        env:
+          PLAYWRIGHT_USE_MANAGED: '1'
+        run: python qa/road-map-responsive.py

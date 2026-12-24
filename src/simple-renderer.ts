@@ -130,6 +130,24 @@ export class SimpleRenderer {
    // datum. Their actual world-space depth then decides the layer, as in
    // WebGL, so wall paint cannot cover shutter bays when looking down.
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
+    // In A4, the large outer wall's average polygon depth can be
+    // farther than some of the small heap triangles although the wall
+    // really occludes them. Keep only this rigid stockyard's surfaces in
+    // one local depth band: floor/far lip, contents, visible outer walls.
+    const yard=obj.userData.stockyardDepth??obj.parent?.userData.stockyardDepth;
+    if(yard){
+     const anchor=-new T.Vector3(yard.x,2.56,yard.z).applyMatrix4(camera.matrixWorldInverse).z;
+     const detail=T.MathUtils.clamp((distance(points)-anchor)*.018,-.105,.105);
+     if(yard.role==='contents')return anchor+detail;
+     if(yard.role==='base'){
+      const wn=normal.clone().transformDirection(camera.matrixWorld);
+      return anchor+(wn.y>.5?.20:-.16)+detail*.05;
+     }
+     if(yard.role==='rim'){
+      const near=yard.side*(yard.axis==='x'?eye.x-yard.x:eye.z-yard.z)>(yard.axis==='x'?6.94:4.94);
+      return anchor+(near?-.20:.16)+detail*.05;
+     }
+    }
     // A real open bin contains rubble below the rim. The depth of one
     // big side face is not comparable to individual rock face averages.
     // Sort only tagged meshes within this rigid cargo's local frame:

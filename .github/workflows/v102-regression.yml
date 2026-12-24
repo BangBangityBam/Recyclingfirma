@@ -43,5 +43,9 @@ jobs:
           node tests/game.test.cjs --playtest-qa
           node tests/game.test.cjs --control-guide
           node tests/game.test.cjs --pointer-lock-resume
+          node tests/game.test.cjs --road-map-camera
+          node tests/campus-buildings.test.cjs
+          node tests/stockyard-render.test.cjs
+          node tests/art-camera-sweep.test.cjs
       - name: Full project regression
         run: npm test

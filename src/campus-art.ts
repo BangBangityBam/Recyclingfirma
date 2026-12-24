@@ -9,6 +9,7 @@ import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
 import {workshopProduct,workshopHead} from './work-product';
 import {factoryModel,type FactoryModel} from './factory-art';
+import {stockyardScrap} from './stockyard-art';
 import * as T from 'three';
 import * as P from 'cannon-es';
 import {districts,approach,type Rect} from './campus';
@@ -28,23 +29,28 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    if(webgl){matrices.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));colors.push(c);}
    else if(essential){
     const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));
-    m.scale.set(w,h,d);m.position.set(x,y,z);m.userData.shell=y<0;root.add(m);fallbackBoxes.push(m);
+    m.scale.set(w,h,d);m.position.set(x,y,z);m.userData.shell=y<0;root.add(m);fallbackBoxes.push(m);return m;
    }
   }
-  const rounds:T.Matrix4[]=[],tints:number[]=[];
-  function tube(x:number,y:number,z:number,r:number,h:number,c:number){
+  const rounds:T.Matrix4[]=[],tints:number[]=[],roundShape=new T.CylinderGeometry(1,1,1,12);
+  const roundPaint=new Map<number,T.MeshLambertMaterial>();
+  function tube(x:number,y:number,z:number,r:number,h:number,c:number,essential=false){
    if(webgl){rounds.push(new T.Matrix4().makeScale(r,h,r).setPosition(x,y,z));tints.push(c);}
-   else if(h>2)block(x,y,z,2*r,h,2*r,c,true);
+   else if(h>2||essential){
+    if(!roundPaint.has(c))roundPaint.set(c,new T.MeshLambertMaterial({color:c}));
+    const m=new T.Mesh(roundShape,roundPaint.get(c)!);m.scale.set(r,h,r);m.position.set(x,y,z);
+    m.userData.fallbackMaterial=m.material;m.userData.lowPolySilhouette=true;root.add(m);
+   }
   }
-  function slope(x:number,y:number,z:number,w:number,h:number,d:number,c:number,angle:number){
-   if(!webgl)return;
+  function slope(x:number,y:number,z:number,w:number,h:number,d:number,c:number,angle:number,essential=false){
+   if(!webgl){if(essential){const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.z=angle;root.add(m);}return;}
    matrices.push(new T.Matrix4().makeRotationZ(angle).scale(new T.Vector3(w,h,d)).setPosition(x,y,z));colors.push(c);
   }
   function solid(r:Rect,y:number,h:number,c:number,visual=true){
    const x=r.x+r.w/2,z=r.z+r.d/2;
-   if(visual)block(x,y,z,r.w,h,r.d,c,true);
+   const shell=visual?block(x,y,z,r.w,h,r.d,c,true):undefined;
    const body=new P.Body({mass:0,position:new P.Vec3(x,y,z)});
-   body.addShape(new P.Box(new P.Vec3(r.w/2,h/2,r.d/2)));world.addBody(body);
+   body.addShape(new P.Box(new P.Vec3(r.w/2,h/2,r.d/2)));world.addBody(body);return shell;
   }
   // Licensed Factory Kit facade parts share one draw call per model;
   // retain original source geometry / vertex colors and use no new collision.
@@ -109,6 +115,11 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
   }
   const gold=0xffae18,dark=0x213749,glass=0x70d6ec;
+  // Share the actual duct-riser locations with the stockyard dressing.
+  // Leave a physical clear slot around each grounded pipe column.
+  const ductSpan=([-1,1] as const).map(side=>({center:midX+side*w*.2+side*4.6,reach:d*.2-2.2}));
+  const risers=ductSpan.flatMap(({center,reach})=>[-.66,.66].flatMap(offset=>[-1,1].map(end=>({x:center+offset,z:midZ+end*reach}))));
+
   for(const [id,a] of islands.entries()){
    const X=a.x+7,Z=a.z+5,height=[3.8,8.5,5.1][i];
    const color=[0x117f86,0x41618e,0x9b5344][i];
@@ -127,7 +138,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     b(0,3.18,2.74,11.96,2.6,.14,0x24516a);
     b(0,5.37,3.8,14,1.52,2.4,paint,true);
     b(0,6.27,0,14.42,.46,10.4,ink,true);
-    b(0,6.56,0,14.58,.21,10.53,0xffdf6e);
+    b(0,6.56,0,14.58,.21,10.53,0xffdf6e,true);
     b(0,5.38,5.03,9.8,1.76,.25,ink,true);
     sign(label,X,5.38,front+f*.18,9.46,1.64,f>0?0:Math.PI);
     sign(label,X,4.25,Z-f*5.04,9.6,1.72,f>0?Math.PI:0);
@@ -142,10 +153,10 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      for(let k=0;k<4;k++)b(side*4.42,2.14+k*.24,4.49,1.34,.13,.1,recipe===0?0xff8632:glass);
      b(side*4.42,3.94,3.61,2.44,.29,1.87,ink);
      b(side*4.42,4.14,3.61,2,.13,1.76,white);
-     b(side*5.39,7.4,-2.9,1.42,2,1.48,ink);
+     b(side*5.39,7.4,-2.9,1.42,2,1.48,ink,true);
      const sx=X+side*5.4,h=recipe===0?5.72:2.65;
      tube(sx,7.4+h*.5,Z-f*2.9,.57,h,paint);
-     for(let j=0;j<3;j++)tube(sx,7.4+h-j*.8,Z-f*2.9,.61,.38,j?cream:ink);
+     for(let j=0;j<3;j++)tube(sx,7.4+h-j*.8,Z-f*2.9,.61,.38,j?cream:ink,true);
      b(side*2.9,4.51,3.75,2.4,.1,1,white);
     }
     b(0,1.06,4.4,12.5,.36,1.3,steel,true);
@@ -166,19 +177,19 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     b(0,.48,5.02,13.86,.22,.1,paint);
     for(let k=-6;k<=6;k++)slope(X+k*.87,.49,front+f*.09,.34,.69,.09,cream,-.4);
     // Giant product silhouettes on the roof, matching the factory menu.
-    b(0,6.99,1.2,6,.77,2,ink);
+    b(0,6.99,1.2,6,.77,2,ink,true);
     if(recipe===0){
-     for(const [x,y] of [[-1.5,8.15],[1.5,8.15],[0,9.78]]){
-      b(x,y,1.2,2.88,1.52,1.8,0x65adff,true);b(x,y+.56,1.2,2.91,.29,1.84,white);
-      b(x,y-.59,1.2,2.93,.26,1.84,0x2c5288);
+     for(const [x,y] of [[-1.5,8.135],[1.5,8.135],[0,9.655]]){
+      b(x,y,1.2,2.88,1.52,1.8,0x65adff,true);b(x,y+.56,1.2,2.91,.29,1.84,white,true);
+      b(x,y-.59,1.2,2.93,.26,1.84,0x2c5288,true);
      }
     }else{
      b(0,8.87,1.2,4.87,3.24,2.4,recipe===1?0xf18830:recipe===2?0xff5a39:0x27e2b0,true);
-     b(0,10.35,1.2,5.21,.48,2.64,recipe===1?0xffc868:ink);
-     for(const side of [-1,1])b(side*1.82,8.87,1.2,.37,3.35,2.53,recipe===1?cream:ink);
-     if(recipe===1)b(0,9.83,1.2,1,1.56,2.73,cream);
-     if(recipe===2){b(0,11.55,1.2,2.75,.42,.61,ink);for(const side of [-1,1])b(side*1.15,11,1.2,.42,1,.61,ink);}
-     if(recipe===3)for(let j=0;j<4;j++)b(0,8.12+j*.48,1.2,2.41,.22,2.6,ink);
+     b(0,10.35,1.2,5.21,.48,2.64,recipe===1?0xffc868:ink,true);
+     for(const side of [-1,1])b(side*1.82,8.87,1.2,.37,3.35,2.53,recipe===1?cream:ink,true);
+     if(recipe===1)b(0,9.83,1.2,1,1.56,2.73,cream,true);
+     if(recipe===2){b(0,11.55,1.2,2.75,.42,.61,ink,true);for(const side of [-1,1])b(side*1.15,11,1.2,.42,1,.61,ink,true);}
+     if(recipe===3)for(let j=0;j<4;j++)b(0,8.12+j*.48,1.2,2.41,.22,2.6,ink,true);
     }
     {
      const group=new T.Group();group.name='Werkstück · '+label;
@@ -205,29 +216,21 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
    // The storage block is a walled stockyard. Its footprint stays unchanged.
    if(id===3){
-    solid(a,1.28,2.56,steel);
+    const base=solid(a,1.28,2.56,steel);
+    if(i===0&&base)base.userData.stockyardDepth={x:X,z:Z,role:'base'};
     for(const f of [-1,1]){
-     block(X,2.64,Z+f*4.94,14,.25,.3,s.paint,true);
-     block(X+f*6.94,2.64,Z,.3,.25,10,s.paint,true);
+     const edgeZ=block(X,2.64,Z+f*4.94,14,.25,.3,s.paint,true);
+     const edgeX=block(X+f*6.94,2.64,Z,.3,.25,10,s.paint,true);
+     if(i===0&&edgeZ&&edgeX){
+      edgeZ.userData.stockyardDepth={x:X,z:Z,role:'rim',axis:'z',side:f};
+      edgeX.userData.stockyardDepth={x:X,z:Z,role:'rim',axis:'x',side:f};
+     }
      for(let j=-6;j<=6;j+=2)block(X+j,1.35,Z+f*5.04,.23,2.7,.19,0x77909a);
      sign(workshops[i][id].toUpperCase(),X,1.43,Z+f*5.16,6,1.36,f===1?0:Math.PI);
      sign(workshops[i][id].toUpperCase(),X+f*7.04,1.43,Z,6,1.36,f*Math.PI/2);
     }
     if(i===0){
-     // The old independent random heights left chunks hanging in the
-     // air. Build a dense, uneven heap from supported stacks. Only the
-     // exposed top pieces tilt, and their lowest corners meet the stack.
-     const bins=Array.from({length:54},(_,j)=>({
-      u:(j%9-4)*1.28+.1*Math.sin(j*4.7),v:(Math.floor(j/9)-2.5)*1.35+.1*Math.cos(j*5.1),n:1,
-      rank:Math.hypot((j%9-4)*.22,(Math.floor(j/9)-2.5)*.3)+.11*Math.sin(j*63)
-     })).sort((a,b)=>a.rank-b.rank);
-     for(let k=0;k<bins.length;k++)bins[k].n=1+(k<36?2:0)+(k<20?1:0);
-     let j=0;
-     for(const {u,v,n} of bins)for(let layer=0;layer<n;layer++,j++){
-      const angle=layer===n-1?.32*Math.sin(j*7.9):0;
-      const h=(Math.abs(Math.sin(angle))*1.32+Math.abs(Math.cos(angle))*.78)/2;
-      slope(X+u,2.56+layer*.78+h,Z+v,1.32,.78,1.43,[0xaa5938,0x579294,0xb28553,0x557183,0xa3baca][j%5],angle);
-     }
+     stockyardScrap(root,X,Z,webgl,risers);
     }else{
      for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)for(let n=0;n<2+((j+3+k)%3);n++){
       // Rest each crate on the stockyard or the crate below, with no
@@ -251,7 +254,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     for(const side of [-1,1])block(X+side*6.81,height/2,Z,.38,height,10,color);
    }else block(X,.32,Z,14.16,.64,10.16,dark);
    block(X,height-.32,Z,14.35,.54,10.32,s.paint,true);
-   block(X,height+.06,Z,14.5,.18,10.5,steel);
+   block(X,height+.06,Z,14.5,.18,10.5,steel,true);
    for(const side of [-1,1]){
     const front=Z+side*5;
     // Modular depth, closed roller shutters, clerestory windows and
@@ -400,16 +403,16 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      const x=X+(k-1)*4.26,c=palette[(id*2+k)%5];
      const count=(id+k)%3===0?2:1;
      for(let layer=0;layer<count;layer++){
-      const y=5.28+layer*2.74;
+      const y=5.27+layer*2.64;
       block(x,y,Z,4.14,2.64,9.6,c,true);
       for(const f of [-1,1]){
        for(const sign of [-1,1]){
-        block(x+sign*.97,y,Z+f*4.82,1.82,2.35,.084,steel);
-        block(x+sign*.97,y,Z+f*4.89,1.67,2.17,.09,c);
-        block(x+sign*.7,y,Z+f*4.96,.07,2.21,.09,white);
+        block(x+sign*.97,y,Z+f*4.82,1.82,2.35,.084,steel,true);
+        block(x+sign*.97,y,Z+f*4.89,1.67,2.17,.09,c,true);
+        block(x+sign*.7,y,Z+f*4.96,.07,2.21,.09,white,true);
        }
-       for(let rib=-4;rib<=4;rib++)block(x+f*2.08,y,Z+rib,.085,2.38,.16,c);
-       block(x+f*2.08,y-1.21,Z,.09,.18,9.6,steel);
+       for(let rib=-4;rib<=4;rib++)block(x+f*2.08,y,Z+rib,.085,2.38,.16,c,true);
+       block(x+f*2.08,y-1.21,Z,.09,.18,9.6,steel,true);
       }
      }
     }
@@ -426,29 +429,32 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     }
    }else if(i===1){
     for(const f of [-1,1]){
-     slope(X+f*3.57,9.53,Z,7.75,.39,11.25,0x2b4961,-f*.26);
-     slope(X+f*3.57,9.69,Z+5.53,7.75,.24,.27,s.paint,-f*.26);
-     slope(X+f*3.57,9.69,Z-5.53,7.75,.24,.27,s.paint,-f*.26);
+     slope(X+f*3.57,9.53,Z,7.75,.39,11.25,0x2b4961,-f*.26,true);
+     slope(X+f*3.57,9.69,Z+5.53,7.75,.24,.27,s.paint,-f*.26,true);
+     slope(X+f*3.57,9.69,Z-5.53,7.75,.24,.27,s.paint,-f*.26,true);
     }
     // Close the actual triangular gable, not two stepped blocks. Their
     // rectangular outlines left openings to the sky beneath both eaves.
-    if(webgl){
+    {
      const shape=new T.Shape();
      shape.moveTo(-6.95,8.48);shape.lineTo(0,10.32);
      shape.lineTo(6.95,8.48);shape.closePath();
-     const gable=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:10.18,bevelEnabled:false}),new T.MeshLambertMaterial({color}));
+     const gableShape=new T.ExtrudeGeometry(shape,{depth:10.18,bevelEnabled:false});
+     if(!gableShape.index)gableShape.setIndex(Array.from({length:gableShape.attributes.position.count},(_,i)=>i));
+     const gable=new T.Mesh(gableShape,new T.MeshLambertMaterial({color}));
+     if(!webgl){gable.userData.fallbackMaterial=gable.material;gable.userData.lowPolySilhouette=true;}
      gable.name=s.code+(id+1)+' · Giebel';gable.position.set(X,0,Z-5.09);root.add(gable);
     }
     for(const f of [-1,1]){
-     block(X,10.14,Z+f*3.3,2.21,1.6,1.8,0x91a9af);
-     block(X,10.93,Z+f*3.3,2.39,.18,1.98,steel);
+     block(X,10.14,Z+f*3.3,2.21,1.6,1.8,0x91a9af,true);
+     block(X,10.93,Z+f*3.3,2.39,.18,1.98,steel,true);
     }
    }else{
     for(const side of [-1,1]){
      const sx=X+side*3.63;
      tube(sx,8.42,Z+1.9,2.06,6.42,0x95abb6);
-     for(const y of [5.64,9.72,11.69])tube(sx,y,Z+1.9,2.17,.35,y===9.72?s.paint:steel);
-     tube(sx,12.1,Z+1.9,.74,.58,steel);
+     for(const y of [5.64,9.72,11.69])tube(sx,y,Z+1.9,2.17,.35,y===9.72?s.paint:steel,true);
+     tube(sx,12.1,Z+1.9,.74,.58,steel,true);
      block(X+side*5.96,6.69,Z-2.2,.59,3.2,.59,gold);
      block(X+side*3.16,8.3,Z-2.2,6.28,.61,.61,gold);
     }
@@ -504,8 +510,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    mesh.name=name;mesh.scale.set(radius,length,radius);mesh.rotation.x=Math.PI/2;mesh.position.set(X,Y,Z);
    root.add(mesh);return mesh;
   };
-  for(const side of [-1,1]){
-   const center=midX+side*w*.2+side*4.6,reach=d*.2-2.2;
+  for(const {center,reach} of ductSpan){
    const y=[13.9,12.8,15.7][i],length=2*reach;
    for(const offset of [-.66,.66]){
     const X=center+offset;
@@ -683,7 +688,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
    stableBoxBatch(root,cube,matrices.map((matrix,j)=>({matrix,color:new T.Color(colors[j])})),'Campus · Farbinstanzen');
    if(rounds.length){
-    const batch=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,12),new T.MeshLambertMaterial({flatShading:true}),rounds.length);
+    const batch=new T.InstancedMesh(roundShape,new T.MeshLambertMaterial({flatShading:true}),rounds.length);
     rounds.forEach((m,j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,new T.Color(tints[j]));});
     root.add(batch);
    }

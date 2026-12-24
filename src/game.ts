@@ -1609,7 +1609,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.37';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.38';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary
@@ -5418,7 +5418,7 @@ function hud(){
  // The independent 2D district map works in both WebGL and Canvas fallback.
  // Its own quantized movement key avoids unnecessary redraws.
  {
-  const rig=activeRig(),dir=rig||utility.driving?vehicleView().getWorldDirection(V()):null;
+  const rig=activeRig(),dir=rig||utility.driving||roadDriving()?vehicleView().getWorldDirection(V()):null;
   const player=rig?rig.carrier.position:pos;
   siteMap(rig?sectorAt(player.x,player.z):district,player,dir?Math.atan2(-dir.x,-dir.z):yaw,destination?.dock,productionLayout);
  }

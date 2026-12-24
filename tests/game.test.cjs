@@ -361,6 +361,26 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.byId('closePlan').onclick();run.flushLock();
   console.log('PASS locked normal map plus all three independent map tabs and active park status');return;
  }
+ if(process.argv[2]==='--road-map-camera'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime,f=g.parkTest.roadFleet;
+  assert(f.restore({type:'van',x:165,z:7,yaw:0,cargo:null},g.parkTest.roadStrict));g.fitObstacles();
+  const p=f.pose;g.pos.set(p.x+f.spec.width/2+.6,0,p.z+f.spec.seatZ);
+  run.face(p.x,1.1,p.z);run.byId('action').onclick();assert(f.driving);
+  const angles=[],map=run.byId('siteMap');
+  const ctx=new Proxy({}, {get(_,name){return name==='rotate'?a=>angles.push(a):()=>{};},set(){return true;}});
+  map.getContext=()=>ctx;run.tick(3);g.hud();assert(!map.hidden);
+  run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'chase');
+  run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'orbit');angles.length=0;
+  const heading=g.cameraYaw();g.vehicleCameras.look(180,0,.005);run.tick(1);g.hud();
+  const direction=g.vehicleView().getWorldDirection(new g.T.Vector3()),yaw=Math.atan2(-direction.x,-direction.z);
+  assert(Math.abs(yaw-heading)>.5);assert.equal(g.cameraYaw(),heading);
+  assert(angles.length>=2,'district map was not redrawn after changing actual orbit view');
+  assert(Math.abs(angles.at(-1)+yaw)<.001,'map player arrow does not match actual view');
+  run.key('KeyV');run.tick(2);g.hud();assert.equal(g.vehicleCameras.mode,'cab');
+  assert(Math.abs(angles.at(-1)+g.cameraYaw())<.001,'map did not restore cab heading');
+  console.log('PASS: physical road van, district map follows orbit camera and restores cab heading');return;
+ }
  if(process.argv[2]==='--walking-contact'){
   releaseAudio();releaseLateSound();const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
   // Clear automation while preserving the actual world and material physics.

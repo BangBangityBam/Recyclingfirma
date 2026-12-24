@@ -75,21 +75,72 @@ for(const area of [1,2]){
  for(let k=1;k<stack.length;k++)assert(near(stack[k].pos.y-stack[k].scale.y/2,stack[k-1].pos.y+stack[k-1].scale.y/2));
 }
 const a=districts[0].islands[3],X=a.x+7,Z=a.z+5;
-const pile=meshes(result.groups[0]).filter(p=>p.type==='BoxGeometry'&&near(p.scale.x,1.32)&&near(p.scale.y,.78)&&near(p.scale.z,1.43)&&Math.abs(p.pos.x-X)<6&&Math.abs(p.pos.z-Z)<4.2);
-assert.equal(pile.length,146,'decorative scrap count retained');
-const piles=new Map();
-for(const piece of pile){
- const key=piece.pos.x.toFixed(3)+','+piece.pos.z.toFixed(3);
- if(!piles.has(key))piles.set(key,[]);
- piles.get(key).push(piece);
+function actualStockyard(result){
+ const root=result.groups[0].getObjectByName('A4 · Schrottlager · Mischschrott');assert(root);
+ const sphere=root.userData.staticDetailSphere;assert(sphere&&root.userData.staticDetailDistance>=80);
+ const bins=new Map(),pieces=[],pipeBounds=[];let triangles=0,scrap=0,gpuMeshes=0;
+ result.groups[0].traverse(o=>{if(o.name==='Fallrohr · A')pipeBounds.push(new Box3().setFromObject(o,true));});
+ root.traverse(o=>{
+  if(!o.isMesh||!o.userData.stockyardPieces)return;
+  const definitions=o.userData.stockyardPieces,vertices=o.geometry.getAttribute('position');
+  assert.equal(definitions.length,o.isInstancedMesh?o.count:1);
+  if(o.isInstancedMesh)gpuMeshes++;
+  triangles+=(o.geometry.index.count/3)*definitions.length;
+  definitions.forEach((def,i)=>{
+   const matrix=new Matrix4();if(o.isInstancedMesh){o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld);}else matrix.copy(o.matrixWorld);
+   const box=new Box3();for(let k=0;k<vertices.count;k++)box.expandByPoint(new Vector3().fromBufferAttribute(vertices,k).applyMatrix4(matrix));
+   assert(box.min.x>X-7&&box.max.x<X+7&&box.min.z>Z-5&&box.max.z<Z+5,'stockyard piece escaped solid island');
+   assert(pipeBounds.every(pipe=>!box.intersectsBox(pipe)),'stockyard scrap intersects actual riser');
+   for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])assert(sphere.containsPoint(new Vector3(x,y,z)),'whole-heap culling sphere clips geometry');
+   if(def.kind>=3)scrap++;
+   const row={...def,box};pieces.push(row);if(!bins.has(def.bin))bins.set(def.bin,[]);bins.get(def.bin).push(row);
+  });
+ });
+ assert.equal(pieces.length,146,'decorative scrap count retained');
+ assert(bins.size>=50&&bins.size<54,'clear slots around actual pipes');assert.equal(scrap,18,'actual six recognizable material types on heap');
+ assert.equal(new Set(pieces.filter(p=>p.kind>=3).map(p=>p.kind)).size,6);
+ assert(triangles<12500,'bounded stockyard detail budget '+triangles);
+ if(gpuMeshes)assert(gpuMeshes<=9,'stockyard uses one draw call per geometry');
+ for(const stack of bins.values()){
+  stack.sort((a,b)=>a.layer-b.layer);let top=2.56;
+  for(const p of stack){assert(near(p.box.min.y,top),'floating stockyard chunk');top=p.box.max.y;}
+ }
+ for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){
+  const p=pieces[i],q=pieces[j];if(p.bin===q.bin)continue;
+  assert(!p.box.intersectsBox(q.box),'stockyard pieces overlap neighboring columns');
+ }
+ return {triangles,pieces:pieces.map(p=>[p.kind,p.bin,p.layer,...p.box.min.toArray(),...p.box.max.toArray()]).sort((p,q)=>p[1]-q[1]||p[2]-q[2])};
 }
-for(const stack of piles.values()){
- stack.sort((a,b)=>a.pos.y-b.pos.y);let top=2.56;
- for(const piece of stack){
-  const vertical=new Vector3(0,1,0).applyQuaternion(piece.quat),horizontal=new Vector3(1,0,0).applyQuaternion(piece.quat);
-  const extent=(Math.abs(vertical.y)*piece.scale.y+Math.abs(horizontal.y)*piece.scale.x)/2;
-  assert(near(piece.pos.y-extent,top),'floating stockyard chunk');
-  top=piece.pos.y+extent;
+const fallback=world(false);
+for(const view of [result,fallback]){
+ for(const [area,idx] of [[0,0],[0,1],[1,0],[2,0]]){
+  const a=districts[area].islands[idx],x=a.x+7,z=a.z+5,f=area===1?-1:1;
+  const p=meshes(view.groups[area]),at=(x,y,z,w,h,d)=>p.find(o=>near(o.pos.x,x)&&near(o.pos.y,y)&&near(o.pos.z,z)&&near(o.scale.x,w)&&near(o.scale.y,h)&&near(o.scale.z,d));
+  const roof=at(x,6.56,z,14.58,.21,10.53),plinth=at(x,6.99,z+f*1.2,6,.77,2);
+  assert(roof&&plinth,'factory roof advertisement support exists in both renderers');assert(plinth.pos.y-plinth.scale.y/2<=roof.pos.y+roof.scale.y/2);
+  for(const side of [-1,1]){
+   const riser=at(x+side*5.39,7.4,z-f*2.9,1.42,2,1.48);assert(riser,'chimney plinth missing');assert(riser.pos.y-riser.scale.y/2<=roof.pos.y+roof.scale.y/2);
+  }
+  if(area===0&&idx===0){
+   const blue=[at(x-1.5,8.135,z+1.2,2.88,1.52,1.8),at(x+1.5,8.135,z+1.2,2.88,1.52,1.8),at(x,9.655,z+1.2,2.88,1.52,1.8)];
+   assert(blue.every(Boolean));assert(near(blue[0].pos.y-blue[0].scale.y/2,plinth.pos.y+plinth.scale.y/2));assert(near(blue[2].pos.y-blue[2].scale.y/2,blue[0].pos.y+blue[0].scale.y/2));
+  }
+ }
+ const a=districts[0].islands[2],x=a.x+7,z=a.z+5,p=meshes(view.groups[0]);
+ const containers=p.filter(o=>near(o.scale.x,4.14)&&near(o.scale.y,2.64)&&near(o.scale.z,9.6)&&near(o.pos.z,z)&&Math.abs(o.pos.x-x)<5);
+ assert(containers.length>=3);
+ for(const x0 of [x-4.26,x,x+4.26]){
+  let top=3.95;for(const item of containers.filter(o=>near(o.pos.x,x0)).sort((a,b)=>a.pos.y-b.pos.y)){assert(near(item.pos.y-item.scale.y/2,top),'floating rooftop container');top=item.pos.y+item.scale.y/2;}
+ }
+ for(let id of [1,2]){
+  const a=districts[1].islands[id],cx=a.x+7,cz=a.z+5,gable=view.scene.getObjectByName('B'+(id+1)+' · Giebel');assert(gable);
+  for(const dx of [-5.5,-4.6,0,4.6,5.5])for(const side of [-1,1]){
+   const ray=new Raycaster(new Vector3(cx+dx,8.65,cz+side*8),new Vector3(0,0,-side),0,16);
+   assert(ray.intersectObject(gable,false).length,'fallback gable must close actual roof');
+  }
  }
 }
-console.log('PASS: grounded industrial pipe risers, solid B gables both fronts/eaves, C bridge supports in both renderers, no stacked crate gaps, all 146 scrap pieces supported');
+const web=actualStockyard(result),canvas=actualStockyard(fallback);
+assert.equal(web.triangles,canvas.triangles);
+for(let i=0;i<web.pieces.length;i++)for(let j=0;j<web.pieces[i].length;j++)assert(Math.abs(web.pieces[i][j]-canvas.pieces[i][j])<.0001,'renderer geometry differs');
+console.log('PASS: grounded roof product displays, chimney bases, containers and both B gables in both renderers; C bridge supports, no crate gaps; 146 supported stockyard pieces, 18 recognizable scrap models, no overlaps, '+web.triangles+' triangles, identical Canvas/WebGL geometry');
