@@ -3,6 +3,7 @@ import {HALL} from './hall';
 import {BELT_IN} from './sorter';
 import {factoryModel} from './factory-art';
 import {cargoBounds} from './cargo-layout';
+import {wearMesh} from './workwear-art';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export const COLLECTOR_CONTROL={x:7.35,z:-8.91};
 export const COLLECTOR_PRICES=[65,65,65,65,35] as const;
@@ -111,9 +112,9 @@ export class SmallCollector<S extends Load>{
   const paint=colors[id],frame=new T.Group();this.cart.add(frame);
   // Low-profile industrial AMR: recessed wheels, wraparound bumper,
   // sensor array and a load tray. Keep the original collision footprint.
-  box(frame,0,.22,0,.84,.23,1.12,0x203d4d);
+  wearMesh(box(frame,0,.22,0,.84,.23,1.12,0x203d4d),'Roboter · Abgerundeter Schutzrahmen','robot',0x203d4d,0x52676d);
   // A recessed painted cowl avoids identical overlapping X side planes.
-  box(frame,0,.39,0,.82,.23,1.02,paint);
+  wearMesh(box(frame,0,.39,0,.82,.23,1.02,paint),'Roboter · Geformte Motorhaube','robot',paint,0x52676d);
   box(frame,0,.535,.05,.72,.10,.76,0x344b56);
   box(frame,0,.57,.05,.68,.09,.73,0x667a7e);
   for(let j=0;j<5;j++)box(frame,0,.619,-.23+j*.14,.61,.008,.045,0x374b53);
@@ -124,6 +125,10 @@ export class SmallCollector<S extends Load>{
    box(frame,side*.20,.43,-.563,.105,.065,.035,0x97f6ff);
    box(frame,side*.38,.61,.08,.072,.16,.78,paint);
    box(frame,side*.41,.31,0,.058,.21,.32,0x1b303e);
+   // Side cooling slots lie outside the dark grille but inside the old
+   // wheel envelope. Their faces have a real separation, no z-fighting.
+   for(let k=0;k<4;k++)box(frame,side*.442,.302,-.114+k*.075,.010,.082,.029,0x778a8b);
+   box(frame,side*.442,.376,0,.010,.016,.22,0xd5b966);
    for(const z of [-.32,.31]){
     const pivot=new T.Group();pivot.position.set(side*.45,.145,z);this.cart.add(pivot);
     if(webgl)factoryModel(pivot,'car-wheel-truck',0,-.145,0,.17,.29,.29,side<0?Math.PI:0,0x303d43);
@@ -134,7 +139,8 @@ export class SmallCollector<S extends Load>{
   }
   // Sensor housing and two visible LED apertures at the front.
   box(frame,0,.52,-.405,.32,.12,.18,0x243641);
-  box(frame,0,.526,-.505,.23,.055,.027,0x83dce1);
+  box(frame,0,.526,-.505,.23,.055,.027,0x24363e);
+  for(const side of [-1,1])box(frame,side*.061,.526,-.521,.078,.034,.008,0x83dce1);
   for(let j=0;j<=id;j++)box(frame,(j-id*.5)*.115,.43,.52,.07,.12,.028,0xf8f0da);
   this.lamp=box(this.cart,0,.643,-.422,.20,.077,.10,0xffe066);
   this.lamp.material=this.lampMaterial;

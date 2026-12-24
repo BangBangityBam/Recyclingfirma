@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {TERRAIN} from './landscape';
 
 // Towers stand outside the east fence. Six draw calls for the complete park.
 // All geometry is shared, including the tapered blades and service fittings.
-export function windPark(parent:T.Group){
+export function windPark(parent:T.Group,webgl=true){
  const paint=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
  const white=0xfff8eb,orange=0xff7429,blue=0x314f63,mint=0x1ec5af,steel=0x889a9e;
  function part(g:T.BufferGeometry,color:number,x:number,y:number,z:number,angle=0){
@@ -13,11 +14,13 @@ export function windPark(parent:T.Group){
   for(let i=0;i<rgb.length;i+=3)tint.toArray(rgb,i);
   shape.setAttribute('color',new T.BufferAttribute(rgb,3));return shape;
  }
- const cylinder=(top:number,bottom:number,length:number)=>new T.CylinderGeometry(top,bottom,length,16);
+ const cylinder=(top:number,bottom:number,length:number)=>new T.CylinderGeometry(top,bottom,length,webgl?16:8);
  const box=(w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d);
  const axial=(top:number,bottom:number,length:number)=>cylinder(top,bottom,length).rotateZ(Math.PI/2);
  const stationary=[
-  part(cylinder(1.86,2.13,.32),steel,0,.16,0),
+  // The old foundation stopped 42.5 cm above the terrain. Sink the
+  // concrete footing into the ground, preserving the tower datum.
+  part(cylinder(2.12,2.34,.32-TERRAIN.top),0x888f88,0,(TERRAIN.top+.32)/2,0),
   part(cylinder(1.40,1.63,.30),blue,0,.47,0),
   part(cylinder(.57,1.32,22.78),white,0,11.99,0),
   part(cylinder(1.26,1.33,2.6),blue,0,1.90,0),
@@ -27,7 +30,9 @@ export function windPark(parent:T.Group){
   // Rounded nacelle toward rotor, with rear cooling louvers.
   part(box(3.9,1.72,1.9),white,.08,23.23,0),
   part(axial(.97,.76,.75),white,-1.99,23.23,0),
-  part(box(.43,1.45,1.66),orange,2.01,23.23,0),
+  part(box(.24,1.45,1.66),orange,2.15,23.23,0),
+  part(box(.13,.88,1.05),steel,2.36,23.23,0),
+  part(box(.07,.5,.75),0x445c66,2.45,23.23,0),
   part(box(.73,1.83,.13),blue,-.77,1.63,1.18),
   part(box(.64,.10,.30),steel,-.77,.64,1.20),
   part(box(.105,.083,.085),orange,-.52,1.58,1.27),
@@ -57,21 +62,28 @@ export function windPark(parent:T.Group){
   for(let i=0;i<to-from;i++)for(let j=0;j<6;j++){
    const a=i*6+j,b=i*6+(j+1)%6,c=b+6,d=a+6;indices.push(a,d,b,b,d,c);
   }
-  for(let i=1;i<5;i++){indices.push(0, i,i+1);const k=(to-from)*6;indices.push(k,k+i+1,k+i);}
+  // Do not cap both sides of the shared orange-tip boundary. Those
+  // identical triangles used to occupy one plane at the material seam.
+  for(let i=1;i<5;i++){if(from===0)indices.push(0,i,i+1);if(to===sections.length-1){const k=(to-from)*6;indices.push(k,k+i+1,k+i);}}
   const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));geometry.setIndex(indices);geometry.computeVertexNormals();
   return part(geometry,color,0,0,0,theta);
  }
- const blades=[part(axial(.78,.89,1.38),blue,0,0,0),part(new T.SphereGeometry(.83,12,8),white,-.56,0,0)];
+ const blades=[part(axial(.78,.89,1.38),blue,0,0,0),part(new T.SphereGeometry(.83,webgl?12:8,webgl?8:5),white,-.56,0,0)];
  for(let i=0;i<3;i++){
   const theta=i*Math.PI*2/3;
   // Root collar bridges the hub to the foil instead of leaving a gap.
   blades.push(part(cylinder(.27,.36,1.15),steel,0,1.04,0,theta),blade(0,4,white,theta),blade(4,5,orange,theta));
  }
  const rotor=mergeGeometries(blades);
+ if(!tower||!rotor)throw new Error('Windpark-Geometrie');
+ // The software renderer only projects indexed model triangles.
+ // Convert the merged flat buffers without changing any positions.
+ if(!webgl)for(const geometry of [tower,rotor])geometry.setIndex(Array.from({length:geometry.getAttribute('position').count},(_,i)=>i));
  const units=[-39,-16,28].map((z,i)=>{
   const mast=new T.Mesh(tower,paint),wheel=new T.Mesh(rotor,paint);
   mast.name='Windrad '+(i+1);wheel.name='Rotor '+(i+1);
   mast.position.set(226,0,z);wheel.position.set(-2.73,23.23,0);wheel.rotation.x=i*.7;
+  if(!webgl)for(const m of [mast,wheel]){m.userData.fallbackMaterial=paint;m.userData.lowPolySilhouette=true;}
   mast.visible=false;mast.add(wheel);parent.add(mast);return {mast,wheel};
  });
  return (count:number,dt:number)=>{

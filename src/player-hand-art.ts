@@ -29,48 +29,75 @@ function part(parent:T.Object3D,name:string,color:number,x:number,y:number,z:num
  mesh.userData.fallbackMaterial=art.material;
  parent.add(mesh);return mesh;
 }
-// Use a single palm surface with a warm dorsal panel, rather than
-// overlapping layers whose faces fight in the software painter.
-function palmGeometry(){
- const g=shape.toNonIndexed(),pos=g.getAttribute('position');
- const data:number[]=[],indices:number[]=[];
- const dark=new T.Color(rubber),orange=new T.Color(back);
+// Integrate protection into the original closed loft. Separate raised
+// knuckle strips/finger tips caused the software face painter to draw
+// the underlying rubber through the small plates at shallow angles.
+// Sculpt dorsal relief into the same mesh: one outer surface, no second
+// intersecting shell, and no change to the articulated pivots.
+type Protection='palm'|'knuckle'|'tip'|'cuff'|'thumb';
+function protectionGeometry(kind:Protection){
+ const body=shape.clone(),v=body.getAttribute('position');
+ for(let i=0;i<v.count;i++){
+  const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+  if(y>0&&kind!=='palm'&&kind!=='cuff'){
+   // Smoothly chamfer the raised impact panel at the finger joints.
+   // x/z dimensions stay fixed; the relief is entirely on the back.
+   const middle=Math.max(0,1-Math.abs(z)*1.75),crown=Math.max(0,1-Math.abs(x)*1.20);
+   const relief=kind==='knuckle'?.12:kind==='thumb'?.095:.08;
+   v.setY(i,y+relief*middle*crown);
+  }
+ }
+ body.computeVertexNormals();
+ const g=body.toNonIndexed();body.dispose();
+ const pos=g.getAttribute('position'),data:number[]=[],indices:number[]=[];
+ const dark=new T.Color(rubber),orange=new T.Color(back),railing=new T.Color(grip),brace=new T.Color(cuff),silver=new T.Color(trim);
  for(let i=0;i<pos.count;i+=3){
   const a=new T.Vector3().fromBufferAttribute(pos,i),b=new T.Vector3().fromBufferAttribute(pos,i+1),c=new T.Vector3().fromBufferAttribute(pos,i+2);
+  const centroid=a.clone().add(b).add(c).multiplyScalar(1/3);
   const n=b.sub(a).cross(c.sub(a)).normalize();
-  const ink=n.y>.42?orange:dark;
+  let ink=dark;
+  if(kind==='palm'){
+   if(n.y>.42)ink=centroid.z>-.32&&centroid.z<.35?orange:railing;
+   else if(n.y<-.6)ink=railing;
+  }else if(kind==='cuff'){
+   // One cuff with its reflective middle band painted into the loft.
+   ink=n.y>-.30&&Math.abs(centroid.z)<.31?silver:brace;
+  }else if(n.y>.44)ink=kind==='knuckle'&&Math.abs(centroid.z)<.32?orange:railing;
   for(let j=0;j<3;j++){data.push(ink.r,ink.g,ink.b);indices.push(i+j);}
  }
  g.setAttribute('color',new T.Float32BufferAttribute(data,3));g.setIndex(indices);
  g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
-const palmShape=palmGeometry(),palmMaterial=new T.MeshLambertMaterial({vertexColors:true});
+const protectionShapes=new Map<Protection,T.BufferGeometry>();
+const protectionMaterial=new T.MeshLambertMaterial({vertexColors:true});
+function protection(parent:T.Object3D,kind:Protection,name:string,x:number,y:number,z:number,w:number,h:number,l:number){
+ let g=protectionShapes.get(kind);
+ if(!g){g=protectionGeometry(kind);protectionShapes.set(kind,g);}
+ const mesh=new T.Mesh(g,protectionMaterial);
+ mesh.name=name;mesh.position.set(x,y,z);mesh.scale.set(w,h,l);
+ mesh.userData.fallbackMaterial=protectionMaterial;parent.add(mesh);return mesh;
+}
 export function playerGlove(viewmodel:T.Group,side:number){
  const arm=new T.Group();arm.name=side<0?'Linker Arbeitshandschuh':'Rechter Arbeitshandschuh';
  arm.position.set(side*.285,-.10,.05);arm.rotation.x=-.14;arm.rotation.z=side*-.19;viewmodel.add(arm);
  const sleeveLink=part(viewmodel,'Ärmel-Verbindung',sleeve,0,0,0,.145,.135,.31);sleeveLink.visible=false;
  // Long rounded work-jacket sleeve continues behind the narrow cuff.
  const jacket=part(arm,'Arbeitsjacke',sleeve,0,-.066,.215,.151,.128,.41);jacket.rotation.x=.10;
- part(arm,'Elastischer Bund',cuff,0,-.031,.066,.158,.107,.073);
- part(arm,'Reflexstreifen',trim,0,.025,.080,.128,.014,.025);
- const palm=new T.Mesh(palmShape,palmMaterial);palm.name='Handfläche mit Handrückenschutz';
- palm.position.set(0,-.002,-.044);palm.scale.set(.141,.087,.158);palm.userData.fallbackMaterial=palmMaterial;arm.add(palm);
+ protection(arm,'cuff','Elastischer Bund',0,-.031,.066,.158,.107,.073);
+ protection(arm,'palm','Handfläche mit Handrückenschutz',0,-.002,-.044,.141,.087,.158);
  // Four independent segmented digits, anchored to the existing curl group.
  const fingers=new T.Group();fingers.name='Finger';fingers.userData.hand=true;fingers.position.z=-.09;arm.add(fingers);
  for(let j=0;j<4;j++){
   const x=(j-1.5)*.032*side,length=[.054,.071,.067,.052][j],w=[.029,.030,.029,.025][j];
   const digit=new T.Group();digit.name='Finger '+(j+1);digit.position.set(x,.004,-.009);digit.rotation.x=-.10;fingers.add(digit);
-  part(digit,'Grundglied',rubber,0,0,-length*.24,w,.039,length*.63);
-  part(digit,'Knöchelschutz',grip,0,.016,-length*.14,w*.84,.018,length*.35);
+  protection(digit,'knuckle','Grundglied mit Knöchelschutz',0,0,-length*.24,w,.039,length*.63);
   const tip=new T.Group();tip.name='Fingerspitze';tip.position.z=-length*.48;tip.rotation.x=-.20;tip.userData.hand=true;digit.add(tip);
-  part(tip,'Endglied',rubber,0,0,-length*.27,w*.88,.034,length*.67);
-  part(tip,'Fingerschutz',grip,0,.013,-length*.26,w*.65,.014,length*.35);
+  protection(tip,'tip','Endglied mit Fingerschutz',0,0,-length*.27,w*.88,.034,length*.67);
  }
  const thumb=new T.Group();thumb.name='Daumen';thumb.userData.hand=true;thumb.position.set(-side*.057,-.013,-.024);thumb.rotation.y=side*.58;thumb.rotation.x=-.29;arm.add(thumb);
  part(thumb,'Daumenballen',rubber,-side*.004,0,-.020,.043,.052,.065);
  const tip=new T.Group();tip.position.z=-.046;tip.rotation.x=-.30;thumb.add(tip);
- part(tip,'Daumenspitze',rubber,0,0,-.016,.032,.038,.043);
- part(tip,'Daumenschutz',grip,0,.015,-.015,.025,.015,.025);
+ protection(tip,'thumb','Daumenspitze mit Schutz',0,0,-.016,.032,.038,.043);
  return {arm,fingers,sleeveLink};
 }
 export function curlGloveDigits(fingers:T.Group){

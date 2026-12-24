@@ -69,7 +69,8 @@ export class Utility<S extends Freight>{
   box(this.expandedBed,0,.59,.94,1.76,.19,1.92,bracket);
   box(this.expandedBed,0,.69,.94,1.70,.09,1.91,gold);
   box(this.expandedBed,0,.91,1.85,1.72,.44,.105,gold);
-  box(this.expandedBed,0,.91,.04,1.73,.44,.106,gold);
+  const headboard=box(this.expandedBed,0,.91,.04,1.73,.44,.106,gold);
+  headboard.userData.utilityHeadboard=true;
   for(const side of [-1,1]){
    box(this.expandedBed,side*.855,.91,.94,.092,.44,1.89,gold);
    box(this.expandedBed,side*.86,1.17,.94,.095,.078,1.91,bracket);
@@ -100,6 +101,13 @@ export class Utility<S extends Freight>{
    }
   };
   tailLights(this.originalBed,.53,1.245,.76);
+  // Folded rear bumpers and inset stake pockets sit below the packing plane.
+  box(this.originalBed,0,.47,1.23,1.39,.12,.12,charcoal);
+  box(this.expandedBed,0,.49,1.91,1.71,.14,.12,bracket);
+  for(const side of [-1,1]){
+   for(const z of [.28,.83])box(this.originalBed,side*.715,.743,z,.055,.09,.16,0x8f683b);
+   for(const z of [.36,1.48])box(this.expandedBed,side*.874,.795,z,.065,.085,.16,0x62756b);
+  }
   tailLights(this.expandedBed,.65,1.958,.83);
   const teal=0x39948c;
   box(this.pickupHood,0,.65,-.86,1.45,.50,.77,teal);
@@ -119,12 +127,17 @@ export class Utility<S extends Freight>{
   for(const side of [-1,1]){
    box(this.pickupBody,side*.69,.82,.68,.075,.31,1.08,teal);
    box(this.pickupHood,side*.51,.71,-1.255,.26,.14,.058,0xf7eac4);
-   box(this.pickupBody,side*.51,.74,1.24,.19,.13,.034,0xdd5142);
+   // Tail lamps are supplied solely by tailLights below.
   }
   tailLights(this.pickupBody,.53,1.277,.74);
-  factoryModel(this.parkedVan,'car-delivery-cab',0,.08,-.535,1.49,1.71,1.49,Math.PI,0xcc8138);
+  box(this.pickupBody,0,.44,1.24,1.35,.135,.115,charcoal);
+  for(const side of [-1,1])for(const z of [.37,.91])box(this.pickupBody,side*.72,.743,z,.045,.09,.16,0x265f5b);
+  // Preserve the bumper coordinate while ending the cabin before the XL
+  // headboard. The old imported shell extended 22 cm through that wall.
+  factoryModel(this.parkedVan,'car-delivery-cab',0,.08,-.652,1.49,1.71,1.256,Math.PI,0xcc8138);
+  this.parkedVan.userData.utilityCab=true;
   factoryModel(this.parkedPickup,'car-pickup-cab',0,.075,-.574,1.49,1.565,1.42,Math.PI,0x39948c);
-  box(this.parkedVan,0,.63,.205,1.28,.58,.047,0xa65d3f);
+  box(this.parkedVan,0,.63,-.038,1.28,.58,.032,0xa65d3f);
   box(this.parkedPickup,0,.76,.132,1.26,.86,.045,0x3d956f);
   this.syncAppearance();
  }

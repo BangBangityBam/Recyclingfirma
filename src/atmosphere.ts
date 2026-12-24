@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type {QAWeather} from './playtest-qa';
 import {HALL,roofLightZ} from './hall';
+import {paintCanvasHorizon,paintCanvasRidges} from './horizon';
 import {sectors,districts,campusSpace} from './campus';
 import {storageFootprints,compactStorageFootprints} from './campus-storage';
 import {WetReflections,WATER_Y} from './wet-reflections';
@@ -200,11 +201,17 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
  lightStrength(area:number){return this.lightStrengths[area]??1;}
  // Canvas fallback paints celestial bodies without creating hundreds of triangles.
  paintSky(c:CanvasRenderingContext2D,view:T.PerspectiveCamera,width:number,height:number,zoom:number){
-  const project=(v:T.Vector3)=>{const p=temp.copy(v).applyMatrix4(view.matrixWorldInverse);return p.z<-.1?{x:width*.5+zoom*p.x/-p.z,y:height*.5-zoom*p.y/-p.z,s:zoom/-p.z}:null;};
+  const w=this.weather;paintCanvasHorizon(c,view,width,height,zoom,this.skyColor,w.daylight,w.rain,w.storm);
+  const project=(v:T.Vector3)=>{const p=temp.copy(v).applyMatrix4(view.matrixWorldInverse);return p.z<-2?{x:width*.5+zoom*p.x/-p.z,y:height*.5-zoom*p.y/-p.z,s:zoom/-p.z}:null;};
   const dot=(obj:T.Object3D,r:number,color:string)=>{const p=project(obj.position.clone().add(this.sky.position));if(!p)return;c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,p.s*r,0,TAU);c.fill();};
   if(this.sunDisk.visible)dot(this.sunDisk,1.5,'#fff0d6');if(this.moonDisk.visible){const p=project(this.moonDisk.position.clone().add(this.sky.position));if(p)c.drawImage(this.moonCanvas,p.x-1.9*p.s,p.y-1.9*p.s,3.8*p.s,3.8*p.s);}
   if(this.bolt.visible){c.beginPath();let started=false;for(const b of this.boltPoints){const p=project(b.clone().applyAxisAngle(new T.Vector3(0,1,0),this.bolt.rotation.y).add(this.sky.position));if(!p)continue;if(!started){c.moveTo(p.x,p.y);started=true;}else c.lineTo(p.x,p.y);}c.strokeStyle='#dcefff';c.lineWidth=2;c.stroke();}
-  for(const cloud of this.cloudModels){const p=project(cloud.position.clone().add(this.sky.position));if(!p)continue;for(let j=0;j<6;j++){const h=(.65+rand(this.cloudModels.indexOf(cloud)*23+j*8)*.68)*cloud.scale.x;c.fillStyle=(j<2?this.cloudShadow:this.cloudMaterial).color.getStyle();c.beginPath();c.ellipse(p.x+(j-2.5)*1.22*p.s,p.y-(j<2?-.50:.27)*p.s,2.5*h*p.s,1.18*h*p.s,0,0,TAU);c.fill();}}
+  for(const cloud of this.cloudModels)for(const [j,lobe] of cloud.children.entries()){
+   const world=lobe.position.clone().multiply(cloud.scale).applyQuaternion(cloud.quaternion).add(cloud.position).add(this.sky.position),p=project(world);if(!p)continue;
+   const rx=lobe.scale.x*cloud.scale.x*p.s,ry=lobe.scale.y*cloud.scale.y*p.s;if(p.x+rx<0||p.x-rx>width||p.y+ry<0||p.y-ry>height)continue;
+   c.fillStyle=(j<2?this.cloudShadow:this.cloudMaterial).color.getStyle();c.beginPath();c.ellipse(p.x,p.y,rx,ry,0,0,TAU);c.fill();
+  }
+  paintCanvasRidges(c,view,width,height,zoom,this.skyColor,w.daylight,w.rain,w.storm);
  }
  paintRain(c:CanvasRenderingContext2D,w:number,h:number){if(!this.outside||this.weather.rain<=.02)return;c.save();c.strokeStyle='rgba(190,218,235,'+(.45*this.weather.rain)+')';c.lineWidth=1;c.beginPath();for(let i=0;i<80;i++){const x=rand(i*17+3)*w,y=((rand(i*41+5)*h+this.elapsed*h*.72)%h);c.moveTo(x,y);c.lineTo(x-3,y+14);}c.stroke();c.restore();}
 }

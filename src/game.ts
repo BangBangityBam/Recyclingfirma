@@ -634,7 +634,7 @@ for(const [i,update] of parkMotion.entries()){const old=workMotion[i];workMotion
 buildCompactStorage([yardScene,depotScene,industryScene],fullHall);
 const remoteFloodlights=[{parent:empireCampusArt,x:PARK_FLEET_LIGHT.x,z:PARK_FLEET_LIGHT.z,baseY:0,front:1,height:8.3},...PARK_PLOTS.filter(p=>p.status!=='parking'&&p.status!=='reserved').flatMap(p=>[-1,1].map(side=>({parent:empireCampusArt,x:p.building.x+p.building.w/2+side*11,z:p.building.z+p.building.d-1.5,baseY:(p.status==='office'?5.5:8.5)+.02,front:1}))),...CUSTOMER_SITES.flatMap(s=>s.buildings.map(b=>({parent:customersWorld,x:b.x,z:b.z+(s.z<s.roadZ?1:-1)*(b.d/2-1.2),baseY:b.h+.02,front:s.z<s.roadZ?1:-1})))];
 const atmosphere=new Atmosphere(scene,skyDome,hemisphere,sun,[yardScene,depotScene,industryScene],fullHall,remoteFloodlights);
-const updateWind=fullHall?windPark(industryScene):undefined;
+const updateWind=windPark(industryScene,fullHall);
 const shutters=new Map([gate,depotGate,industryGate].map(door=>[door,new RollupGate(door.mesh)]));
 function exitDoor(door:typeof gate,t:number){shutters.get(door)!.pose(t);}
 
@@ -1604,7 +1604,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.35';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.36';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 q('controlHelp').textContent=touch?'Links laufen, auf der rechten Bildhälfte umsehen. Querformat empfohlen.':'WASD zum Laufen, Maus zum Umsehen. Leertaste zum Springen. E bedient den Hebel. Q Menü, I Inventar, Shift+Q wirft.';

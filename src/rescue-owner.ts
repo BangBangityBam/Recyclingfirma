@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {hydraulicCylinder} from './round-motion';
+import {wearMesh} from './workwear-art';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export class RescueOwnerArt{
  private torso=new T.Group();
@@ -8,8 +9,7 @@ export class RescueOwnerArt{
  constructor(root:T.Group,box:Shape){
   const coat=0xe97732,navy=0x28415d,skin=0xc88c65,teal=0x128a8e,sole=0x172536;
   root.add(this.torso);this.torso.name='Tierbesitzer · Arbeitskleidung';
-  box(this.torso,0,1.23,0,.46,.52,.29,coat);
-  box(this.torso,0,1.08,0,.465,.085,.30,0xffdc91);
+  wearMesh(box(this.torso,0,1.23,0,.465,.52,.30,coat),'Tierbesitzer · Arbeitsjacke','jacket',coat,0xffdc91);
   box(this.torso,0,1.43,0,.245,.08,.25,0xd15b30);
   box(this.torso,0,1.52,0,.15,.13,.15,skin);
   box(this.torso,0,1.68,0,.265,.29,.255,skin);
@@ -19,6 +19,8 @@ export class RescueOwnerArt{
    box(this.torso,s*.057,1.71,.132,.034,.037,.019,0x242939);
    box(this.torso,s*.13,1.26,.154,.11,.13,.027,0xcf5e2c);
   }
+  box(this.torso,0,1.265,.152,.027,.40,.014,0x6c4836);
+  box(this.torso,.062,1.38,.158,.083,.045,.018,0xc9ba87);
   box(this.torso,0,1.652,.142,.043,.043,.028,0xb77d54);
   box(this.torso,0,1.606,.132,.08,.021,.016,0x804d3b);
   hydraulicCylinder(this.torso,0,1.85,0,.32,.11,teal);
@@ -30,16 +32,14 @@ export class RescueOwnerArt{
    const knee=new T.Group();knee.position.y=-.414;hip.add(knee);
    box(knee,0,-.207,0,.17,.414,.19,navy);
    const boot=new T.Group();boot.position.y=-.414;knee.add(boot);
-   box(boot,0,-.052,.045,.20,.104,.32,0x263a48);
-   box(boot,0,-.11,.045,.21,.02,.34,sole);
-   box(boot,0,-.02,.153,.19,.08,.10,0x485b64);
+   wearMesh(box(boot,0,-.05,.045,.21,.14,.34,0x263a48),'Tierbesitzer · Arbeitsschuh','boot',0x263a48,0x485b64);
    this.legs.push({hip,knee,boot});
    const shoulder=new T.Group();shoulder.position.set(side*.277,1.39,0);this.torso.add(shoulder);
-   box(shoulder,0,-.125,0,.145,.27,.16,coat);
+   wearMesh(box(shoulder,0,-.125,0,.145,.27,.16,coat),'Tierbesitzer · Oberärmel','sleeve',coat,0xffdc91);
    const elbow=new T.Group();elbow.position.y=-.255;shoulder.add(elbow);
-   box(elbow,0,-.101,0,.132,.205,.145,coat).name='Tierbesitzer · Ärmel';
+   wearMesh(box(elbow,0,-.101,0,.132,.205,.145,coat),'Tierbesitzer · Ärmel','sleeve',coat,0xffdc91);
    box(elbow,0,-.200,0,.142,.034,.155,navy).name='Tierbesitzer · Bündchen';
-   box(elbow,0,-.263,0,.117,.139,.125,skin).name='Tierbesitzer · Hand';
+   wearMesh(box(elbow,0,-.263,0,.117,.139,.125,skin),'Tierbesitzer · Hand','skin',skin,skin);
    this.arms.push({shoulder,elbow});
   }
   this.pose(0,0,false);

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {BELT_IN} from './sorter';
 import {GATE_X,GATE_Z} from './yard';
 import {hydraulicCylinder} from './round-motion';
+import {wearMesh} from './workwear-art';
 
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Load={mesh:T.Object3D};
@@ -45,14 +46,15 @@ export class YardHelper<S extends Load>{
   scene.add(this.root);this.root.visible=false;
   const coat=0xe0a143,navy=0x263c53,skin=0xb77e5b,reflective=0xf4e5a4;
   this.root.add(this.torso);this.torso.name='Hofhelfer · Workwear';
-  box(this.torso,0,1.23,0,.44,.55,.26,coat);
-  box(this.torso,0,1.13,0,.448,.085,.27,reflective);
+  wearMesh(box(this.torso,0,1.23,0,.448,.55,.27,coat),'Hofhelfer · Arbeitsjacke','jacket',coat,reflective,-1);
   for(const side of [-1,1]){
    box(this.torso,side*.13,1.32,-.134,.075,.27,.023,reflective);
    box(this.torso,side*.14,1.19,-.149,.125,.11,.031,0x9b7b49);
-   box(this.torso,side*.14,1.255,-.168,.125,.034,.026,0x594d3c);
+   box(this.torso,side*.14,1.255,-.168,.115,.034,.026,0x594d3c);
   }
-  box(this.torso,0,1.49,0,.24,.115,.19,navy);
+  box(this.torso,0,1.267,-.141,.027,.40,.014,0x425560);
+  box(this.torso,.064,1.39,-.147,.09,.045,.018,0x758d94);
+  box(this.torso,0,1.49,0,.224,.115,.19,navy);
   box(this.torso,0,1.67,0,.24,.26,.24,skin);
   for(const side of [-1,1]){
    box(this.torso,side*.125,1.67,0,.041,.066,.072,skin);
@@ -68,20 +70,17 @@ export class YardHelper<S extends Load>{
    const knee=new T.Group();knee.position.y=-.414;hip.add(knee);knee.name='Kniegelenk';
    box(knee,0,-.205,0,.166,.413,.20,navy);box(knee,0,-.045,-.109,.174,.13,.035,0x3e5061);
    const boot=new T.Group();boot.position.y=-.414;knee.add(boot);boot.name='Arbeitsschuh';
-   box(boot,0,-.052,-.065,.20,.104,.34,0x263039);
-   box(boot,0,-.110,-.065,.208,.020,.35,0x1d2630);
-   // Toe cap is inset from the shoe sides, not a coplanar second shell.
-   box(boot,0,-.018,-.182,.188,.08,.10,0x45545b);
+   wearMesh(box(boot,0,-.049,-.065,.208,.142,.35,0x263039),'Hofhelfer · Arbeitsschuh','boot',0x263039,0x45545b,-1);
    this.legs.push({hip,knee,boot});
    const shoulder=new T.Group();shoulder.position.set(side*.27,1.40,0);this.torso.add(shoulder);
-   box(shoulder,0,-.125,0,.145,.27,.15,coat);
+   wearMesh(box(shoulder,0,-.125,0,.145,.27,.15,coat),'Hofhelfer · Oberärmel','sleeve',coat,reflective,-1);
    const elbow=new T.Group();elbow.position.y=-.255;shoulder.add(elbow);
    // Do not put the glove's side exactly on the sleeve's side plane.
    // The narrow wrist joins a distinct cuff so the hand never z-fights
    // with the orange sleeve during its articulated walk.
-   box(elbow,0,-.105,0,.135,.210,.14,coat).name='Hofhelfer · Ärmel';
+   wearMesh(box(elbow,0,-.105,0,.135,.210,.14,coat),'Hofhelfer · Ärmel','sleeve',coat,reflective,-1);
    box(elbow,0,-.205,0,.144,.034,.149,navy).name='Hofhelfer · Bündchen';
-   box(elbow,0,-.253,-.008,.118,.116,.124,0x343f45).name='Hofhelfer · Handschuh';
+   wearMesh(box(elbow,0,-.253,-.003,.118,.116,.124,0x343f45),'Hofhelfer · Handschuh','glove',0x343f45,0x637073,-1);
    this.arms.push({shoulder,elbow});
   }
   this.sync(false);

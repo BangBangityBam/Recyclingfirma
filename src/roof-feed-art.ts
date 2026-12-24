@@ -59,7 +59,15 @@ export class RoofFeedArt{
    box(root,0,lip-.001,sign*(halfDepth+.058),2*(gap+.08),.006,.035,0xc59747).name='Mündung · Sicherheitskante';
    box(root,sign*(gap+.058),lip-.001,0,.035,.006,2*halfDepth-.006,0xc59747).name='Mündung · Sicherheitskante';
    // Short guide profiles mounted inside the rim, not below the mouth.
-   box(root,sign*(gap+.035),lip+.153,0,.07,.085,2*halfDepth,steel).name='Innenführung';
+   box(root,sign*(gap+.049),lip+.153,0,.056,.085,2*halfDepth-.025,steel).name='Innenführung';
+  }
+  // Broad, sloped reinforcement strips on the fixed front/rear shell.
+  // The strip ends stay clear of the ceiling and the moving gate.
+  const slopeAngle=Math.atan2(topZ-halfDepth-wallThickness,roof-.06-lip-throat);
+  const reinforceY=lip+.78,reinforceZ=halfDepth+wallThickness+Math.tan(slopeAngle)*(reinforceY-lip-throat);
+  for(const sign of [-1,1])for(const x of [-.76,.76]){
+   const rib=box(root,x,reinforceY,sign*(reinforceZ+.018),.076,.76,.052,0x435d68);
+   rib.rotation.x=sign*slopeAngle;rib.name='Trichter · Versteifungsprofil';
   }
   // Metal roll gate. Narrow linked slats move into a compact round cassette
   // on the back edge. The moving surface stays inside the hopper, above

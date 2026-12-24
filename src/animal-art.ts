@@ -8,11 +8,46 @@ const cache=new Map<AnimalKind,Atlas>();
 const material=new T.MeshLambertMaterial({vertexColors:true});
 const fallback=new T.MeshLambertMaterial({color:0x8d7962});
 const bytes=(b64:string)=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+// Coat markings are painted once in bind-pose coordinates. This keeps
+// seams and tabby stripes fixed on the skin during every baked animation
+// rather than calculating a flickering world-space pattern every frame.
+function finishCoat(kind:AnimalKind,base:Float32Array,colors:Float32Array){
+ const ink=new T.Color(),grey=new T.Color(0x666b68),dark=new T.Color(0x43484a),light=new T.Color(0xa2a3a0),
+  pink=new T.Color(0xca9384),cream=new T.Color(0xdccfb6),tan=new T.Color(0xaf8a58),saddle=new T.Color(0x776349);
+ for(let i=0;i<colors.length;i+=3){
+  const x=base[i],y=base[i+1],z=base[i+2],r=colors[i],g=colors[i+1],b=colors[i+2];
+  if(kind==='rat'){
+   if(r<.25)ink.copy(grey).lerp(dark,T.MathUtils.clamp(y*5+.3,.12,.66));
+   else{
+    const bare=z<-.16||z>.153||y<-.095||(y>.014&&z>.055);
+    ink.copy(bare?pink:grey);
+    if(!bare)ink.lerp(light,T.MathUtils.clamp(-y*5+.18,0,.35));
+   }
+  }else if(kind==='cat'){
+   if(r<.27&&Math.abs(r-g)<.02)ink.copy(new T.Color(0x373d3c)); // eyes
+   else if(r>g+.12)ink.copy(pink); // nose
+   else if(r>.52&&Math.abs(r-g)<.04)ink.copy(cream).lerp(light,.18);
+   else{
+    const band=.5+.5*Math.sin(z*87+Math.cos(x*41)*.58+y*7.1);
+    ink.copy(light).lerp(dark,.35+.40*Math.pow(band,3));
+   }
+  }else{
+   if(r<.34)ink.copy(new T.Color(0x454640)); // muzzle/eye accents
+   else if(r<.5)ink.copy(saddle).lerp(tan,.25);
+   else{
+    ink.copy(tan).lerp(cream,T.MathUtils.clamp(.45-y*1.3,0,.57));
+    if(z<.02&&y>.19)ink.lerp(saddle,.28);
+   }
+  }
+  colors.set([ink.r,ink.g,ink.b],i);
+ }
+}
 function atlas(kind:AnimalKind):Atlas{
  let cached=cache.get(kind);if(cached)return cached;
  const source=data[kind],raw=bytes(source.base),baseView=new DataView(raw.buffer),indexRaw=bytes(source.indices),indexView=new DataView(indexRaw.buffer);
  const base=Float32Array.from({length:raw.length/2},(_,i)=>baseView.getInt16(i*2,true)*.0005);
  const colors=Float32Array.from(bytes(source.colors),v=>v/255);
+ finishCoat(kind,base,colors);
  const index=Uint16Array.from({length:indexRaw.length/2},(_,i)=>indexView.getUint16(i*2,true));
  const clips:Atlas['clips']={};
  for(const [name,clip] of Object.entries(source.clips))clips[name as ClipName]={seconds:clip.seconds,
@@ -25,6 +60,9 @@ export class AnimalArt{
  readonly root=new T.Group();
  private mesh:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>|null=null;
  private lastSample='';
+ private lastClip:ClipName|null=null;
+ private lastTime=-1;
+ private transition:{start:number,values:Float32Array}|null=null;
  constructor(readonly kind:AnimalKind){this.root.name='Quaternius · '+kind;}
  pose(name:ClipName,time:number){
   const a=atlas(this.kind),clip=a.clips[name]??a.clips.walk!;
@@ -44,9 +82,17 @@ export class AnimalArt{
   const lo=Math.floor(frame),fraction=frame-lo,next=(lo+1)%clip.frames.length,first=clip.frames[lo],second=clip.frames[next];
   const geometry=this.mesh.geometry,position=geometry.getAttribute('position') as T.BufferAttribute;
   const values=position.array as Float32Array;
+  // Idle/walk/run are independently sampled clips. Their source poses
+  // can be far apart, so changing clip in one frame used to snap the
+  // animal. Crossfade the vertices over a short visual transition.
+  if(this.lastClip&&(this.lastClip!==name||sampleTime<this.lastTime))this.transition={start:sampleTime,values:values.slice()};
+  this.lastClip=name;this.lastTime=sampleTime;
+  const blend=this.transition?T.MathUtils.smoothstep(sampleTime-this.transition.start,0,.14):1;
+  if(blend>=1)this.transition=null;
   let minY=Infinity;
   for(let i=0;i<values.length;i++){
-   values[i]=a.base[i]+(first[i]+(second[i]-first[i])*fraction)*.002;
+   const target=a.base[i]+(first[i]+(second[i]-first[i])*fraction)*.002;
+   values[i]=this.transition?T.MathUtils.lerp(this.transition.values[i],target,blend):target;
    if(i%3===1)minY=Math.min(minY,values[i]);
   }
   // Contact between independently sampled footfalls can otherwise lift
@@ -59,6 +105,6 @@ export class AnimalArt{
  }
  dispose(){
   if(this.mesh){this.root.remove(this.mesh);this.mesh.geometry.dispose();this.mesh=null;}
-  this.lastSample='';
+  this.lastSample='';this.lastClip=null;this.lastTime=-1;this.transition=null;
  }
 }

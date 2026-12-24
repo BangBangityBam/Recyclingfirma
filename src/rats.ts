@@ -32,8 +32,16 @@ export class RatSystem {
    }
    drain.name='Rattengully';scene.add(drain);
   }
-  const hole=new T.Mesh(new T.BoxGeometry(.08,.37,.62),new T.MeshLambertMaterial({color:0x20272a}));
-  hole.name='Rattenwandloch';hole.position.set(vents[1].x,.20,vents[1].z);scene.add(hole);
+  // Inset frame with a separately recessed dark opening. All pieces fit
+  // the old .08 x .37 x .62 facade footprint and do not block gameplay.
+  const opening=new T.Group();opening.name='Rattenwandloch';opening.position.set(vents[1].x,.20,vents[1].z);
+  const holeMat=new T.MeshLambertMaterial({color:0x20272a});
+  const hole=new T.Mesh(new T.BoxGeometry(.046,.28,.53),holeMat);hole.position.x=.013;opening.add(hole);
+  for(const side of [-1,1]){
+   const sideRim=new T.Mesh(new T.BoxGeometry(.08,.278,.045),grateMat);sideRim.position.z=side*.2875;opening.add(sideRim);
+   const endRim=new T.Mesh(new T.BoxGeometry(.08,.045,.62),grateMat);endRim.position.y=side*.1625;opening.add(endRim);
+  }
+  scene.add(opening);
   // A real open-sided barred live trap rather than a triangulated wire box.
   const steel=new T.MeshLambertMaterial({color:0x82918b}),base=new T.MeshLambertMaterial({color:0x43544e}),latch=new T.MeshLambertMaterial({color:0xe0b16b});
   const bar=(x:number,y:number,z:number,w:number,h:number,d:number,material=steel,parent:T.Group=this.trapNode)=>{
@@ -41,18 +49,20 @@ export class RatSystem {
   };
   bar(0,.045,0,.65,.058,.89,base);
   for(const side of [-1,1]){
-   for(const y of [.085,.405])bar(side*.31,y,0,.032,.032,.89);
-   for(let z=-.42;z<=.425;z+=.105)bar(side*.31,.245,z,.021,.33,.021);
+   for(const y of [.085,.405])bar(side*.31,y,0,.024,.028,.858);
+   for(let z=-.39;z<=.391;z+=.0975)bar(side*.31,.245,z,.016,.303,.016);
   }
-  for(let z=-.42;z<=.425;z+=.105)bar(0,.405,z,.65,.022,.022);
-  for(const z of [-.43,.43]){bar(0,.405,z,.65,.034,.034);bar(0,.085,z,.65,.026,.025);}
-  for(let x=-.29;x<=.295;x+=.096)bar(x,.245,-.43,.021,.33,.021);
+  for(let z=-.39;z<=.391;z+=.0975)bar(0,.405,z,.608,.018,.018);
+  for(const z of [-.43,.43]){bar(0,.405,z,.612,.034,.029);bar(0,.085,z,.610,.024,.025);}
+  for(let x=-.27;x<=.271;x+=.09)bar(x,.245,-.43,.016,.303,.016);
   bar(0,.086,.16,.26,.022,.23,steel);bar(0,.416,.40,.12,.036,.065,latch);
   // The live trap has a visible sliding door. It closes on capture and
   // resets visually; the existing one-time recovery and payout stay intact.
   this.trapNode.add(this.trapGate);this.trapGate.name='Lebendfalle · Schiebetür';
-  for(let x=-.29;x<=.295;x+=.096)bar(x,.245,.43,.021,.33,.025,steel,this.trapGate);
-  for(const y of [.08,.405])bar(0,y,.43,.65,.025,.025,steel,this.trapGate);
+  // Slide in its own track behind the fixed front uprights. At the
+  // closed end the previous gate bars shared the exact frame z plane.
+  for(let x=-.26;x<=.261;x+=.087)bar(x,.245,.405,.016,.303,.015,steel,this.trapGate);
+  for(const y of [.08,.405])bar(0,y,.405,.584,.022,.019,steel,this.trapGate);
   this.trapGate.position.y=.35;
   this.trapNode.visible=false;scene.add(this.trapNode);
  }

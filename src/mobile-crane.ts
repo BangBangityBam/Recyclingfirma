@@ -25,6 +25,7 @@ export class MobileCrane<S>{
  private boomCollar:T.Mesh;
  private cable:T.Mesh;
  private winch:T.Group;
+ private winchLead:T.Mesh;
  private wheels:T.Group[]=[];
  private readonly boomStart=new T.Vector3(.54,2.59,0);
  private readonly boomTip=new T.Vector3();
@@ -100,10 +101,30 @@ export class MobileCrane<S>{
   // Fixed pin and drum align with the boom end in all poses.
   const disc=hydraulicCylinder(this.pulley,0,0,0,.36,.30,0x334653);disc.rotation.z=Math.PI/2;
   for(const side of [-1,1])box(this.pulley,side*.185,0,0,.075,.43,.40,paint);
-  this.winch=new T.Group();this.winch.position.set(.54,2.75,.48);this.turret.add(this.winch);
+  // The drum sits on the rear counterweight, with independent fixed
+  // bearing stands. The old drum occupied the boom-mount block itself.
+  this.winch=new T.Group();this.winch.name='Seiltrommel';this.winch.position.set(.54,2.23,.92);this.turret.add(this.winch);
+  for(const side of [-1,1]){
+   const support=box(this.turret,.54+side*.275,2.075,.92,.09,.31,.30,steel);support.name='Seiltrommel · Lagerbock';
+  }
   const drum=hydraulicCylinder(this.winch,0,0,0,.34,.45,0x4d6069);drum.rotation.z=Math.PI/2;
   for(const side of [-1,1]){const flange=hydraulicCylinder(this.winch,side*.24,0,0,.47,.065,steel);flange.rotation.z=Math.PI/2;}
-  box(this.winch,0,.16,0,.36,.035,.045,0xabbdc0);
+  for(let i=0;i<6;i++){
+   const winding=hydraulicCylinder(this.winch,(i-2.5)*.055,0,0,.356,.035,0x667980);
+   winding.name='Seiltrommel · Wicklung';winding.rotation.z=Math.PI/2;
+  }
+  box(this.winch,0,.184,0,.36,.026,.045,0xabbdc0);
+  this.winchLead=hydraulicCylinder(this.turret,0,0,0,.028,1,0x263944);this.winchLead.name='Seil · Führung zur Auslegerbasis';
+  // Two slim chassis access rails, a step and service plate give the
+  // working carrier a recognizable side silhouette without widening it.
+  for(const side of [-1,1]){
+   box(this.carrier,side*.92,.615,-.48,.13,.10,.54,0x5c7175);
+   box(this.carrier,side*.93,.78,.52,.105,.15,.72,paint);
+   for(let j=0;j<4;j++)box(this.carrier,side*.99,.782,.28+j*.16,.025,.06,.075,0x344956);
+   box(this.carrier,side*.93,1.08,-.64,.12,.14,.12,0xf1c689);
+  }
+  box(this.turret,.08,1.625,1.249,.64,.17,.034,0x1d303c);
+  for(let i=0;i<4;i++)box(this.turret,-.14+i*.15,1.625,1.276,.075,.068,.018,0xaac1c4);
   this.cable=hydraulicCylinder(this.root,0,0,0,.043,1,0x293a44);this.cable.name='Hubseil';
   for(let k=0;k<4;k++){
    const a=k*Math.PI/2;
@@ -135,6 +156,13 @@ export class MobileCrane<S>{
   this.boomInner.position.z=(innerStart+length)/2;this.boomInner.scale.z=length-innerStart;
   this.boomCollar.position.z=shell-.10;this.pulley.position.z=length;
   this.winch.rotation.x=(boomEnd-this.height)/.17;
+  // A fixed guide strand attaches to the top of the drum and the boom
+  // pivot. It is independent of drum spin and never floats in the air.
+  const drumTop=new T.Vector3(.54,2.408,.92),guide=this.boomStart.clone().add(new T.Vector3(0,.14,.27));
+  const lead=guide.clone().sub(drumTop);
+  this.winchLead.position.copy(drumTop).addScaledVector(lead,.5);
+  this.winchLead.scale.y=lead.length();
+  this.winchLead.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),lead.normalize());
   this.cable.position.set(this.x,(boomEnd+this.height)/2,this.z);this.cable.scale.y=boomEnd-this.height;
   this.head.position.set(this.x,this.height,this.z);this.head.rotation.y=this.heading+this.slew;
   this.marker.position.set(this.x,.105,this.z);

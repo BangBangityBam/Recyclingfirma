@@ -147,6 +147,21 @@ export class SimpleRenderer {
       return anchor+(nearWall?-.11:.11)+detail;
      }
     }
+    // XL utility cab and headboard are physically separated along Z.
+    // Near the rear view the long cab triangles' mean depth can still
+    // paint over the closer headboard. Bound only these tagged faces by
+    // their common local separating plane, leaving other cargo and the
+    // world in normal painter order.
+    const utilRole=obj.userData.utilityHeadboard?'headboard':obj.parent?.userData.utilityCab?'cab':null;
+    const utilRoot=obj.parent?.parent;
+    if(utilRole&&utilRoot?.children.some(m=>m.visible&&m.children.some(c=>c.userData.utilityHeadboard))){
+     const localEye=utilRoot.worldToLocal(eye.clone());
+     if(localEye.z>.35&&localEye.z>Math.abs(localEye.x)*.55){
+      const seam=utilRoot.localToWorld(new T.Vector3(0,.91,.04)).applyMatrix4(camera.matrixWorldInverse),d=-seam.z;
+      if(utilRole==='cab')return Math.max(distance(points),d+.04);
+      return Math.min(distance(points),d);
+     }
+    }
     if(!obj.userData.architectureSurface)return distance(points);
     const wn=normal.clone().transformDirection(camera.matrixWorld);
     if(Math.abs(wn.y)>.15)return distance(points);
@@ -200,12 +215,17 @@ export class SimpleRenderer {
    }
    const cv=a.map(([x,y,z])=>new T.Vector3(x*sz.x,y*sz.y,z*sz.z).add(center).applyMatrix4(model));
    for(let k=0;k<6;k++){
+    if(obj.userData.terrain&&k!==4)continue;
     const shape=sides[k].map(i=>cv[i]), origin=shape[0];
     const normal=shape[1].clone().sub(origin).cross(shape[2].clone().sub(origin));
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
     const points=clip(shape);if(points.length<3)continue;
     const depth=facadeDepth(points,normal);
-    const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(depth)).getStyle();
+    // Terrain tiles have identical world material. Per-tile mean fog made
+    // large blue squares appear and disappear when the camera turned.
+    // Use a stable slight haze for the continuous ground; foreground
+    // buildings and other geometry retain their normal distance fog.
+    const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(depth)).getStyle();
     list.push({points,depth,paint,pass,wire:material.wireframe===true});
    }
   };

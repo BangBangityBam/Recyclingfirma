@@ -73,7 +73,8 @@ export class ConveyorBuild{
   }
  }
  private branchVisual(parent:T.Object3D,side:BeltBranch,physical=false){
-  this.box(parent,side*.58,.127,0,.425,.11,.74,0x426677);
+  // The branch base meets the main chassis without overlapping its top face.
+  this.box(parent,side*.58875,.127,0,.4075,.11,.74,0x426677);
   for(const z of [-.35,.35])this.box(parent,side*.58,.238,z,.425,.12,.055,0x6ca4ac);
   if(!physical){
    this.box(parent,side*.51,.30,0,.49,.038,.12,0x8ed5fb);
@@ -97,15 +98,15 @@ export class ConveyorBuild{
  }
  private bufferVisual(frame:T.Group,physical=false){
   this.box(frame,0,.19,0,1.18,.15,1.20,0x725548).name='Pufferboden';
-  for(const x of [-.53,.53])this.box(frame,x,.34,0,.10,.29,1.16,0xde9d5f);
-  for(const z of [-.565,.565])this.box(frame,0,.239,z,.99,.05,.07,0xe8b67b);
+  for(const x of [-.53,.53])this.box(frame,x,.331,0,.10,.272,1.146,0xde9d5f);
+  for(const z of [-.565,.565])this.box(frame,0,.251,z,.99,.04,.056,0xe8b67b);
   if(physical){
    this.feet(frame,1.14,1.16,.115);
    // The four clearly painted positions coincide with real grounded stock.
    for(const x of [-.25,.25])for(const z of [-.275,.275]){
     for(const side of [-1,1]){
-     this.box(frame,x+side*.217,BUFFER_SURFACE+.0006,z,.013,.0012,.47,0xd7ae76);
-     this.box(frame,x,BUFFER_SURFACE+.0006,z+side*.238,.448,.0012,.013,0xd7ae76);
+     this.box(frame,x+side*.217,BUFFER_SURFACE+.0038,z,.013,.0012,.47,0xd7ae76);
+     this.box(frame,x,BUFFER_SURFACE+.0038,z+side*.238,.448,.0012,.013,0xd7ae76);
     }
    }
    for(const side of [-1,1])this.box(frame,side*.53,.474,0,.11,.022,1.16,0x9a5c38);
@@ -132,6 +133,12 @@ export class ConveyorBuild{
     }else this.box(frame,side*.36,.27,0,.082,.14,GRID-.055,0x65958b);
    }
    for(let i=0;i<7;i++)rollers.push(roller(frame,0,BELT_SURFACE-HALF_ROLL,(i-3)*.23,.095,.64,'x'));
+   // Distinct bearing plates and reinforcement gussets remain below the
+   // original roller deck; nothing projects into the stock path.
+   for(const side of [-1,1])for(const end of [-1,1]){
+    const brace=this.box(frame,side*.383,.126,end*.59,.023,.086,.18,0x5b7376);brace.name='Bandrahmen · Lasche';
+    this.box(frame,side*.394,.126,end*.59,.014,.035,.048,0x8c9a99).name='Bandrahmen · Befestigung';
+   }
    const motorSide=cell[3]===-1?1:-1;
    const motor=factoryModel(frame,'machine-connection-hole',motorSide*.431,.135,.46,.13,.15,.22,Math.PI/2,0x56747d);motor.name='Bandantrieb · Gehäuse';
    // Direction indicators live on the fixed siderail, never on moving cargo.

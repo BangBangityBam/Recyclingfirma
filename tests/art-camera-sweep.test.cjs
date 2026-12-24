@@ -1,10 +1,10 @@
 const esbuild=require('esbuild'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const code=esbuild.buildSync({stdin:{contents:"export * from './road-fleet';export * from './empire-campus';export * from './simple-renderer';export * as T from 'three';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text,m={exports:{}};
+const code=esbuild.buildSync({stdin:{contents:"export * from './road-fleet';export * from './utility';export * from './empire-campus';export * from './simple-renderer';export * as T from 'three';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text,m={exports:{}};
 class Recorder{
  constructor(){this.shapes=[];this.path=[];}reset(){this.shapes=[];}fillRect(){}beginPath(){this.path=[];}moveTo(x,y){assert(Number.isFinite(x)&&Number.isFinite(y),'non-finite projected point');this.path.push([Math.round(x*100),Math.round(y*100)]);}lineTo(x,y){this.moveTo(x,y);}closePath(){}fill(){this.shapes.push([this.fillStyle,this.path]);}stroke(){}save(){}restore(){}drawImage(){}clip(){}transform(){}translate(){}rotate(){}fillText(){}
 }
 global.CanvasRenderingContext2D=Recorder;global.document={createElement:()=>({width:0,height:0,ctx:new Recorder(),getContext(){return this.ctx;}})};
-new Function('module','require',code)(m,require);const {T,SimpleRenderer,RoadFleet,buildEmpireCampus}=m.exports;
+new Function('module','require',code)(m,require);const {T,SimpleRenderer,RoadFleet,Utility,buildEmpireCampus}=m.exports;
 const renderer=new SimpleRenderer();renderer.setSize(960,540);const ctx=renderer.domElement.ctx;
 function fingerprint(scene){const parts=[];scene.updateMatrixWorld(true);scene.traverse(o=>{if(o.isMesh)parts.push([o.visible,o.matrixWorld.elements.slice(),o.geometry.uuid,o.geometry.attributes.position.version]);});return JSON.stringify(parts);}
 function sweep(scene,x,z,r,centerY){
@@ -39,3 +39,21 @@ for(const point of [[.984,.42,-.55],[.984,.54,.25],[-.45,.54,1.24],[.35,.50,1.24
 }
 assert.equal(frames,187);
 console.log('PASS '+frames+' actual Canvas camera sweeps across 4 vehicles, 6 machines and one loading mineral bin; nonfinite vertices, invisible geometry, geometry mutation and unstable same-view render order checked.');
+
+// Sample the inside face of the XL front wall while the imported cabin
+// lies directly beyond it. This reproduces the visible grey sliver.
+const vanScene=new T.Scene();vanScene.background=new T.Color(0x8db2c4);const van=new Utility(vanScene,box);van.model.visible=true;van.model.position.set(400,0,-65);van.model.rotation.y=0;van.setBed(true);
+let samples=0;
+for(const x of [-3.25,-1.8,1.8,3.25]){
+ const c=new T.PerspectiveCamera(42,960/540,.05,80);c.position.set(400+x,2.25,-65+3.3);c.lookAt(400,.82,-64.75);ctx.reset();renderer.render(vanScene,c);
+ for(const y of [.94,1.06,1.11])for(const X of [-.20,0,.20]){
+  const world=new T.Vector3(400+X,y,-65+.094);
+  const ray=new T.Raycaster(c.position,world.clone().sub(c.position).normalize());
+  const first=ray.intersectObject(van.model,true).find(hit=>{for(let o=hit.object;o;o=o.parent)if(!o.visible)return false;return true;});
+  if(!first?.object.userData.utilityHeadboard)continue;
+  const p=world.project(c),screen=[(480+p.x*480)*100,(270-p.y*270)*100];
+  const paint=ctx.shapes.filter(([,q])=>inside(screen,q)).at(-1)?.[0],rgb=paint?.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)?.slice(1).map(Number);
+  assert(rgb&&rgb[0]>rgb[1]&&rgb[1]>rgb[2],'cab overpaint on XL headboard: '+paint);samples++;
+ }
+}
+assert(samples>=12);console.log('PASS: '+samples+' actual XL front-wall screen samples remain bed-colored, not grey cab glass');

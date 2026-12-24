@@ -3,12 +3,13 @@ const esbuild=require('esbuild');
 const code=esbuild.buildSync({stdin:{contents:`
  export * from './campus-art';
  export * from './wind-park';
+ export {TERRAIN} from './landscape';
  export {Scene,Group,Box3,Vector3,Matrix4} from 'three';
  export {World} from 'cannon-es';`,resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text;
 const ctx=new Proxy({}, {get:()=>()=>{},set:()=>true});
 global.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 const api={exports:{}};new Function('module','require',code)(api,require);
-const {buildCampus,workMotion,windPark,Scene,Group,Box3,Vector3,Matrix4,World}=api.exports;
+const {buildCampus,workMotion,windPark,TERRAIN,Scene,Group,Box3,Vector3,Matrix4,World}=api.exports;
 const scene=new Scene(),groups=Array.from({length:3},()=>new Group());
 scene.add(...groups);buildCampus(groups,new World(),true);
 const labels=['GIESSEREI','PAPIERMÜHLE','MONTAGE','MOTORENWERK'];
@@ -51,7 +52,7 @@ assert.equal(turbines.children.length,3);
 for(const [i,mast] of turbines.children.entries()){
  const rotor=mast.children[0];
  assert(mast.geometry&&rotor.geometry,'merged geometry built without attribute mismatch');
- const base=new Box3().setFromObject(mast,true);assert(Math.abs(base.min.y)<.001);
+ const base=new Box3().setFromObject(mast,true);assert(Math.abs(base.min.y-TERRAIN.top)<.001);
  const radius=rotor.geometry.getAttribute('position');let r=0;
  for(let j=0;j<radius.count;j++)r=Math.max(r,Math.hypot(radius.getY(j),radius.getZ(j)));
  assert(r>10&&r<10.5);assert(22>2*r,'neighbor rotor clearance');
@@ -64,3 +65,12 @@ tick(3,.1);assert(turbines.children.every(t=>t.visible));assert.notEqual(turbine
 tick(3,NaN);assert(turbines.children.every(t=>Number.isFinite(t.children[0].rotation.x)));
 tick(0,.1);assert(turbines.children.every(t=>!t.visible));
 console.log('PASS: aerodynamic wind rotors, shared geometry, ground contact, neighbor clearance, unlock visibility and paused animation');
+
+const canvasTurbines=new Group(),canvasTick=windPark(canvasTurbines,false);scene.add(canvasTurbines);canvasTick(3,.1);
+for(const mast of canvasTurbines.children){
+ const rotor=mast.children[0];for(const mesh of [mast,rotor]){assert(mesh.geometry.index);assert(mesh.userData.fallbackMaterial);assert(mesh.userData.lowPolySilhouette);assert(mesh.geometry.index.count===mesh.geometry.attributes.position.count);}
+ assert(Math.abs(new Box3().setFromObject(mast,true).min.y-TERRAIN.top)<.001);
+ assert(mast.visible);
+}
+canvasTick(0,.1);assert(canvasTurbines.children.every(t=>!t.visible));
+console.log('PASS: Canvas wind park uses real indexed silhouettes; grounded footings in both renderers');

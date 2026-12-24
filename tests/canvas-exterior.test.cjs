@@ -50,3 +50,11 @@ function render(scene,x,y,z,tx,ty,tz){
  assert(!proxy.visible,'render optimization does not mutate persistent visibility');
 }
 console.log('PASS: interior exterior-paint occlusion / unchanged outside order, near detail, far silhouette, whole-bay frustum cull');
+
+{
+ const scene=new Scene();scene.background=new Color(0x83b5d4);scene.fog=new T.Fog(0x8db5d4,10,75);
+ for(const z of [-60,-40,-20]){const t=box(scene,0,-.5,z,20,.2,20,0x879780);t.userData.terrain=true;}
+ const fills=render(scene,0,3,0,0,0,-40);
+ assert(fills.length>=2);assert.equal(new Set(fills.map(v=>v.join(','))).size,1,'terrain top colors must not flicker or turn blue per tile');
+}
+console.log('PASS: continuous fallback terrain has one stable top material across depth and tile boundaries');

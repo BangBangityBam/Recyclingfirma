@@ -2,20 +2,34 @@ import * as T from 'three';
 // One low-poly indexed model and material are shared by every roller. A
 // contrasting longitudinal stripe makes rotation visible without more meshes.
 const steel=new T.Color(0x9aaab0),dark=new T.Color(0x3e5765),end=new T.Color(0x6a7e85);
-export const rollerGeometry=new T.CylinderGeometry(.5,.5,1,12,1,false);
-rollerGeometry.rotateX(Math.PI/2);
-const p=rollerGeometry.getAttribute('position'),n=rollerGeometry.getAttribute('normal'),colors=[] as number[];
-for(let i=0;i<p.count;i++){
- const cap=Math.abs(n.getZ(i))>.8;
- const color=cap?end:p.getX(i)>.35&&p.getY(i)>-.26&&p.getY(i)<.26?dark:steel;
- colors.push(color.r,color.g,color.b);
+// Keep the original twelve-sided cylinder and rotation axle, but make
+// every outer face an explicit quad. In the software renderer the two
+// halves of a long roller face can otherwise be depth-sorted separately.
+function stableRoller(){
+ const g=new T.CylinderGeometry(.5,.5,1,12,1,false);
+ const positions:number[]=[],normals:number[]=[],colors:number[]=[],indices:number[]=[];
+ const p=(j:number,z:number)=>new T.Vector3(.5*Math.cos(j*Math.PI/6),.5*Math.sin(j*Math.PI/6),z);
+ const face=(points:T.Vector3[],c:T.Color,cap=false)=>{
+  const i=positions.length/3,n=points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).normalize();
+  for(const v of points){positions.push(v.x,v.y,v.z);normals.push(n.x,n.y,n.z);colors.push(c.r,c.g,c.b);}
+  indices.push(i,i+1,i+2);if(!cap)indices.push(i,i+2,i+3);
+ };
+ for(let j=0;j<12;j++){
+  face([p(j,-.5),p(j+1,-.5),p(j+1,.5),p(j,.5)],j===0||j===11?dark:steel);
+  const low=new T.Vector3(0,0,-.5),high=new T.Vector3(0,0,.5);
+  face([low,p(j+1,-.5),p(j,-.5),low.clone()],end,true);
+  face([high,p(j,.5),p(j+1,.5),high.clone()],end,true);
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.deleteAttribute('uv');g.setIndex(indices);g.clearGroups();
+ g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
-rollerGeometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+export const rollerGeometry=stableRoller();
 export const rollerMaterial=new T.MeshLambertMaterial({vertexColors:true});
 const fallback=new T.MeshLambertMaterial({color:steel});
 export function roller(parent:T.Object3D,x:number,y:number,z:number,diameter:number,length:number,axis:'x'|'z'='z'){
  const part=new T.Mesh(rollerGeometry,rollerMaterial);
- part.name='Antriebsrolle';part.userData.fallbackMaterial=fallback;
+ part.name='Antriebsrolle';part.userData.fallbackMaterial=fallback;part.userData.stableFaces=true;
  part.position.set(x,y,z);part.scale.set(diameter,diameter,length);
  if(axis==='x')part.rotation.y=Math.PI/2;
  parent.add(part);return part;

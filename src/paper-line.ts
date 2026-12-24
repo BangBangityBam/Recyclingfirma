@@ -54,7 +54,17 @@ export class PaperLine<TItem extends Parcel>{
   // the roller turns; the motor casing must never spin like a propeller.
   box(this.root,x-2.48,1.08,z+.56,.25,.25,.09,0x253847).name='Walzenmotor · Gehäuse';
   box(this.root,x-2.48,1.08,z+.615,.225,.054,.023,0xffb423);
-  this.lamp=indicator(this.root,x-2.48,.83,z+.525);
+  // The old lamp was almost buried within the lower support. Give it a
+  // distinct protected front face below the drive and keep the indicator visible.
+  this.lamp=indicator(this.root,x-2.48,.83,z+.589);
+  this.lamp.lamp.name='Walzenpresse · Betriebsanzeige';
+  for(const side of [-1,1]){
+   box(this.root,x-1.84,.49,z+side*.433,1.28,.12,.035,0x334f63).name='Band · Seitenprofil';
+   for(const dx of [-.53,.53])box(this.root,x-1.84+dx,.49,z+side*.462,.09,.075,.022,0x8398a0).name='Band · Lagerplatte';
+   // Louvered access panels frame the exit cabinet below the stock path.
+   box(this.root,x-3.44,.24,z+side*.473,.47,.25,.021,0x233b47).name='Walzenpresse · Wartungsklappe';
+   for(let j=0;j<4;j++)box(this.root,x-3.44,.16+j*.047,z+side*.491,.34,.017,.015,0x788f98).name='Walzenpresse · Lüftungslamelle';
+  }
   box(this.root,x+.66,.93,z+.38,.13,.09,.12,0xe5a756);
  }
  get full(){return this.load.length===this.capacity;}

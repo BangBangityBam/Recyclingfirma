@@ -229,3 +229,8 @@ Four road vehicles, 21 production/sorting machines, 12 scrap finishes, all eight
 
 ### V102.35 – Morphing and flicker QA
 Corrected 16 near-coplanar plastic-machine surfaces, actual animated cargo/ramp support, sealed visible mineral bin and mounted van trim. Three.js asset and Canvas camera tests plus 2.8 million cargo contact samples. Existing saves and gameplay preserved.
+
+### V102.36 – Folgerunde Grafik und sichtbare Fehler
+- Legacy-Hallentechnik, Walzen, Fahrwerksdetails, Kräne, XL-Transporter, Pickup, Handschuhe, Helfer, Sammelroboter, Tiere, Rattenfallen und Landschaft überarbeitet.
+- Geprüfte Flächenüberlagerungen und echte Durchdringungen gezielt entfernt. Canvas erhält denselben freigeschalteten Windpark, stabilen Gelände-Farbton und neuen Horizont; kein Stilwechsel, keine Änderungen an Progression oder Spielständen.
+- Nachweis und Grenzen in QA-V102.md; Vergleichsbilder stammen direkt aus dem Spielrenderer.

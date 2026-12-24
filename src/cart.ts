@@ -9,6 +9,8 @@ export class Cart<S extends Freight> {
  readonly tray:T.Mesh;
  readonly cargo:S[]=[];
  readonly wheels:T.Group[]=[];
+ private readonly casterForks:T.Group[]=[];
+ private readonly casterRadius=.09;
  pushing=false;
  readonly handle=new T.Vector3();
  private cargoLayout=new CargoLayout();
@@ -32,14 +34,22 @@ export class Cart<S extends Freight> {
   for(const x of [-.52,.52])shape(this.root,x,.50,0,.075,.28,1.39,dark);
   shape(this.root,0,.53,-.66,1.05,.29,.07,green);
   for(const x of [-.43,.43])shape(this.root,x,.65,.69,.076,.68,.076,dark);
-  shape(this.root,0,.985,.74,.97,.085,.087,green);
+  // Use separate end grips, not two nearly coplanar bars occupying
+  // the same space. The dark centre sleeve meets each end exactly.
   shape(this.root,0,.985,.74,.63,.091,.093,0x34494a);
+  for(const side of [-1,1])shape(this.root,side*.4,.985,.74,.17,.085,.087,green);
   for(const x of [-.32,.32])shape(this.root,x,.985,.74,.065,.099,.099,0x9eae9d);
   // Two small recesses give the wagon its characteristic factory-kit
   // visual language, but stay outside the cargo and handle zones.
   for(const x of [-.40,.40])factoryModel(this.root,'structure-yellow-high',x,.27,-.685,.12,.25,.05,0,0xf5bc45);
   for(const x of [-.43,.43])for(const z of [-.49,.48]){
-   const w=new T.Group();w.rotation.order='YXZ';w.position.set(x,.14,z);this.root.add(w);this.wheels.push(w);
+   const mount=shape(this.root,x,.202,z,.15,.036,.17,0x758c87);mount.name='Lenkrollen-Befestigung';
+   const w=new T.Group();w.rotation.order='YXZ';w.position.set(x,this.casterRadius,z);this.root.add(w);this.wheels.push(w);
+   // Forks swivel about the vertical axis but do not tumble with the tyre.
+   // The smaller industrial caster clears the underside of the old frame.
+   const fork=new T.Group();fork.name='Lenkrollen-Gabel';fork.position.set(x,0,z);this.root.add(fork);this.casterForks.push(fork);
+   shape(fork,0,.189,0,.21,.018,.095,0x708582);
+   for(const side of [-1,1])shape(fork,side*.102,.14,0,.025,.10,.078,0x657b77);
    // The cylindrical tyre maintains ground contact as it turns. In the
    // Canvas renderer the vertex colour path also renders the actual circles.
    const cylinder=(radius:number,width:number,x:number,color:number)=>{
@@ -51,7 +61,7 @@ export class Cart<S extends Freight> {
     const material=new T.MeshLambertMaterial({color});
     const wheel=new T.Mesh(g,material);wheel.userData.fallbackMaterial=material;w.add(wheel);
    };
-   cylinder(.14,.18,0,rubber);cylinder(.055,.035,Math.sign(x)*.095,0x9ba6a2);
+   cylinder(this.casterRadius,.17,0,rubber);cylinder(.042,.035,Math.sign(x)*.101,0x9ba6a2);
   }
  }
  setTray(active:boolean){this.tray.visible=active;this.capacity=active?12:10;}
@@ -94,7 +104,7 @@ export class Cart<S extends Freight> {
      const difference=Math.atan2(Math.sin(target-w.rotation.y),Math.cos(target-w.rotation.y));
      const reverse=Math.abs(difference)>Math.PI/2;
      w.rotation.y+=reverse?difference-Math.sign(difference)*Math.PI:difference;
-     w.rotation.x=(w.rotation.x+(reverse?length:-length)/.14)%(Math.PI*2);
+     w.rotation.x=(w.rotation.x+(reverse?length:-length)/this.casterRadius)%(Math.PI*2);
     }
     this.root.position.copy(desired);this.root.rotation.y=yaw;
    }else{
@@ -104,6 +114,7 @@ export class Cart<S extends Freight> {
   this.sync();return true;
  }
  sync(){
+  this.casterForks.forEach((fork,i)=>fork.rotation.y=this.wheels[i].rotation.y);
   this.root.updateMatrixWorld(true);
   const raised=this.tray.visible?[{minX:-.405,maxX:.405,minZ:-.075,maxZ:.555,top:.465}]:[];
   for(const p of this.cargoLayout.arrange(this.cargo,{minX:-.47,maxX:.47,minZ:-.61,maxZ:.64,floor:.38},raised)){
