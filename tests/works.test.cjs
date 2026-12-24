@@ -121,3 +121,14 @@ const beforeAuto=fresh.cash;business.tick(fresh,1);
 assert.equal(fresh.cash-beforeAuto,160);
 assert.equal(business.price(fresh,2),34);
 console.log('PASS: optional goals, all discounts, permanent master status, order bonus and automatic export');
+
+// Output backpressure: full containers do not consume new inputs, old
+// over-capacity saves keep every item, and an already paid-for batch
+// completes once rather than vanishing during migration.
+{
+ const cap=32,c={yard:1,depot:1,industry:1,cash:1000},q=new Works({stock:[12,0,0,cap,0,0,0],owned:1,automatic:1});
+ assert(q.outputFull(0));assert(!q.start(c,0));q.tick(c,20);assert.equal(q.stock[0],12);assert.equal(q.left[0],0);assert.equal(q.stock[3],cap);
+ assert(q.sell(c,0)>0);q.tick(c,.1);assert.equal(q.stock[0],9);assert.equal(q.left[0],4);q.tick(c,5);assert.equal(q.stock[3],cap);assert.equal(q.made[0],1);assert.equal(q.left[0],0);
+ let old=new Works({stock:[6,0,0,cap+3,0,0,0],left:[.2,0,0,0],owned:1,automatic:1});old.tick(c,1);assert.equal(old.stock[3],cap+4);assert.equal(old.made[0],1);old=restore(old);old.tick(c,20);assert.equal(old.stock[3],cap+4);assert.equal(old.stock[0],6);assert.equal(old.made[0],1);
+ console.log('PASS full output waits without consuming input, dispatch resumes, in-flight batch and over-capacity old save retained once');
+}

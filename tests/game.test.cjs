@@ -1441,7 +1441,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   v.model.position.set(14.5,0,6.85);v.model.rotation.y=-Math.PI/2;v.sync();
   g.pos.set(14.5,0,8.75);run.face(14.5,.96,6.85);run.byId('action').onclick();run.tick(3);
   assert(v.driving&&!button.hidden);assert.equal(g.vehicleCameras.mode,'cab');
-  assert.equal(g.vehicleView(),g.camera);assert(g.viewmodel.visible);assert(v.vanCab.visible&&!v.parkedVan.visible);
+  assert.equal(g.vehicleView(),g.camera);assert(!g.viewmodel.visible);assert(v.model.getObjectByName('Fahrer · Lenkradgriffe').visible);assert(v.vanCab.visible&&!v.parkedVan.visible);
   run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'chase');
   const chase=g.vehicleView();assert.notEqual(chase,g.camera);assert(chase.position.distanceTo(v.model.position)>3);
   assert(v.parkedVan.visible&&!v.vanCab.visible&&!g.viewmodel.visible);
@@ -1458,7 +1458,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.byId('view').onpointerdown({pointerType:'mouse',button:0,pointerId:1,clientX:40,clientY:40,preventDefault(){}});
   assert(v.driving,'orbit pointer press cannot eject');
   run.tick(50);button.onclick();run.tick(2);assert.equal(g.vehicleCameras.mode,'cab');
-  assert(v.vanCab.visible&&g.viewmodel.visible);run.byId('action').onclick();run.tick(3);
+  assert(v.vanCab.visible&&!g.viewmodel.visible&&v.model.getObjectByName('Fahrer · Lenkradgriffe').visible);run.byId('action').onclick();run.tick(3);
   assert(!v.driving&&button.hidden&&g.viewmodel.visible&&!run.byId('cross').hidden);
   assert(v.setPickup(true));g.pos.set(v.model.position.x,0,v.model.position.z+1.6);run.face(v.model.position.x,.96,v.model.position.z);
   run.byId('action').onclick();assert(v.driving&&v.isPickup);
@@ -2756,7 +2756,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  // Expire that fixture through the real timer before explicitly spawning
  // the deterministic cat; timer=0 alone does not replace an active pet.
  if(g.pets.active){g.pets.remaining=.001;frames(2);assert(!g.pets.active&&!g.pets.owner.visible);}
- context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;assert(g.pets.active&&g.pets.remaining<=45&&g.pets.remaining>44);assert.equal(g.pets.kind,'Katze');assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
+ context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;assert(g.pets.active&&g.pets.remaining<=45+Math.min(85,Math.ceil(Math.max(0,g.pets.distance-20)/2))&&g.pets.remaining>44);assert.equal(g.pets.kind,'Katze');assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
  assert(!get('petDetail').textContent.includes('Presse'));assert(!get('petDetail').textContent.includes('Anlieferung'));
  g.save.petsHelped=2;const beforePet=g.save.cash, target=g.pets.target.clone();
  g.pos.set(target.x,0,target.z+(target.z>8?-4:4));point(target.x,target.y,target.z);key('KeyE');
@@ -2768,10 +2768,10 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  get('action').onclick();assert(g.pets.carrying&&g.pets.owner.visible);assert.equal(g.save.cash,beforePet);
  const owner=g.pets.target.clone();assert(owner.distanceTo(target)>2);
  g.pos.set(owner.x,0,owner.z+1.3);point(owner.x,owner.y,owner.z);
- get('action').onclick();assert(!g.pets.active&&!g.pets.owner.visible);assert.equal(g.save.cash-beforePet,15);
+ const petReward=g.pets.reward;get('action').onclick();assert(!g.pets.active&&g.pets.owner.visible&&g.pets.owner.getObjectByName('Sprechblase · Danke').visible);assert.equal(g.save.cash-beforePet,petReward);
  const savedPetCash=g.save.cash;get('action').onclick();
  assert.equal(g.save.cash,savedPetCash);assert.equal(g.pets.rescued,1);
- g.pets.timer=0;frames(3);assert(g.pets.active);g.pets.remaining=.01;frames(3);
+ frames(138);assert(!g.pets.owner.visible);g.pets.timer=0;frames(3);assert(g.pets.active);g.pets.remaining=.01;frames(3);
  assert(!g.pets.active&&!g.pets.root.visible&&get('petClock').hidden);assert.equal(g.pets.rescue(),0);assert.equal(g.save.cash,savedPetCash);
 
  // Unlocking moves the physical gate, then a real route crosses into the yard.
@@ -3245,7 +3245,7 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  const huntStorage=new Map([[saveKey,JSON.stringify({cash:20,utility:1,yard:1,depot:1,shift:{...snapshot,items:[]}})]]);
  const hunt=await boot(huntStorage,()=>.94), h=hunt.runtime;
  h.pets.timer=0;hunt.tick(2);
- assert(h.pets.active&&h.pets.target.x>24&&h.pets.remaining>59&&h.pets.remaining<=60);
+ assert(h.pets.active&&h.pets.target.x>24&&h.pets.remaining>59&&h.pets.remaining<=145);
  assert(!hunt.byId('petDetail').textContent.includes('Umschlaglager'));
  const startOwner=h.pets.owner.position.clone();h.pets.age=17.85;hunt.tick(12);
  assert(h.pets.owner.position.distanceTo(startOwner)>.02);
@@ -3254,9 +3254,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  hunt.tick(355);assert(hunt.byId('petNotice').hidden);
  const t=h.pets.target.clone();h.pos.set(t.x,0,t.z+1.42);hunt.face(t.x,t.y,t.z);hunt.byId('action').onclick();
  assert(h.pets.carrying&&h.pets.owner.visible);assert.match(hunt.byId('petClock').textContent,/^Rückgabe · [0-9]+ s$/);assert.equal(h.save.cash,20);
- const npc=h.pets.target.clone();h.pos.set(npc.x,0,npc.z+1.3);hunt.face(npc.x,npc.y,npc.z);hunt.byId('action').onclick();
- assert(!h.pets.active);assert.equal(h.save.cash,38);
- hunt.byId('action').onclick();assert.equal(h.save.cash,38);
+ const npc=h.pets.target.clone(),reward=h.pets.reward;h.pos.set(npc.x,0,npc.z+1.3);hunt.face(npc.x,npc.y,npc.z);hunt.byId('action').onclick();
+ assert(!h.pets.active&&h.pets.owner.visible);assert.equal(h.save.cash,20+reward);
+ hunt.byId('action').onclick();assert.equal(h.save.cash,20+reward);
  const small=await boot(new Map(),()=>.94);
  small.runtime.pets.timer=0;small.tick(2);small.runtime.pets.age=18;small.tick(2);
  assert.equal(small.byId('petTitle').textContent,'Haustier auf dem Gelände');

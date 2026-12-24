@@ -73,7 +73,7 @@ for(const webgl of [true,false]){
   for(const [g,parts] of entries)for(const o of g.parent.children){
    if(!o.name.startsWith('Bewegte Fracht')&&!o.name.startsWith('Bewegter Presskopf'))continue;
    if(!o.visible)continue;
-   const b=new T.Box3().setFromObject(o);for(const a of parts){assert(!overlap(a,b),g.name+' intersects '+o.name+' at '+t+' '+JSON.stringify([a.min.toArray(),a.max.toArray(),b.min.toArray(),b.max.toArray()]));checks++;}
+   const b=new T.Box3().setFromObject(o,true);for(const a of parts){assert(!overlap(a,b),g.name+' intersects '+o.name+' at '+t+' '+JSON.stringify([a.min.toArray(),a.max.toArray(),b.min.toArray(),b.max.toArray()]));checks++;}
   }
  }
  renders.push([webgl,entries.length,rollerMeshes.length]);

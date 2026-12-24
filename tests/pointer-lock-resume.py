@@ -13,6 +13,8 @@ const fixture=`
 globalThis.pointerTest={
  aim(){const t=terminals[0],dir=V(0,0,1).applyQuaternion(t.face.getWorldQuaternion(new T.Quaternion()));pos.copy(t.center).addScaledVector(dir,1.55);pos.y=0;camera.position.copy(pos).add(V(0,1.66,0));camera.lookAt(t.center);camera.updateMatrixWorld();hud();return aimTerminal()===t;},
  yaw(){return yaw;},
+ phase(){return terminalView.phase;},
+ player(){return pos.toArray();},
  paused(){return paused();}
 };`;
 process.stdout.write(require('esbuild').buildSync({stdin:{contents:s+fixture,loader:'ts',resolveDir:process.cwd()+'/src'},bundle:true,write:false,minify:true}).outputFiles[0].contents);
@@ -67,7 +69,11 @@ with sync_playwright() as pw:
   if touch: click('#action')
   else:p.keyboard.press('u')
   p.locator('#shop').wait_for(state='visible');verify_unlock();old=calls()
+  player=p.evaluate('pointerTest.player()');p.wait_for_function('pointerTest.phase()==="focused"')
+  assert p.locator('#shop').get_attribute('data-diegetic')=='yes'
+  assert p.locator('#shop').evaluate('(e)=>getComputedStyle(e).opacity')=='1'
   click('#close');verify_resume(old)
+  p.wait_for_function('pointerTest.phase()==="idle"');assert p.evaluate('pointerTest.player()')==player
   # Nested pause/settings: child modal closes without capturing mouse.
   click('#pauseButton');verify_unlock();old=calls()
   click('#pause .settingsOpen')

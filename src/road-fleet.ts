@@ -4,6 +4,7 @@ import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
 import {stableBoxFaces,faceGeometry} from './stable-box-faces';
+import {cabHands} from './cab-hands';
 export type RoadVehicle='van'|'tow'|'flatbed'|'truck';
 export type RoadCargoKind='wreck'|'car'|'boxes'|'bulk'|'rubble'|'tires'|'sealed'|'organics';
 export type RoadCargo={jobId:string;kind:RoadCargoKind;vehicle:RoadVehicle};
@@ -31,7 +32,7 @@ const normYaw=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
 const clamp01=(v:number)=>clamp(v,0,1);
 const smooth=(v:number)=>{v=clamp01(v);return v*v*(3-2*v);};
 type Wheel={axle:T.Group;tire:T.Group;front:boolean;radius:number};
-type Art={group:T.Group;cab:T.Group;exterior:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[];steeringWheel:T.Group;speedNeedle:T.Group};
+type Art={group:T.Group;cab:T.Group;exterior:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[];steeringWheel:T.Group;speedNeedle:T.Group;poseHands:(active:boolean)=>void};
 const MAT=new Map<number,T.MeshLambertMaterial>();
 function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
@@ -174,6 +175,7 @@ function build(type:RoadVehicle):Art{
  box(steeringWheel,0,0,0,.26,.035,.036,dark).name='Lenkrad · Querstrebe';
  box(steeringWheel,0,-.065,0,.034,.13,.036,dark).name='Lenkrad · untere Speiche';
  box(steeringWheel,0,0,.014,.083,.075,.046,0x56696b).name='Lenkrad · Nabe';
+ const poseHands=cabHands(cab,steeringWheel,.147,new T.Vector3(-w*.19,s.seatY,s.seatZ));
  // A real analogue speed instrument below the driver's sightline. The
  // needle stands at zero at rest and is derived from measured speed.
  const gauge=new T.Group();gauge.name='Straßenfahrzeug · Tacho';cab.add(gauge);
@@ -254,7 +256,7 @@ function build(type:RoadVehicle):Art{
  batchRigidBoxes(ramp,'Verladerampe · Stahl und Führung');
  batchRigidBoxes(group,'Fahrzeugrahmen · Chassis und Heckleuchten',cable?[cable]:[]);
  vehicleContactShade(group,w,d,wheels.map(w=>w.axle.position));
- return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels,steeringWheel,speedNeedle};
+ return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels,steeringWheel,speedNeedle,poseHands};
 }
 function cargoArt(kind:RoadCargoKind){
  const group=new T.Group(),black=0x343d40;
@@ -386,7 +388,7 @@ export class RoadFleet{
  get type(){return this.typeValue;}
  get spec(){return ROAD_VEHICLES[this.typeValue];}
  setCabView(inCab:boolean){this.cabView=inCab;this.art.cab.visible=inCab;this.art.exterior.visible=!inCab;this.art.roof.visible=!inCab;this.syncCabControls();}
- private syncCabControls(){this.art.steeringWheel.rotation.z=this.steering===0?0:-this.steering*1.4;this.art.speedNeedle.rotation.z=1.2-2.4*T.MathUtils.clamp(Math.abs(this.speed)/this.spec.maxSpeed,0,1);}
+ private syncCabControls(){this.art.steeringWheel.rotation.z=this.steering===0?0:-this.steering*1.4;this.art.speedNeedle.rotation.z=1.2-2.4*T.MathUtils.clamp(Math.abs(this.speed)/this.spec.maxSpeed,0,1);this.art.poseHands(this.cabView&&this.driving);}
  get driving(){return this.drivingValue;}
  get cargo(){return this.cargoValue?{...this.cargoValue}:null;}
  get phase(){return this.phaseValue;}

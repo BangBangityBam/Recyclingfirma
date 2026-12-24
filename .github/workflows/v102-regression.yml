@@ -45,6 +45,12 @@ jobs:
           node tests/game.test.cjs --control-guide
           node tests/game.test.cjs --pointer-lock-resume
           node tests/owner-bugfix-game.test.cjs
+          node tests/equipment-motion-game.test.cjs
+          node tests/workshop-discharge.test.cjs
+          node tests/indexed-press.test.cjs
+          node tests/pet-rescue-game.test.cjs
+          node tests/pet-rescue-distance.test.cjs
+          node tests/terminal-view-game.test.cjs
           node tests/road-transition-game.test.cjs
           node tests/road-corridor-game.test.cjs
           node tests/production-receipt-game.test.cjs

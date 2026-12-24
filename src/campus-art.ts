@@ -7,7 +7,7 @@ import {stableBoxBatch,stableFallbackBoxes} from './stable-box-faces';
 import {buildDockIndicator,type DockIndicator} from './dock-status';
 import {roller,spin,rollerGeometry,rollerMaterial} from './round-motion';
 import {indicator} from './machine-motion';
-import {workshopProduct,workshopHead} from './work-product';
+import {workshopProduct,workshopHead,workshopTravel,workshopPiecePose} from './work-product';
 import {factoryModel,type FactoryModel} from './factory-art';
 import {stockyardScrap} from './stockyard-art';
 import * as T from 'three';
@@ -202,12 +202,14 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      workMotion[recipe]=(progress,stock,active=progress>0)=>{
       progress=T.MathUtils.clamp(progress,0,1);
       group.visible=active||stock>0;
-      group.position.x=X+f*(active?progress*6-3:3);
-      signal(active,stock>0);head(progress,active);
+      group.position.x=X+f*(active?workshopTravel(progress):3);
+      const top=workshopPiecePose(group,recipe,progress,active,1.335);
+      signal(active,stock>0);head(progress,active,top);
       // Advance the remaining travel on completion (also when automatic
       // processing starts a new cycle immediately at progress zero).
-      const advance=wasActive?(active?(progress>=lastProgress?progress-lastProgress:1-lastProgress+progress):1-lastProgress):active?progress:0;
-      const delta=advance*6/.19*-f;
+      const travel=active?workshopTravel(progress)+3:0,prior=workshopTravel(lastProgress)+3;
+      const distance=wasActive?(active?(progress>=lastProgress?travel-prior:6-prior+travel):6-prior):travel;
+      const delta=distance/.19*-f;
       if(delta){phase=(phase+delta)%(Math.PI*2);poseRollers(phase);for(const part of fallbackRollers)spin(part,delta);}
       lastProgress=active?progress:0;wasActive=active;
      };

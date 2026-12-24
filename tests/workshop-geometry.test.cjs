@@ -27,6 +27,17 @@ for(const [i,label] of labels.entries()){
  motion(.5,1,true);assert(Math.abs(obj.position.x-start)>2.99);assert(head.position.y<up-.75);
  scene.updateMatrixWorld(true);
  assert(new Box3().setFromObject(head,true).min.y>new Box3().setFromObject(obj,true).max.y,'tool never clips product');
+ // Real physical pressing: the conveyor stops and the lowered platen
+ // follows the workpiece throughout compression, not a hovering tool.
+ motion(.40,1,true);const raw=new Box3().setFromObject(obj,true),rawX=obj.position.x;rolls.getMatrixAt(0,a);
+ for(const progress of [.40,.44,.50,.56,.62]){
+  motion(progress,1,true);scene.updateMatrixWorld(true);const part=new Box3().setFromObject(obj,true),ram=new Box3().setFromObject(head,true);rolls.getMatrixAt(0,b);
+  assert(Math.abs(ram.min.y-part.max.y-.001)<.0001,'ram really contacts material');
+  assert.equal(obj.position.x,rawX);assert.deepEqual(a.elements,b.elements,'conveyor stops during pressing');
+  assert(Math.abs(part.min.y-1.335)<.001);
+ }
+ const final=new Box3().setFromObject(obj,true);if(i<=1){assert(final.max.y<raw.max.y-.15,'raw material compressed');assert(Math.abs(final.max.x-raw.max.x)<.001&&Math.abs(final.max.z-raw.max.z)<.001);}else assert(Math.abs(final.max.y-raw.max.y)<.001,'assembly does not crush product');
+ motion(.74,1,true);assert.equal(head.position.y,up);motion(.9,1,true);assert(Math.abs(obj.position.x-rawX)>1.7,'product travels to output only when ram retracted');
  motion(.95,0,true);rolls.getMatrixAt(0,a);motion(0,1,true);rolls.getMatrixAt(0,b);
  assert.notDeepEqual(a.elements,b.elements,'immediate automatic restart completes prior roller travel');
  assert.equal(obj.position.x,start,'new batch resets to input');assert.equal(head.position.y,up);
@@ -50,7 +61,7 @@ assert(frozen.length>900,'fixed campus shell and stockyard remain static');
 const moving=fallback.getObjectByName('Werkstück · GIESSEREI');
 assert(moving.matrixAutoUpdate&&moving.matrixWorldAutoUpdate);
 workMotion[0](.15,0,true);fallback.updateMatrixWorld(true);const x=moving.getWorldPosition(new Vector3()).x;
-workMotion[0](.68,0,true);fallback.updateMatrixWorld(true);assert(Math.abs(moving.getWorldPosition(new Vector3()).x-x)>3);
+workMotion[0](.95,0,true);fallback.updateMatrixWorld(true);assert(Math.abs(moving.getWorldPosition(new Vector3()).x-x)>3);
 for(const {o,mat} of frozen)assert.deepEqual(o.matrixWorld.elements,mat,'static campus geometry moved during a working production animation');
 console.log('PASS '+frozen.length+' cached static transforms retain position while actual product animates');
 

@@ -2,6 +2,7 @@ import {vehicleContactShade} from './vehicle-contact-shade';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {hydraulicCylinder} from './round-motion';
+import {craneControlHands} from './cab-hands';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 export type CranePose=[number,number,number,number,number];
 export type Clear=(x:number,z:number,margin:number)=>boolean;
@@ -20,6 +21,9 @@ export class MobileCrane<S>{
  private readonly direction=new T.Vector3();
  private readonly boomRig=new T.Group();
  private readonly cabGlass=new T.Group();
+ private readonly controlLevers:T.Group[]=[];
+ private readonly poseHands:(active:boolean)=>void;
+ private cabView=false;
  private readonly pulley=new T.Group();
  private boomOuter:T.Mesh;
  private boomInner:T.Mesh;
@@ -78,10 +82,12 @@ export class MobileCrane<S>{
   box(this.turret,-.46,2.12,.12,.48,.45,.16,0x253b47);
   box(this.turret,-.46,1.93,-.05,.46,.16,.43,0x3a505c);
   for(const s of [-1,1]){
-   box(this.turret,-.46+s*.37,2.04,-.50,.13,.13,.26,steel);
-   box(this.turret,-.46+s*.37,2.17,-.55,.045,.22,.045,0x63767f);
-   box(this.turret,-.46+s*.37,2.29,-.55,.095,.08,.075,0x263747);
+   box(this.turret,-.46+s*.27,2.04,-.69,.13,.13,.26,steel);
+   const lever=new T.Group();lever.name=s<0?'Kran · Fahr-/Drehhebel':'Kran · Auslegerhebel';lever.position.set(-.46+s*.27,2.06,-.73);this.turret.add(lever);this.controlLevers.push(lever);
+   box(lever,0,.11,0,.045,.22,.045,0x63767f);
+   box(lever,0,.23,0,.095,.08,.075,0x263747).name='Kran · realer Hebelgriff';
   }
+  this.poseHands=craneControlHands(this.turret,this.controlLevers,new T.Vector3(-.46,2.64,-.29));
   for(let j=0;j<4;j++)box(this.turret,-.77+j*.18,2.06,-.92,.11,.025,.08,j?0x60dec6:0xff7330);
   box(this.turret,.53,2.12,.05,.67,1.54,.8,paint);
   for(const side of [-1,1]){
@@ -169,10 +175,10 @@ export class MobileCrane<S>{
   this.head.position.set(this.x,this.height,this.z);this.head.rotation.y=this.heading+this.slew;
   this.marker.position.set(this.x,.105,this.z);
  }
- setCabView(value:boolean){this.cabGlass.visible=!value;}
+ setCabView(value:boolean){this.cabGlass.visible=!value;if(this.cabView!==value){this.cabView=value;this.poseHands(value);}}
  protected animateTool(_dt:number){}
  camera(cam:T.PerspectiveCamera){
-  this.turret.localToWorld(cam.position.set(-.46,2.64,-.69));
+  this.turret.localToWorld(cam.position.set(-.46,2.64,-.29));
   cam.lookAt(this.x,this.boomMode?.68:1.21,this.z);
  }
  private fits(clear:Clear){
@@ -182,6 +188,12 @@ export class MobileCrane<S>{
  move(dt:number,dx:number,dz:number,clear:Clear,engaged:boolean,heightGoal?:()=>number,motionGuard?:(stage:'travel'|'height')=>boolean){
   const {heading,slew,reach}=this,x=this.panel.x,z=this.panel.z;
   const steer=T.MathUtils.clamp(dx,-1,1),throttle=T.MathUtils.clamp(-dz,-1,1);
+  // Animate real input controls while respecting the carrier's original
+  // collision/boom logic; pressing against an obstacle still moves a lever.
+  const blend=1-Math.exp(-dt*12);
+  this.controlLevers[0].rotation.z=T.MathUtils.lerp(this.controlLevers[0].rotation.z,-steer*.25,blend);
+  this.controlLevers[1].rotation.x=T.MathUtils.lerp(this.controlLevers[1].rotation.x,throttle*.25,blend);
+  if(this.cabView)this.poseHands(true);
   if(this.boomMode){
    this.speed=0;this.slew-=steer*dt*2.4/reach;
    this.reach=T.MathUtils.clamp(reach+throttle*dt*2.15,2,7.5);

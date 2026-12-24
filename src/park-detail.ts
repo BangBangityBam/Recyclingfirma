@@ -288,8 +288,15 @@ const rollerFallback=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa})
 // in the near Canvas renderer as well as the WebGL instance batch.
 export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean,guardAligned=false,depthSections=4){
  const length=d-.24,spacing=w/n,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
- if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
- else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.userData.scaledRollerNormals=true;if(guardAligned){m.userData.architectureSurface=true;m.userData.conveyorRollerCuts=Array.from({length:depthSections-1},(_,i)=>z+(i-(depthSections-2)/2)*d/depthSections);}m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
+ const rotation=new T.Quaternion(),axis=new T.Vector3(0,1,0),matrix=new T.Matrix4(),scale=new T.Vector3(r*2,length,r*2),position=new T.Vector3();
+ let inst:T.InstancedMesh|undefined;const meshes:T.Mesh[]=[];
+ if(webgl){inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,scale));inst.computeBoundingSphere();parent.add(inst);}
+ else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.userData.scaledRollerNormals=true;if(guardAligned){m.userData.architectureSurface=true;m.userData.conveyorRollerCuts=Array.from({length:depthSections-1},(_,i)=>z+(i-(depthSections-2)/2)*d/depthSections);}m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.copy(scale);parent.add(m);meshes.push(m);}
+ return (angle:number)=>{
+  rotation.setFromAxisAngle(axis,angle).premultiply(q);
+  if(inst){for(let i=0;i<n;i++)inst.setMatrixAt(i,matrix.compose(position.set(x+(i-(n-1)/2)*spacing,y,z),rotation,scale));inst.instanceMatrix.needsUpdate=true;}
+  else for(const m of meshes)m.quaternion.copy(rotation);
+ };
 }
 // Distinct service-panel shapes echo the individual processes, not
 // just a recolour of one press. These are fixed low panels on the chassis:

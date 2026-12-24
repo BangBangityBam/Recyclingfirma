@@ -548,3 +548,8 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
   max-height:calc(50dvh - 28px);
  }
 }
+/* Physical terminal view: reveal the UI only as the player's camera reaches
+   the monitor; the surrounding scene remains visible rather than a popup. */
+#shop[data-diegetic=yes],#works[data-diegetic=yes]{width:min(980px,90vw);max-height:83dvh;height:min(83dvh,760px);border-radius:10px;box-shadow:0 0 0 5px #202e3b,0 0 0 9px #526778;}
+#shop[data-diegetic=yes]::backdrop,#works[data-diegetic=yes]::backdrop{background:rgba(11,20,28,.12);}
+@media(max-width:600px){#shop[data-diegetic=yes],#works[data-diegetic=yes]{width:94vw;max-height:90dvh;height:90dvh;}}

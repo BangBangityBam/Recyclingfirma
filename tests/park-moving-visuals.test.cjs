@@ -9,7 +9,7 @@ for(let k=0;k<=40;k++){
  const t=k/40;A.parkSortMotion(1,t,true);A.parkPlasticMotion(t,t,1,1);A.parkWoodMotion(1,t,1,t,1);
  for(const m of A.plantMaterials)A.parkPlantMotion[m](1,t,1,t,1,1,1,1,true);
  root.updateMatrixWorld(true);
- root.traverse(o=>{if(!o.name.startsWith('Bewegte Fracht'))return;const cargo=new T.Box3().setFromObject(o);for(const m of o.parent.children){
+ root.traverse(o=>{if(!o.name.startsWith('Bewegte Fracht'))return;const cargo=new T.Box3().setFromObject(o,true);for(const m of o.parent.children){
   if(!m.name.startsWith('Portalstütze')&&!m.name.startsWith('Bewegter Presskopf')&&!m.name.startsWith('Trichterseite')&&!m.name.startsWith('Kenney '))continue;
   assert(!overlap(cargo,new T.Box3().setFromObject(m)),o.name+' intersects '+m.name+' at '+t+' '+JSON.stringify([cargo.min.toArray(),cargo.max.toArray()]));checks++;
  }});

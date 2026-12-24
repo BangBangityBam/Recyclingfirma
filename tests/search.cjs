@@ -1,11 +1,11 @@
 // Keep search and handoff checks independent of a particular saved map.
 const assert=require('node:assert/strict');
 const T=require('three');
-const src=require('esbuild').buildSync({entryPoints:['src/pet-rescue.ts'],platform:'node',format:'cjs',write:false}).outputFiles[0].text;
+const src=require('esbuild').buildSync({entryPoints:['src/pet-rescue.ts'],bundle:true,external:['three'],platform:'node',format:'cjs',write:false}).outputFiles[0].text;
 const out={exports:{}};
 new Function('module','require',src)(out,require);
 const cam=new T.PerspectiveCamera(),scene=new T.Scene();
-const model=parent=>{const obj=new T.Group();parent.add(obj);return obj;};
+const geom=new T.BoxGeometry(1,1,1),model=(parent,x,y,z,w,h,d,c)=>{const obj=new T.Mesh(geom,new T.MeshLambertMaterial({color:c}));obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj;};
 let border=Infinity,seed=1234;
 const old=Math.random;
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -39,7 +39,7 @@ for(let trial=0;trial<50;trial++){
  assert(pets.canRescue(cam.position,dir));
  assert(!pets.canRescue(cam.position,dir.negate()));
  if(trial%5===0){pets.remaining=.001;tick();}
- else assert.equal(pets.rescue(),pets.kind==='Hund'?18:15);
+ else {const reward=pets.reward;assert.equal(pets.rescue(),reward);assert(pets.owner.visible&&pets.owner.getObjectByName('Sprechblase · Danke').visible);pets.update(2.3,()=>{},true);}
  assert.equal(pets.rescue(),0);
  assert(!pets.active&&!pets.owner.visible&&!pets.root.visible);
  assert.equal(pets.root.parent,scene);

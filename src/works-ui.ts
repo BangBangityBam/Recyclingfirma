@@ -1,6 +1,6 @@
 import {drawStage} from './progression';
 import {industryRampWait} from './yard-lines';
-import {Works,goods,recipes,type Company} from './works';
+import {Works,goods,recipes,outputCapacity,type Company} from './works';
 
 const motifs=[
  '<path fill="#84ccfa" d="M8 46 17 23 51 14 63 34 26 55Z"/><path fill="#d1f4ff" d="M17 23 35 31 51 14 32 9Z"/><path fill="#478ec9" d="M26 55 35 31 51 14 63 34Z"/>',
@@ -41,7 +41,8 @@ export function worksScreen(w:Works,c:Company,commit:()=>void,beforeAction:()=>v
   if(!on)return;
   const waiting=i===4?w.stock[6]>0&&w.stock[6]<=w.reserve(3):
    w.ready(c,i)&&recipes[i].needs.some(([k,n])=>k>=3&&w.stock[k]-w.reserve(k-3)<n);
-  if(waiting)button.textContent=name+' an · reserviert';
+  if(i<4&&w.outputFull(i)&&!w.left[i])button.textContent=name+' an · Sammelcontainer voll';
+  else if(waiting)button.textContent=name+' an · reserviert';
  }
  const duration=(t:number)=>Number((t/w.speed).toFixed(1)).toString().replace('.',',')+' s';
  return (timersOnly=false)=>{
@@ -76,9 +77,9 @@ export function worksScreen(w:Works,c:Company,commit:()=>void,beforeAction:()=>v
    k.needs.textContent=r.needs.map(([j,n])=>w.stock[j]+'/'+n+' '+goods[j]).join(' + ');
 
    k.make.disabled=!w.ready(c,i);
-   if(!busy)k.make.textContent=locked?['Hof A öffnen','Hof A öffnen','Lager B öffnen','Industrie C öffnen'][i]:'Fertigen · '+duration(r.seconds);
+   if(!busy)k.make.textContent=locked?['Hof A öffnen','Hof A öffnen','Lager B öffnen','Industrie C öffnen'][i]:w.outputFull(i)?'Sammelcontainer voll':'Fertigen · '+duration(r.seconds);
    k.sell.disabled=locked||!w.stock[i+3];
-   k.sell.textContent=w.stock[i+3]+' da · 1 verkaufen für $'+w.price(c,i);
+   k.sell.textContent=w.stock[i+3]+'/'+outputCapacity[i]+' im Container · 1 verkaufen für $'+w.price(c,i);
    auto(k.repeat,i);
   }
   auto(dispatch,4);

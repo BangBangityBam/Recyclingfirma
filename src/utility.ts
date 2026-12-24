@@ -3,6 +3,7 @@ import * as T from 'three';
 import {kmh,input,smoothSteering,turnDelta,driveSpeed} from './drive-motion';
 import {factoryModel} from './factory-art';
 import {CargoLayout,cargoBounds,type Support} from './cargo-layout';
+import {cabHands} from './cab-hands';
 type Shape=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Freight={volume:number,mesh:T.Object3D,material?:string,kind?:number};
 export class Utility<S extends Freight>{
@@ -30,6 +31,7 @@ export class Utility<S extends Freight>{
  private readonly pickupInterior=new T.Group();
  private readonly driverControls=new T.Group();
  private readonly steeringWheel=new T.Group();
+ private readonly poseHands:(active:boolean)=>void;
  private steerVisual=0;
  private steering=0;
  get maxSpeed(){return kmh(180);}
@@ -89,6 +91,7 @@ export class Utility<S extends Freight>{
   box(steering,0,0,0,.255,.035,.038,charcoal);
   box(steering,0,-.057,0,.033,.13,.04,charcoal);
   box(steering,0,0,0,.083,.077,.042,0x536668);
+  this.poseHands=cabHands(this.driverControls,steering,.135,new T.Vector3(0,1.43,0));
   // Functional rear lights remain visible from chase/orbit cameras. Keep the
   // red and clear lenses on each actual body, including the XL tailgate.
   const tailLights=(body:T.Group,w:number,z:number,y:number)=>{
@@ -148,7 +151,7 @@ export class Utility<S extends Freight>{
   this.vanCab.visible=!this.pickup&&inside;
   this.pickupHood.visible=this.pickup&&inside;
   this.pickupInterior.visible=this.pickup&&inside;
-  this.driverControls.visible=inside;
+  this.driverControls.visible=inside;this.poseHands(inside);
   this.parkedVan.visible=!this.pickup&&!inside;
   this.parkedPickup.visible=this.pickup&&!inside;
   for(const tire of this.tires){
@@ -210,7 +213,7 @@ export class Utility<S extends Freight>{
  // axle while preserving the existing rolling animation around local X.
  private poseDriveArt(angle:number,braking:boolean,reversing:boolean){
   for(const t of this.tires)t.carrier.rotation.y=t.front?angle:0;
-  this.steeringWheel.rotation.z=angle*4.0;
+  this.steeringWheel.rotation.z=angle*4.0;this.poseHands(this.driving&&!this.externalView);
   this.brakeMaterial.color.setHex(braking?0xff3120:0x973c31);
   this.reverseMaterial.color.setHex(reversing?0xfff4d2:0xa59e81);
  }

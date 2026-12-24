@@ -16,7 +16,22 @@ const scene=new Scene(),crane=new IndustrialCrane(scene,box),claw=new ClawStatio
 const clear=()=>true, close=(a,b,eps=.0001)=>Math.abs(a-b)<eps;
 for(const rig of [crane,claw]){
  const outer=rig.boomOuter,inner=rig.boomInner,glass=rig.cabGlass,cable=rig.cable,winch=rig.winch;
- assert(glass.visible);rig.setCabView(true);assert(!glass.visible);rig.setCabView(false);assert(glass.visible);
+ assert(glass.visible);rig.setCabView(true);assert(!glass.visible);
+ const levers=rig.controlLevers,grips=levers.map(l=>l.children.find(x=>x.name.startsWith('Kranfahrer · Griff')));
+ assert(levers.length===2&&grips.every(g=>g.visible));
+ const cam=new T.PerspectiveCamera(62,16/9,.09,100);
+ let handChecks=0;
+ for(const reach of [2,3,5.8,7.5])for(const boom of [false,true]){
+  rig.reach=reach;rig.boomMode=boom;rig.updateRig();
+  for(const steer of [-1,0,1]){rig.move(.06,steer,0,clear,false);rig.camera(cam);cam.updateMatrixWorld(true);scene.updateMatrixWorld(true);
+   for(const [i,g] of grips.entries()){
+    const contact=g.getObjectByName('Handfläche mit Handrückenschutz').getWorldPosition(new Vector3()),local=levers[i].worldToLocal(contact.clone());
+    assert(Math.abs(local.y-.263)<1e-6&&Math.abs(local.z-.014)<1e-6,'palm tied to real lever knob');
+    const ndc=contact.clone().project(cam);assert(Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1&&ndc.z>-1&&ndc.z<1,'grip actually visible in cab '+JSON.stringify(ndc.toArray()));handChecks++;
+   }
+  }
+ }
+ assert(handChecks===48);rig.setCabView(false);assert(glass.visible&&grips.every(g=>!g.visible));
  for(const reach of [2,3,5.8,7.5])for(const heading of [-Math.PI/2,0,1.9]){
   rig.heading=heading;rig.slew=.36;rig.reach=reach;rig.height=1.9;rig.updateRig();scene.updateMatrixWorld(true);
   const end=rig.pulley.getWorldPosition(new Vector3());

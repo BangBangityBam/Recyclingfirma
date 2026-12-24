@@ -140,6 +140,13 @@ export class SimpleRenderer {
      const visible=clip(points);if(visible.length>=3)list.push({points:visible,depth:distance(visible),paint:'rgba(17,31,43,'+alpha+')',pass:layer(.685),wire:false,noStroke:true});
     }return;
    }
+   if(obj.userData.groundWet){
+    if(!realCanvas)return;
+    const pos=box.getAttribute('position'),ring:T.Vector3[]=[];
+    for(let i=1;i<pos.count;i+=3)ring.push(new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(model));
+    const points=clip(ring),alpha=(obj.material as T.Material).opacity;
+    if(points.length>=3)list.push({points,depth:distance(points),paint:'rgba(54,69,77,'+alpha+')',pass:layer(.63),wire:false,noStroke:true});return;
+   }
    if(obj.userData.groundPuddle){
     if(!realCanvas)return;
     const pos=box.getAttribute('position'),ring:T.Vector3[]=[];
@@ -250,7 +257,8 @@ export class SimpleRenderer {
     // far walls -> contents -> near walls, preserving the normal scene pass.
     const role=obj.userData.cargoBinRole,group=obj.parent;
     if(role&&group){
-     const anchor=-group.getWorldPosition(new T.Vector3()).applyMatrix4(camera.matrixWorldInverse).z;
+     const binAnchor=obj.userData.cargoBinAnchor as [number,number,number]|undefined;
+     const anchor=-(binAnchor?new T.Vector3(...binAnchor):group.getWorldPosition(new T.Vector3())).applyMatrix4(camera.matrixWorldInverse).z;
      const detail=T.MathUtils.clamp((distance(points)-anchor)*.018,-.035,.035);
      if(role==='floor')return anchor+.17+detail;
      if(role==='contents')return anchor+detail;
@@ -501,6 +509,6 @@ export class SimpleRenderer {
    else{c.fillStyle=face.paint;c.fill();if(!face.noStroke){c.strokeStyle=face.paint;c.lineWidth=.45;c.stroke();}}
   }
   paintWater();
-  if(realCanvas&&atmosphere)atmosphere.paintRain(c,w,h);
+  if(realCanvas&&atmosphere)atmosphere.paintRain(c,w,h,camera);
  }
 }

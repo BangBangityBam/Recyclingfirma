@@ -53,7 +53,7 @@ const pet=new PetRescue(scene,box,new T.Group(),()=>true);pet.timer=0;pet.update
 const snapshot=pet.snapshot();
 const other=new PetRescue(scene,box,new T.Group(),()=>true);other.restore(snapshot,true);assert(other.active);
 assert(other.owner.position.distanceTo(pet.owner.position)<.001);
-other.pickup();assert.equal(other.rescue(),other.reward);assert(!other.owner.visible);
+other.pickup();assert.equal(other.rescue(),other.reward);assert(other.owner.visible&&other.owner.getObjectByName('Sprechblase · Danke').visible);other.update(2.3,()=>{},true);assert(!other.owner.visible);
 console.log('PASS: CC0 wheels ground/roll/block/pause, loaded cargo deck contact including thin paper and reload, owner grounded gait and waving elbow, pet rescue restore and payout');
 for(const webgl of [false,true]){const bot=new SmallCollector(scene,box,3,webgl);const keys=['rack','heavy','drive','reach'];assert(keys.every(k=>!bot.cart.getObjectByName('Sammler · Upgrade '+k).visible));
  for(const key of keys){bot.upgrades[key]=true;bot.update(.02,false,()=>0,()=>true,()=>[],()=>false);for(const k of keys)assert.equal(bot.cart.getObjectByName('Sammler · Upgrade '+k).visible,bot.upgrades[k]);}

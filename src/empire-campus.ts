@@ -16,7 +16,8 @@ import {PLANTS,plantMaterials,type PlantMaterial} from './park-plants';
 import * as T from 'three';
 import {goods} from './works';
 import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
-import {workshopProduct,workshopHead} from './work-product';
+import {workshopProduct,workshopHead,workshopPiecePose,workshopDischarge,workshopBin} from './work-product';
+import {indexedPress,processBin,processBinSpec,type PressMode} from './indexed-press';
 import {leftServiceProps,leftServiceArt} from './park-left-service-art';
 import {fixedInventoryDetail,industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
@@ -113,6 +114,12 @@ export const PARK_TERMINALS=PARK_PLOTS.filter(p=>['metal','paper','assembly','mo
  plot:p,x:p.entry.x,z:p.entry.z,recipe:['metal','paper','assembly','motors'].indexOf(p.status)
 }));
 export const PARK_MACHINES=PARK_TERMINALS.map(t=>({x:t.x+10,z:t.z,w:8.0,d:2.1,h:4.28,recipe:t.recipe}));
+export const PARK_OUTPUT_BINS=PARK_MACHINES.map(m=>({x:m.x+6.2,z:m.z,w:4.2,d:3,h:1.4,recipe:m.recipe}));
+export const PARK_PROCESS_BINS=[
+ processBinSpec(PARK_PLASTIC_MACHINES[1],'Kunststoff'),
+ processBinSpec(PARK_WOOD_MACHINES[1],'Holz'),
+ ...plantMaterials.filter(m=>m!=='hazardous').map(m=>processBinSpec(PARK_PLANTS[m].machines[1],m))
+];
 export let parkSortMotion:((queue:number,progress:number,active:boolean)=>void)|undefined;
 export const parkMotion:((progress:number,stock:number,active:boolean)=>void)[]=[];
 const inside=(r:Rect,x:number,z:number)=>x>=r.x-1e-8&&x<=r.x+r.w+1e-8&&z>=r.z-1e-8&&z<=r.z+r.d+1e-8;
@@ -123,7 +130,7 @@ export const PARK_WORKSHOP_PROPS=workshopProps(PARK_PLOTS);
 export const PARK_REAR_PROPS=rearWorkshopProps(PARK_PLOTS);
 export const PARK_LEFT_PROPS=leftServiceProps(PARK_PLOTS);
 export const PARK_SERVICE_PROPS=[...PARK_WORKSHOP_PROPS,...PARK_REAR_PROPS,...PARK_LEFT_PROPS];
-const parkObstacles=[...PARK_SERVICE_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
+const parkObstacles=[...PARK_SERVICE_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,...PARK_OUTPUT_BINS,...PARK_PROCESS_BINS,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
  return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP,PARK_FLEET_LIGHT].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
@@ -236,16 +243,21 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  for(const m of PARK_MACHINES){
   const group=new T.Group();group.name='Fertigungslinie '+m.recipe;root.add(group);
   const deck=box(group,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
-  rollers(group,m.x,1.12,m.z,7.92,m.d,12,.18,webgl,true);machineTrim(group,box,m,'production',m.recipe,webgl);
+  const poseRollers=rollers(group,m.x,1.12,m.z,7.92,m.d,12,.18,webgl,true);machineTrim(group,box,m,'production',m.recipe,webgl);
   const rails=[-1,1].map(side=>box(group,m.x,1.12,m.z+side*m.d/2,.1+m.w,.32,.11,0x53646a));alignFixedConveyor(deck,rails,m,7.92,12,.18,webgl);
   const moveHead=workshopHead(group,m.x,m.z,m.recipe,1);
+  const discharge=workshopBin(root,m.recipe,m.x+6.2,m.z);
   const product=new T.Group();workshopProduct(m.recipe,product);group.add(product);
-  let previous='';
+  let previous='',lastProgress=0,lastTravel=0,phase=0,wasActive=false;
   parkMotion[m.recipe]=(progress,stock,active)=>{
    if(!root.visible)return;
    const key=[progress,stock,active].join('/');
    if(key===previous)return;previous=key;
-   product.visible=active||stock>0;product.position.set(m.x+(active?progress*6-3:3),1.32,m.z);moveHead(progress,active);
+   const out=workshopDischarge(progress,active),travel=active?Math.min(3.95,out.x)+3:0;
+   const distance=wasActive?(active?(progress>=lastProgress?travel-lastTravel:6.95-lastTravel+travel):6.95-lastTravel):travel;
+   if(distance){phase=(phase-distance/.18)%(2*Math.PI);poseRollers(phase);}
+   wasActive=active;lastProgress=progress;lastTravel=travel;
+   product.visible=active||stock>0;product.position.set(m.x+out.x,out.y,m.z);const top=workshopPiecePose(product,m.recipe,progress,active,out.y);moveHead(progress,active,top);discharge.display(stock,active);discharge.tag(product,out.inBin);
   };
   parkMotion[m.recipe](0,0,false);
  }
@@ -279,20 +291,29 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  for(const m of PARK_PLASTIC_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie';root.add(machine);
   const plasticDeck=box(machine,m.x,.47,m.z,m.w,.90,m.d-.17,0x42565c);
-  rollers(machine,m.x,.9725,m.z,5.50,2.04,20,.0525,webgl,true);
+  const spin=rollers(machine,m.x,.9725,m.z,5.50,2.04,20,.0525,webgl,true);
   const plasticRails=[-1,1].map(side=>box(machine,m.x,1.00,m.z+side*1.05,5.63,.14,.10,0x627779));alignFixedConveyor(plasticDeck,plasticRails,{...m,d:2.04},5.50,20,.0525,webgl);
   for(const side of [-1,1])for(const dx of [-1.04,1.04])box(machine,m.x+dx,1.1625,m.z+side*1.12,.20,.485,.28,0x405f59);
   for(const side of [-1,1]){const guard=box(machine,m.x,2.28,m.z+side*(m.d/2-.18),2.4,1.76,.32,0x53816f);guard.name='Portalstütze · Kunststoff';}
   const hoodBase=box(machine,m.x,3.02,m.z,2.4,.29,m.d,0x53816f);if(!webgl)hoodBase.userData.hoodSurfaceGrid=plasticHoodGrid(m,m.index);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
-  for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
+  for(const side of [-1,1]){
+   // The mould's exit casing has a real open material passage.
+   if(m.index&&side===1){for(const z of [-1,1])box(machine,m.x+3.1,.95,m.z+z*1.00,.56,.50,.60,0x7d9296);box(machine,m.x+2.955,.995,m.z,.63,.06,1.40,0x7d9296);}
+   else box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
+  }
   plasticMachineHardware(machine,box,m,m.index);plasticHoodDetails(machine,box,m,m.index,webgl);
   const work=plasticCargo(machine,box,m.index);work.position.set(m.x-2.1,1.35,m.z);
   const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);indicator.name='Betriebslinse · Kunststoff '+m.index;
   const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;
+  // Granulation uses the indexed roller feed; the real mould has a
+  // mechanically guided forming head which meets the work, not a laser.
+  const head=m.index?box(machine,m.x,2.64,m.z,1.56,.30,1.60,0x527d79):undefined;
+  if(head)head.name='Bewegter Presskopf · Kunststoff';
+  const stroke=indexedPress(machine,work,head,{x:m.x,z:m.z,bed:1.025,travel:2.1,mode:m.index?'form':'inspect',mount:2.875,rotate:spin,radius:.0525,output:m.index?processBin(root,box,work,PARK_PROCESS_BINS[0],1.025,0x5a8a78):undefined});
   let prior=-1;
   plasticAnim[m.index]=(progress,stock)=>{
    if(!root.visible)return;
-   work.visible=progress>=0||stock>0;work.position.x=m.x+(progress>=0?progress*4.2-2.1:2.1);
+   stroke(progress,stock);
    const active=progress>=0?1:0;if(active!==prior){mat.color.setHex(active?0x62d79b:0xa7a9a5);prior=active;}
   };plasticAnim[m.index](-1,0);
  }
@@ -315,7 +336,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  for(const m of PARK_WOOD_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Holz · Plattenpresse':'Sperrgut · Demontagelinie';root.add(machine);
   const deck=box(machine,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
-  rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl,true,6);machineTrim(machine,box,m,'wood',m.index,webgl);
+  const spin=rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl,true,6);machineTrim(machine,box,m,'wood',m.index,webgl);
   const rails=[-1,1].map(side=>box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d));alignFixedConveyor(deck,rails,m,7.8,12,.12,webgl);
   for(const dx of [-1.35,1.35])for(const side of [-1,1]){const post=box(machine,m.x+dx,2.13,m.z+side*(m.d/2-.16),.25,1.8,.26,0x8e7751);post.name='Portalstütze · Holz';}
   box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);
@@ -325,12 +346,8 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   const load=new T.Group();load.name='Bewegte Fracht · Holz';machine.add(load);
   if(m.index){for(let k=0;k<3;k++)box(load,0,.12+k*.12,0,1.7,.10,1.1,0xb99966);}
   else factoryModel(load,'furniture-sofa',0,0,0,1.65,1.10,1.1,0,0x916d4a);
-  const modelHeight=new T.Box3().setFromObject(load).max.y;
-  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;status.set(progress>=0);load.visible=count>0||progress>=0;load.position.set(m.x+(progress>=0?progress*4.4-2.2:2.2),1.16,m.z);head.position.y=progress>=0?2.7-.85*Math.sin(Math.PI*progress):2.7;
-   // The animated material is compressed against the actual underside of
-   // the head, never drawn through it. Return to the authored shape at rest.
-   load.scale.y=progress>=0?Math.min(1,Math.max(.12,(head.position.y-.22-load.position.y-.015)/Math.max(.01,modelHeight))):1;
-  };
+  const stroke=indexedPress(machine,load,head,{x:m.x,z:m.z,bed:1.16,travel:2.2,mode:'compress',compression:m.index?.55:.62,mount:2.94,rotate:spin,radius:.12,output:m.index?processBin(root,box,load,PARK_PROCESS_BINS[1],1.16,0xa77e4c,.55):undefined});
+  woodAnim[m.index]=(progress,count)=>{if(!root.visible)return;status.set(progress>=0);stroke(progress,count);};
   woodAnim[m.index](-1,0);
   sign(machine,m.index?'PLATTENPRESSE':'DEMONTAGE',m.x,3.15,m.z+m.d/2+.03,2.98,.32,0);
  }
@@ -351,9 +368,9 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   sign(rack,m.index?'RECYCLINGPLATTEN':'SPERRGUTPUFFER',m.x,2.3,m.z+2.91,4.5,.38,0);
  }
  parkWoodMotion=(queue,demolition,raw,press,boards)=>{
-  woodAnim[0]?.(demolition,queue);woodAnim[1]?.(press,raw+boards);
+  woodAnim[0]?.(demolition,queue);woodAnim[1]?.(press,boards);
   stockModels[0].forEach((m,i)=>{m.visible=i<Math.ceil(queue/2);});
-  stockModels[1].forEach((m,i)=>{m.visible=i<Math.ceil(boards/2);});
+  stockModels[1].forEach((m,i)=>{m.visible=i<Math.ceil(Math.max(0,boards-3)/9*6);});
  };
  for(const material of plantMaterials){
   const plant=PARK_PLANTS[material],c=PLANTS[material],motions:((p:number,count:number)=>void)[]=[],stocks:T.Group[][]=[];
@@ -361,7 +378,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    const machine=new T.Group();root.add(machine);machine.name=c.name+' · '+(m.index?c.second:c.first);
    const deck=box(machine,m.x,.48,m.z,m.w,.96,m.d-.17,0x46686b);
    if(!webgl){deck.userData.conveyorDeckCuts={x:Array.from({length:9},(_,i)=>m.x+(i-4)*.79),z:[m.z-1,m.z,m.z+1]};}
-   rollers(machine,m.x,1.13,m.z,7.9,m.d,10,.14,webgl,true);machineTrim(machine,box,m,material,m.index,webgl);
+   const spin=rollers(machine,m.x,1.13,m.z,7.9,m.d,10,.14,webgl,true);machineTrim(machine,box,m,material,m.index,webgl);
    const rollerCuts=Array.from({length:10},(_,i)=>{const x=m.x+(i-4.5)*.79;return [x-.24,x-.14,x+.14,x+.24];}).flat();
    for(const side of [-1,1]){const rail=box(machine,m.x,1.32,m.z+side*1.92,m.w,.42,.14,0x536d69);rail.name='Förderband · Seitenführung';if(!webgl){rail.userData.architectureSurface=true;rail.userData.conveyorRailCuts=rollerCuts;}}
    for(const end of [-1,1])for(const side of [-1,1]){const post=box(machine,m.x+end*1.35,2.1,m.z+side*(m.d/2-.16),.24,1.8,.26,0x46746a);post.name='Portalstütze · '+material;}
@@ -379,10 +396,11 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    }
    const product=new T.Group();product.name='Bewegte Fracht · '+material;machine.add(product);
    materialSample(product,box,material,!!m.index,m.index?c.productColor:c.inputColor,.90);
-   const productHeight=new T.Box3().setFromObject(product).max.y;
-   motions[m.index]=(p,count)=>{status.set(p>=0);product.visible=count>0||p>=0;product.position.set(m.x+(p>=0?p*4.4-2.2:2.2),1.31,m.z);head.position.y=material==='hazardous'?2.65:p>=0?2.65-.67*Math.sin(Math.PI*p):2.65;
-    product.scale.y=p>=0&&material!=='hazardous'?Math.min(1,Math.max(.12,(head.position.y-.25-product.position.y-.015)/Math.max(.01,productHeight))):1;
-   };
+   // Do not crush electronics, sealed hazardous goods or compost
+   // bags. Distinguish actual forming/crushing tools from inspection.
+   const mode:PressMode=material==='glass'?(m.index?'form':'compress'):material==='tires'?'compress':material==='rubble'&&!m.index?'compress':'inspect';
+   const stroke=indexedPress(machine,product,head,{x:m.x,z:m.z,bed:1.27,travel:2.2,mode,mount:2.825,rotate:spin,radius:.14,output:m.index&&material!=='hazardous'?processBin(root,box,product,PARK_PROCESS_BINS.find(b=>b.name===material)!,1.27,c.productColor,mode==='compress'?.55:1):undefined});
+   motions[m.index]=(p,count)=>{status.set(p>=0);stroke(p,count);};
    motions[m.index](-1,0);sign(machine,m.index?c.secondSign:c.firstSign,m.x,3.1,m.z+1.975,3.12,.31,0);
   }
   for(const rack of plant.racks){
@@ -432,7 +450,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
    for(const y of [.77,2.51]){const band=new T.Mesh(new T.CylinderGeometry(1.692,1.692,.054,20,1,true),new T.MeshLambertMaterial({color:0x546c60}));band.name='Biogas · Stahlspannband';band.position.set(r.x,y,r.z);roundedFallback(band,true);band.userData.tankDepth={x:r.x,z:r.z,role:'band'};piping.add(band);}
    box(root,r.x,.15,r.z,r.w,.3,r.d,0x52665c);const console=box(root,r.x,1.35,r.z+1.76,1.5,1.7,.18,0x364d47);console.userData.tankDepth={x:r.x,z:r.z,role:'panel'};energyMeter=box(root,r.x,.6,r.z+1.87,.32,1.25,.035,0x83c56b);energyLamp=box(root,r.x+.51,1.96,r.z+1.87,.18,.18,.04,0xd3d95e);energyMeter.userData.tankDepth=energyLamp.userData.tankDepth={x:r.x,z:r.z,role:'display'};energyMeter.visible=energyLamp.visible=false;const plate=sign(root,'BIOGAS-ENERGIEPUFFER',r.x,2.4,r.z+1.87,2.85,.34,0);if(plate)plate.userData.tankDepth={x:r.x,z:r.z,role:'display'};
   }
-  parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal,energy,feeding)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,raw+products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(products/c.productCapacity*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));if(energyMeter&&plant.energy){const fraction=energy/Math.max(1,c.energyCapacity);energyMeter.visible=fraction>0;energyMeter.scale.y=Math.max(.001,fraction);energyMeter.position.y=.6+.625*fraction;}if(energyLamp)energyLamp.visible=feeding;};
+  parkPlantMotion[material]=(queue,first,raw,second,products,residue,metal,energy,feeding)=>{if(!root.visible)return;motions[0](first,queue);motions[1](second,products);stocks[0].forEach((model,i)=>model.visible=i<Math.ceil(queue/c.queueCapacity*6));stocks[1].forEach((model,i)=>model.visible=i<Math.ceil(material==='hazardous'?products/c.productCapacity*6:Math.max(0,products-3)/(c.productCapacity-3)*6));sealed.forEach((g,i)=>g.visible=i<Math.ceil(residue/Math.max(1,c.residueCapacity)*6));metalBins.forEach((g,i)=>g.visible=i<Math.ceil(metal/Math.max(1,c.metalCapacity)*6));if(energyMeter&&plant.energy){const fraction=energy/Math.max(1,c.energyCapacity);energyMeter.visible=fraction>0;energyMeter.scale.y=Math.max(.001,fraction);energyMeter.position.y=.6+.625*fraction;}if(energyLamp)energyLamp.visible=feeding;};
  }
  const rackModels:T.Group[][]=[],rackCube=new T.BoxGeometry(1,1,1);
  for(const r of PARK_STOCK_RACKS){

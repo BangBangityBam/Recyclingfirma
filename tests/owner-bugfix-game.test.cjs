@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const file=path.join(__dirname,'game.test.cjs');let source=fs.readFileSync(file,'utf8');
 const marker=" if(process.argv[2]==='--walking-contact'){";
 process.argv[2]='--owner-bugfix-game';
-source=source.replace('globalThis.inspect = {','globalThis.inspect = {updateMag,magnetAttachAge,magnetStrain,magnetReleasedAt,showPressBale,posePress,finishPress,scrapBounds,ROAD_SPECS,roadFleet,roadSpace,roadStrict,');
+source=source.replace('globalThis.inspect = {','globalThis.inspect = {updateMag,magnetAttachAge,magnetStrain,magnetReleasedAt,showPressBale,posePress,finishPress,pressVisualHeight,scrapBounds,ROAD_SPECS,roadFleet,roadSpace,roadStrict,');
 source=source.replace('  state:()=>({','  activateMag:()=>{save.magnet=1;tool=active=true;},state:()=>({');
 const branch=String.raw`
  if(process.argv[2]==='--owner-bugfix-game'){
@@ -21,6 +21,21 @@ const branch=String.raw`
   g.camera.position.z=20;g.updateMag(1/60);assert.equal(piece.mode,'loose','no immediate recapture');
   g.takeInHand(piece,false);assert.equal(piece.mode,'hand','still manually collectable');
   console.log('PASS magnet strain release preserves the actual body/position and permits manual retrieval');
+  // The actual upgrade-screen collider stands at x=-9.44. Use the real
+  // Cannon world and dynamic metal body, not a synthetic 'stuck' flag.
+  const screenPiece=g.spawn(0,-8.8,.66,1.15);let contacts=0;
+  screenPiece.body.addEventListener('collide',e=>{const p=e.body.position;if(Math.abs(p.x+9.44)<.02&&Math.abs(p.z-.66)<.02)contacts++;});
+  g.camera.position.set(-7.4,1.2,.66);g.camera.rotation.set(0,Math.PI/2,0,'YXZ');g.updateMag(1/60);assert.equal(screenPiece.mode,'magnet');
+  for(let i=0;i<60;i++){g.updateMag(1/60);g.phys.step(1/60);}
+  // Player has walked around the end of the display and now faces back.
+  g.camera.position.set(-13.3,1.2,.66);g.camera.rotation.set(0,-Math.PI/2,0,'YXZ');
+  for(let i=0;i<100&&screenPiece.mode==='magnet';i++){g.updateMag(1/60);g.phys.step(1/60);}
+  assert(contacts>0,'real metal contacts upgrade screen');assert.equal(screenPiece.mode,'loose','real obstruction breaks tether');assert(g.phys.bodies.includes(screenPiece.body));
+  const releaseY=screenPiece.body.position.y;assert(releaseY>.30,'object is still above floor at release');
+  for(let i=0;i<90;i++){g.updateMag(1/60);g.phys.step(1/60);}
+  assert(screenPiece.body.position.y<releaseY-.20,'unattached body subsequently falls to floor');
+  assert.equal(screenPiece.mode,'loose');assert(!g.state().mag.includes(screenPiece));
+  console.log('PASS actual metal contacts upgrade screen, magnet detaches, gravity drops same physical body');
   const a=g.spawn(0,0,-4,.6),b=g.spawn(1,0,-4,.6);
   assert(g.deposit(a,true)&&g.deposit(b,true));r.tick(24);g.beginPress(true);
   const base=[a,b].map(s=>new g.T.Box3().setFromObject(s.mesh).getSize(new g.T.Vector3()));
@@ -43,6 +58,16 @@ const branch=String.raw`
    assert(hit?.object===sign,'processing sign obscured at '+y+' '+z+' by '+hit?.object.name);
   }
   console.log('PASS processing sign is exposed in front of its real beam');
+  g.finishPress();let previousHeight=0,previousVolume=0;
+  for(const [size,speed,auto] of [[0,0,0],[1,1,0],[2,2,1]]){
+   Object.assign(g.save,{size,speed,auto});g.showHopper();g.fitObstacles();g.scene.updateMatrixWorld(true);
+   const b=new g.T.Box3().setFromObject(g.press,true),d=b.getSize(new g.T.Vector3()),top=g.pressVisualHeight();
+   assert(b.max.y<=top+.015&&b.max.y>=top-.05,'actual mechanical stack reaches its collision envelope');
+   const volume=d.x*d.y*d.z;assert(d.y>previousHeight&&volume>previousVolume,'higher tier creates a physically larger machine');previousHeight=d.y;previousVolume=volume;
+   const visual=g.obstacles.elevatedBodies().find(({body})=>Math.abs(body.position.x)<.001&&Math.abs(body.position.z+6.2)<.001&&Math.abs(body.position.y+body.shapes[0].halfExtents.y-top)<.001);
+   assert(visual,'upgrade geometry and walking collision envelope grow together');
+  }
+  console.log('PASS three visible press tiers and their actual growing collision hulls, with existing intake position preserved');
   return;
  }
 `;

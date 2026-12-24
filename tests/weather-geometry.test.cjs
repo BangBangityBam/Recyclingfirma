@@ -49,6 +49,19 @@ for(const l of atmosphere.lamps){
  assert(!almost(s.min.z,c.min.z)&&!almost(s.max.z,c.max.z),'crossbar cannot z-fight with pole');
 }
 assert(atmosphere.puddles.length>12);
+// Real nearby rain is one bounded world-space geometry buffer. Wet
+// concrete uses a separate damp halo rather than only shiny puddles.
+const rainTime=900+590,cloudSky=new T.Color(0x83b9d1),weatherView=new T.PerspectiveCamera(64,16/9,.09,90);
+weatherView.position.set(40,1.66,-20);weatherView.lookAt(40,1.1,-30);weatherView.updateMatrixWorld(true);
+const rainUpdate=(a,t)=>a.update(t,weatherView,cloudSky,{},[true,true,true],()=>{});
+fallbackScene.background=new T.Color(0x83b9d1);rainUpdate(atmosphere,rainTime);rainUpdate(fallbackAtmosphere,rainTime);
+const rain=scene.getObjectByName('Lokale Regenstreifen');assert(rain.visible&&rain.geometry.drawRange.count>400&&rain.geometry.drawRange.count<=720);assert(atmosphere.wetPatches.length===3&&atmosphere.wetPatches.every(p=>p.visible&&p.isInstancedMesh&&p.material.opacity>.2));
+assert(fallbackAtmosphere.wetPatches.length===fallbackAtmosphere.puddles.length);
+let strokes=0;const recorder={save(){},restore(){},beginPath(){},moveTo(){},lineTo(x,y){assert(Number.isFinite(x)&&Number.isFinite(y));strokes++;},stroke(){}};fallbackAtmosphere.paintRain(recorder,1280,720,weatherView);assert(strokes>10,'actual projected near rain appears in software renderer');
+const rainBefore=rain.geometry.getAttribute('position').array.slice(0,rain.geometry.drawRange.count*3);weatherView.position.x+=.02;weatherView.updateMatrixWorld(true);rainUpdate(atmosphere,rainTime);const after=rain.geometry.getAttribute('position').array;let stable=0;for(let i=0;i<rainBefore.length;i+=6)if(rainBefore[i]===after[i]&&rainBefore[i+2]===after[i+2])stable++;assert(stable>100,'visible rain does not slide along with camera');
+weatherView.position.set(-10,1.66,0);rainUpdate(atmosphere,rainTime);assert(!rain.visible&&rain.geometry.drawRange.count===0,'no drops in starter hall');
+weatherView.position.set(40,1.66,-20);rainUpdate(atmosphere,900+675);assert(!rain.visible&&atmosphere.wetPatches.every(p=>p.visible&&p.material.opacity>0&&p.material.opacity<.30));rainUpdate(atmosphere,900+820);assert(atmosphere.wetPatches.every(p=>!p.visible));
+console.log('PASS near world-space rain, grounded damp patches, indoor exclusion, camera-stable drops, lingering and drying');
 const a=atmosphere.puddles[0].geometry.getAttribute('position');
 assert.equal(a.count,48,'one triangle per 16 sectors; no double-painted sector');
 const read=i=>new T.Vector3().fromBufferAttribute(a,i);

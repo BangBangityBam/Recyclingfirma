@@ -5,10 +5,11 @@ import {paintCanvasHorizon,paintCanvasRidges} from './horizon';
 import {sectors,districts,campusSpace} from './campus';
 import {storageFootprints,compactStorageFootprints} from './campus-storage';
 import {WetReflections,WATER_Y} from './wet-reflections';
-import {PARK_PLOTS,parkBlocked} from './empire-campus';
+import {PARK_PLOTS,PARK_BUILDINGS,parkBlocked} from './empire-campus';
+import {CUSTOMER_FOOTPRINTS} from './customer-world';
 
 export const DAY_SECONDS=900;
-const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8;
+const TAU=Math.PI*2, CYCLE=DAY_SECONDS*8,RAIN_DROPS=360;
 const smooth=T.MathUtils.smoothstep;
 export type Lighting={hallLights?:number;yardLights?:number;depotLights?:number;industryLights?:number};
 type Lamp={pos:T.Vector3;area:number;lens:T.MeshBasicMaterial;parent:T.Object3D};
@@ -40,13 +41,17 @@ export class Atmosphere{
  private lightOwners:(Lamp|undefined)[]=[];private previousElapsed:number|undefined;private previousOverride:QAWeather='auto';
  readonly pool:T.PointLight[]=[];
  readonly puddles:T.Mesh[]=[];
+ readonly wetPatches:T.Mesh[]=[];
+ private readonly rainPosition=new Float32Array(RAIN_DROPS*6);
+ private rainCount=0;
  readonly reflection:WetReflections|null;
  private floodLevel=0;
  private readonly cloudMaterial=new T.MeshBasicMaterial({color:0xe7eef5,depthWrite:false,depthTest:false});
  private readonly cloudShadow=new T.MeshBasicMaterial({color:0xc4d3dc,depthWrite:false,depthTest:false});
  private readonly sunDisk=new T.Mesh(new T.SphereGeometry(1.5,24,12),new T.MeshBasicMaterial({color:0xffecd3,depthWrite:false,depthTest:false}));
  private readonly moonDisk:T.Mesh;private readonly moonCanvas:HTMLCanvasElement;private readonly moonTexture:T.CanvasTexture;
- private readonly bolt=new T.Group();private readonly boltPoints:T.Vector3[]=[];private readonly lines:T.LineSegments;private readonly rainMat=new T.LineBasicMaterial({color:0xb7d4e7,transparent:true,opacity:.45,depthWrite:false});
+ private readonly bolt=new T.Group();private readonly boltPoints:T.Vector3[]=[];private readonly lines:T.LineSegments;private readonly rainMat=new T.LineBasicMaterial({color:0xd0e4f0,transparent:true,opacity:.68,depthWrite:false});
+ private readonly wetMat=new T.MeshBasicMaterial({color:0x36454d,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  private readonly puddleMat=new T.MeshBasicMaterial({color:0x607a88,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  private lightStrengths=[1,1,1,1];private access=[true,false,false,false];private lastMoon=-1;private lastThunder=0;
  private localBrightness=1;private outside=false;private view=new T.Vector3();private readonly skyColor=new T.Color();private readonly daylightColor=new T.Color();
@@ -161,8 +166,16 @@ export class Atmosphere{
     }
    }
   }
-  // The material for the Canvas fallback retains its opacity API.
-  const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(150*6),3));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
+  // Damp concrete is broader than standing water. One instanced batch
+  // per unlocked outdoor section in WebGL; the software painter uses the
+  // same irregular polygon and its own low-cost flat damp-ground pass.
+  for(const parent of groups){
+   const local=this.puddles.filter(p=>p.parent===parent);
+   if(webgl){const batch=new T.InstancedMesh(pg,this.wetMat,local.length);batch.name='Nasser Beton · Flecken';local.forEach((p,i)=>{const matrix=new T.Matrix4().compose(new T.Vector3(p.position.x,.024,p.position.z),p.quaternion,new T.Vector3(p.scale.x*1.46,1,p.scale.z*1.60));batch.setMatrixAt(i,matrix);});batch.computeBoundingSphere();batch.visible=false;parent.add(batch);this.wetPatches.push(batch);}
+   else for(const p of local){const m=new T.Mesh(pg,this.wetMat);m.name='Nasser Beton · Fleck';m.position.copy(p.position);m.position.y=.024;m.quaternion.copy(p.quaternion);m.scale.set(p.scale.x*1.46,1,p.scale.z*1.60);m.userData.groundWet=true;m.visible=false;parent.add(m);this.wetPatches.push(m);}
+  }
+  // A single local dynamic buffer renders all world-space falling drops.
+  const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.BufferAttribute(this.rainPosition,3).setUsage(T.DynamicDrawUsage));this.lines=new T.LineSegments(rainGeo,this.rainMat);this.lines.frustumCulled=false;this.lines.visible=false;this.lines.name='Lokale Regenstreifen';scene.add(this.lines);
   scene.userData.atmosphere=this;
  }
  update(elapsed:number,view:T.PerspectiveCamera,baseSky:T.Color,levels:Lighting,unlocks:boolean[],onThunder:()=>void,override:QAWeather='auto'){
@@ -209,8 +222,24 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
   const localLamp=local.length?1-smooth(Math.sqrt(local[0].d),14,42):0;
   this.localBrightness=T.MathUtils.clamp((this.outside?.28+.72*effectiveDay+lampOn*.13*localLamp*this.lightStrengths[zoneAt(view.position.x,view.position.z)]:.62+.27*effectiveDay+.10*this.lightStrengths[0])+w.lightning*.24,.30,1.08);
   this.puddleMat.opacity=w.wet*.68;this.reflection?.update(w.wet,w.rain,elapsed,this.skyColor);for(const m of this.puddles)m.visible=w.wet>.02;
-  this.lines.visible=this.webgl&&this.outside&&w.rain>.02;this.rainMat.opacity=w.rain*.50;
-  if(this.lines.visible){const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute;for(let i=0;i<150;i++){const x=view.position.x+(rand(i*23+3)-.5)*23,z=view.position.z+(rand(i*43+19)-.5)*23,y=((rand(i+19)*15-elapsed*11)%15+15)%15;a.setXYZ(i*2,x,y,z);a.setXYZ(i*2+1,x-.10,y+.54,z+.045);}a.needsUpdate=true;}
+  this.wetMat.opacity=w.wet*.30;for(const m of this.wetPatches)m.visible=w.wet>.02;
+  const raining=this.outside&&w.rain>.02;this.lines.visible=this.webgl&&raining;this.rainMat.opacity=w.rain*.68;
+  this.rainCount=0;
+  if(raining){
+   const a=this.lines.geometry.getAttribute('position') as T.BufferAttribute,span=14,wrap=(n:number,range:number)=>((n%range)+range)%range;
+   const roofs=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS].filter(o=>Math.abs(view.position.x-o.x)<span+o.w/2&&Math.abs(view.position.z-o.z)<span+o.d/2);
+   const count=Math.round(70+(RAIN_DROPS-70)*w.rain);
+   for(let i=0;i<count;i++){
+    // Periodically wrap at the far edge of the local volume; walking
+    // does not drag already visible rain along with the camera.
+    const x=view.position.x+wrap(rand(i*23+3)*span-view.position.x+span/2,span)-span/2,z=view.position.z+wrap(rand(i*43+19)*span-view.position.z+span/2,span)-span/2;
+    const y=wrap(rand(i*11+19)*8-elapsed*(9+rand(i+44)*4),8)+Math.max(0,view.position.y-4);
+    if(hallAt(x,z)||roofs.some(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2&&y<o.h+.05))continue;
+    const length=.28+rand(i+81)*.31,j=this.rainCount++*2;a.setXYZ(j,x,y,z);a.setXYZ(j+1,x-.075,y+length,z+.025);
+   }
+   a.needsUpdate=true;
+  }
+  this.lines.geometry.setDrawRange(0,this.rainCount*2);
   if(w.thunder&&w.thunder!==this.lastThunder){this.lastThunder=w.thunder;onThunder();}if(!w.thunder)this.lastThunder=0;
  }
  get floodlightLevel(){return this.floodLevel;}
@@ -231,5 +260,13 @@ this.view.copy(view.position);this.outside=!hallAt(view.position.x,view.position
   }
   paintCanvasRidges(c,view,width,height,zoom,this.skyColor,w.daylight,w.rain,w.storm);
  }
- paintRain(c:CanvasRenderingContext2D,w:number,h:number){if(!this.outside||this.weather.rain<=.02)return;c.save();c.strokeStyle='rgba(190,218,235,'+(.45*this.weather.rain)+')';c.lineWidth=1;c.beginPath();for(let i=0;i<80;i++){const x=rand(i*17+3)*w,y=((rand(i*41+5)*h+this.elapsed*h*.72)%h);c.moveTo(x,y);c.lineTo(x-3,y+14);}c.stroke();c.restore();}
+ paintRain(c:CanvasRenderingContext2D,w:number,h:number,view:T.PerspectiveCamera){
+  if(!this.outside||!this.rainCount)return;
+  const a=new T.Vector3(),b=new T.Vector3();c.save();c.strokeStyle='rgba(198,224,243,'+(.62*this.weather.rain)+')';c.lineWidth=1.12;c.beginPath();
+  for(let i=0;i<this.rainCount;i++){
+   a.fromArray(this.rainPosition,i*6).project(view);b.fromArray(this.rainPosition,i*6+3).project(view);
+   if(a.z< -1||a.z>1||b.z< -1||b.z>1||Math.max(a.x,b.x)<-1||Math.min(a.x,b.x)>1||Math.max(a.y,b.y)<-1||Math.min(a.y,b.y)>1)continue;
+   c.moveTo((a.x+1)*w/2,(1-a.y)*h/2);c.lineTo((b.x+1)*w/2,(1-b.y)*h/2);
+  }c.stroke();c.restore();
+ }
 }

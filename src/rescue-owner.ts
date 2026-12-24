@@ -46,7 +46,7 @@ export class RescueOwnerArt{
  }
  pose(walkTime:number,age:number,moving:boolean){
   const stride=walkTime*8.2;
-  this.torso.position.y=moving?.018*Math.sin(stride*2):0;
+  this.torso.rotation.x=0;this.torso.position.set(0,moving?.018*Math.sin(stride*2):0,0);
   for(let i=0;i<2;i++){
    const phase=stride+i*Math.PI,z=moving?.105*Math.sin(phase):0,lift=moving?.07*Math.max(0,Math.cos(phase)):0;
    const down=.90-(.12+lift),limb=.414;
@@ -62,5 +62,13 @@ export class RescueOwnerArt{
   // straight arm through the head or shoulder.
   right.shoulder.rotation.set(-.08,0,1.37);
   right.elbow.rotation.set(0,0,.90+.28*Math.sin(age*5));
+ }
+ thank(elapsed:number){
+  this.pose(0,0,false);
+  const angle=.44*(T.MathUtils.smoothstep(elapsed,0,.49)-T.MathUtils.smoothstep(elapsed,.80,1.56));
+  // Bow at the hips, not around the feet. The leg/boot transforms remain
+  // grounded throughout; the torso bends forward and then stands again.
+  this.torso.rotation.x=angle;this.torso.position.set(0,.90*(1-Math.cos(angle)),-.90*Math.sin(angle));
+  for(const {shoulder,elbow} of this.arms){shoulder.rotation.set(-.12,0,0);elbow.rotation.set(-.12,0,0);}
  }
 }

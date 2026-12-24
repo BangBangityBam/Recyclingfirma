@@ -14,6 +14,10 @@ const counts=(n:number,input?:unknown)=>Array.from({length:n},(_,i)=>{
  return Number.isSafeInteger(x)&&x>0?Math.min(999999999,x):0;
 });
 // Products are listed in recipe order. Each stage consumes its own delivery.
+// Each manufacturing line has a bounded collection buffer. Existing
+// saves above the limit are preserved; a batch already underway still
+// completes, and the next batch waits for dispatch or downstream intake.
+export const outputCapacity=[32,24,24,24] as const;
 export const windCosts=[[0,0,0,1],[0,0,2,2],[6,0,3,3]];
 export class Works{
  turbines:number;priority:number;
@@ -66,8 +70,9 @@ export class Works{
   if(i>=0)this.stock[i]+=n;
  }
  unlocked(c:Company,i:number){return !![c.yard,c.yard,c.depot,c.industry][i];}
+ outputFull(i:number){return this.stock[i+3]>=outputCapacity[i];}
  ready(c:Company,i:number){
-  return this.unlocked(c,i)&&!this.left[i]&&recipes[i].needs.every(([k,n])=>this.stock[k]>=n);
+  return this.unlocked(c,i)&&!this.left[i]&&!this.outputFull(i)&&recipes[i].needs.every(([k,n])=>this.stock[k]>=n);
  }
  start(c:Company,i:number){
   if(!this.ready(c,i))return false;
