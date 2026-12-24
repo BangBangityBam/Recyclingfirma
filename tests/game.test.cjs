@@ -2585,7 +2585,11 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  assert.equal(g.save.forkMetal+g.save.forkPaper,0);
  assert.equal(g.mix.previousBelt,0);
  // Pet alerts have no location, rescue requires approaching, reward is paid once.
- context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;assert(g.pets.active&&g.pets.remaining<=45&&g.pets.remaining>44);assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
+ // Earlier integrated phases can leave an already-active random dog.
+ // Expire that fixture through the real timer before explicitly spawning
+ // the deterministic cat; timer=0 alone does not replace an active pet.
+ if(g.pets.active){g.pets.remaining=.001;frames(2);assert(!g.pets.active&&!g.pets.owner.visible);}
+ context.Math.random=()=>.2;g.pets.timer=0;frames(2);delete context.Math.random;assert(g.pets.active&&g.pets.remaining<=45&&g.pets.remaining>44);assert.equal(g.pets.kind,'Katze');assert(!get('petClock').hidden);assert(get('petTitle').textContent.includes('Haustier'));
  assert(!get('petDetail').textContent.includes('Presse'));assert(!get('petDetail').textContent.includes('Anlieferung'));
  g.save.petsHelped=2;const beforePet=g.save.cash, target=g.pets.target.clone();
  g.pos.set(target.x,0,target.z+(target.z>8?-4:4));point(target.x,target.y,target.z);key('KeyE');
