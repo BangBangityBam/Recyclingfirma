@@ -456,3 +456,44 @@ body.touch .ti-bar .ti-open { width:38px;height:44px }
 }
 
 #settings .settingsGroup { margin:.6rem 0 .15rem;color:#ffce6f;font-size:.85rem;text-transform:uppercase;letter-spacing:.065em;border-bottom:1px solid #506d725b;padding-bottom:.4rem }
+
+/* Keep navigation visible even in small landscape and prioritize Play on
+   small portrait displays. The longer explanations remain scrollable. */
+@media(max-width:580px) and (orientation:portrait){
+ #overlay .home-shell{gap:8px}
+ .home-intro{display:contents}
+ .home-eyebrow{order:0}.home-shell h1{order:1;margin:.2rem 0 .4rem}.home-actions{order:2}.home-lead{order:3;margin:.5rem 0 .15rem}
+ .home-save{order:4;margin:.15rem 0}#controlHelp{order:5;margin:.25rem 0}#playtestIntro{order:6;margin:.3rem 0}
+}
+@media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+ #overlay .home-shell{grid-template-columns:minmax(0,1fr) minmax(0,.95fr);padding:11px;gap:12px}
+ .home-intro{display:block}
+ .home-shell h1{font-size:clamp(1.7rem,5.2vw,2.7rem);margin:.25rem 0}
+ .home-eyebrow{font-size:.62rem}
+ .home-lead,.home-save,#controlHelp{font-size:.78rem;line-height:1.25;margin:.3rem 0}
+ .home-shell #playtestIntro{font-size:.72rem;line-height:1.28;padding:.4rem .5rem;margin:.35rem 0}
+ .home-actions{gap:5px}.home-actions :is(button,a){min-height:40px;font-size:.78rem;padding:5px 3px}.home-actions #start{min-height:43px;font-size:1rem}
+ body.touch .ti-host{left:calc(50% - 46px);bottom:max(10px,env(safe-area-inset-bottom))}
+ body.touch .ti-bar{gap:2px;padding:3px}.ti-hot-slots{gap:2px}
+ body.touch .ti-bar .ti-slot{width:clamp(30px,6.15vw,38px);height:44px;font-size:7px}
+ body.touch .ti-bar .ti-open{width:33px;height:40px}
+ body.touch:has(#keys[hidden]) #hint:not([data-terminal=yes]){bottom:max(10px,env(safe-area-inset-bottom));left:calc(50% - 46px);width:max-content;max-width:40vw}
+}
+/* QA tools must not cover the normal navigation. */
+#playtestFPSLaunch{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 46px)!important;right:max(10px,env(safe-area-inset-right))!important;min-height:34px;touch-action:manipulation}
+body:has(#overlay:not([hidden])) #playtestFPSLaunch{display:none}
+body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 85px)}
+#hudDetails{display:none}
+@media(max-width:460px) and (orientation:portrait){
+ body.touch #hud{width:min(46vw,205px);max-width:none;left:max(8px,env(safe-area-inset-left));font-size:clamp(10px,3.05vw,12px);gap:2px;line-height:1.22;padding:7px 6px;border-radius:10px}
+ body.touch #gameTitle{font-size:.84em;white-space:normal;letter-spacing:-.02em}
+ body.touch #playtestBadge{font-size:.69em;letter-spacing:0}
+ body.touch #cash{font-size:1.55em}
+ body.touch #hud:not([data-expanded=true]) :is(#sprintHud,#heapProgress,#sortLabel,#sortMeter){display:none}
+ body.touch #hud:not([data-expanded=true]) #sortHud:not(:has(#sortMilestone:not([hidden]),#sortCombo:not([hidden]))){display:none}
+ body.touch #hudDetails{display:block;pointer-events:auto;min-height:36px;padding:3px 4px;margin-top:3px;font-size:.78rem;border-radius:6px;background:#25465a;color:#dceff4;touch-action:manipulation}
+ body.touch #hud[data-expanded=true]{max-height:min(57vh,380px);overflow:auto;pointer-events:auto;touch-action:pan-y}
+ body.touch #hud[data-expanded=true] #hudDetails{position:sticky;bottom:0}
+ body.touch #quickControls{max-width:48vw;right:max(8px,env(safe-area-inset-right))}
+ body.touch #quickControls button{font-size:.72rem;line-height:1.13}
+}
