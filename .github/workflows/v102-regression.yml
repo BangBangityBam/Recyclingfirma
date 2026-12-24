@@ -1,0 +1,44 @@
+name: V102 functional regression (no deployment)
+on:
+  push:
+    branches: [v102-layout]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'dist/game.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/v102-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v102-functional-regression-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  functional:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact game test dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Focused release regression
+        run: |
+          node tests/control-guide.test.cjs
+          node tests/tool-inventory-ui.test.cjs
+          node tests/intake-layout.test.cjs
+          node tests/spine-legacy-paint.test.cjs
+          node tests/game.test.cjs --utility-gate
+          node tests/game.test.cjs --intake-migration
+          node tests/game.test.cjs --roof-feed-art
+          node tests/game.test.cjs --playtest-qa
+          node tests/game.test.cjs --control-guide
+          node tests/game.test.cjs --pointer-lock-resume
+      - name: Full project regression
+        run: npm test
