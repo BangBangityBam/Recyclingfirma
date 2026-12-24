@@ -277,10 +277,10 @@ const rollerMat=/* @__PURE__ */ new T.MeshLambertMaterial({vertexColors:true});
 const rollerFallback=/* @__PURE__ */ new T.MeshLambertMaterial({color:0x9ba9aa});
 // Same contact and animation datum, now with explicit faceted profiles
 // in the near Canvas renderer as well as the WebGL instance batch.
-export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean,guardAligned=false){
+export function rollers(parent:T.Object3D,x:number,y:number,z:number,w:number,d:number,n:number,r:number,webgl:boolean,guardAligned=false,depthSections=4){
  const length=d-.24,spacing=w/n,q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);
  if(webgl){const inst=new T.InstancedMesh(rollerGeo,rollerMat,n);inst.name='Stahlrollen · Förderband';for(let i=0;i<n;i++)inst.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x+(i-(n-1)/2)*spacing,y,z),q,new T.Vector3(r*2,length,r*2)));inst.computeBoundingSphere();parent.add(inst);}
- else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.userData.scaledRollerNormals=true;if(guardAligned){m.userData.architectureSurface=true;m.userData.conveyorRollerCuts=[z-1,z,z+1];}m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
+ else for(let i=0;i<n;i++){const m=new T.Mesh(rollerGeo,rollerMat);m.name='Stahlrolle · Förderband';m.userData.fallbackMaterial=rollerFallback;m.userData.stableFaces=true;m.userData.scaledRollerNormals=true;if(guardAligned){m.userData.architectureSurface=true;m.userData.conveyorRollerCuts=Array.from({length:depthSections-1},(_,i)=>z+(i-(depthSections-2)/2)*d/depthSections);}m.position.set(x+(i-(n-1)/2)*spacing,y,z);m.quaternion.copy(q);m.scale.set(r*2,length,r*2);parent.add(m);}
 }
 // Distinct service-panel shapes echo the individual processes, not
 // just a recolour of one press. These are fixed low panels on the chassis:
@@ -315,7 +315,7 @@ function machineServiceFace(p:DetailPart,side:number,d:number,kind:string,stage:
 export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:number;d:number;h?:number},kind:string,stage:number,webgl:boolean){
  // Structural service panels occupy only the existing chassis and guards.
  const color=({glass:0x448bad,electronics:0x718a9e,rubble:0xc28b45,tires:0x5b777b,hazardous:0xc39b40,bio:0x678b5c,wood:0xba884b,plastic:0x428a78,sorting:0x438f8d,production:0x3b7f98} as Record<string,number>)[kind]??0x597b87;
- return details(parent,box,'Anlagendetails · '+kind+' '+stage,m.x,m.z,webgl,p=>{
+ const group=details(parent,box,'Anlagendetails · '+kind+' '+stage,m.x,m.z,webgl,p=>{
   const w=m.w,d=m.d;
   for(const side of [-1,1]){
    const z=side*(d/2-.065);
@@ -399,6 +399,10 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
    p(1.35,2.08,-d*.34,.25,1.33,.25,palette.dark);for(let j=0;j<3;j++)p(1.35,1.68+j*.31,-d*.34,.34,.10,.34,palette.steel);
   }
  });
+ // The long painted strips share the same actual rear portal supports.
+ // Slice only their Canvas faces so the tall strip cannot cover a low roller.
+ if(!webgl&&kind==='production')group.traverse(o=>{if(o instanceof T.Mesh&&o.position.y>2&&o.scale.y>2&&o.position.z<0)o.userData.conveyorUprightCuts=[1.35,1.55,1.8,2.2,2.7,3.2];});
+ return group;
 }
 const sampleRock=/* @__PURE__ */ new T.DodecahedronGeometry(.5,0);
 const sampleTire=/* @__PURE__ */ new T.TorusGeometry(.22,.065,7,14);

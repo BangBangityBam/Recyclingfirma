@@ -66,7 +66,7 @@ export function workshopHead(parent:T.Group,x:number,z:number,recipe:number,fron
  const rig=new T.Group();rig.name='Werkzeugstation · '+recipe;rig.position.set(x,0,z);parent.add(rig);
  const c=[0xe97837,0xd5a03e,0x448eda,0x39b698][recipe];
  for(const side of [-1,1]){
-  block(rig,side*.88,2.62,-.77*front,.14,3.44,.22,ink);
+  const upright=block(rig,side*.88,2.62,-.77*front,.14,3.44,.22,ink);upright.userData.conveyorUprightCuts=[1.15,1.35,1.55,1.8,2.2,2.7,3.2];
   block(rig,side*.88,.97,-.77*front,.30,.14,.31,metal);
  }
  block(rig,0,4.15,-.39*front,2.01,.25,1.42,ink);

@@ -48,6 +48,8 @@ jobs:
           node tests/campus-buildings.test.cjs
           node tests/stockyard-render.test.cjs
           node tests/art-camera-sweep.test.cjs
+          node tests/horizon-ridge-occlusion.test.cjs
+          node tests/horizon-fallback.test.cjs
           node tests/ground-paint-projection.test.cjs
           node tests/weighbridge-art.test.cjs
           node tests/park-terminal-art.test.cjs
@@ -56,9 +58,12 @@ jobs:
           node tests/park-stock-culling.test.cjs
           node tests/plant-cycle-art.test.cjs
           node tests/plant-roller-occlusion.test.cjs
+          node tests/production-roller-occlusion.test.cjs
           node tests/game.test.cjs --plant-indicator-resume
           node tests/game.test.cjs --park-cycle-visual-resume
           node tests/game.test.cjs --park-rear-props
+          node tests/park-left-props.test.cjs
+          node tests/game.test.cjs --park-left-props
           node tests/park-frontage.test.cjs
           node tests/game.test.cjs --park-service-colliders
           node tests/game.test.cjs --bonus-pallet-capacity
@@ -82,6 +87,8 @@ jobs:
           node tests/enclosure-paint.test.cjs
           node tests/automatic-route.test.cjs
           node tests/road-fleet-art.test.cjs
+          node tests/road-cab-controls.test.cjs
+          node tests/game.test.cjs --road-cab-seat
           node tests/dock-status.test.cjs
           node tests/game.test.cjs --yard-floor-tags
           node tests/yard-service-corners.test.cjs

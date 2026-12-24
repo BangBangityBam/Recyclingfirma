@@ -1,5 +1,14 @@
 import * as T from 'three';
 
+// One periodic ridge profile for both rendering paths. Broad overlaps
+// make a continuous low-poly countryside instead of isolated high
+// contrast triangular flecks floating near the horizon.
+const RIDGES=[
+ {base:8.5,amp:2.5,color:0x91b2c2},
+ {base:4.4,amp:1.5,color:0x719996},
+ {base:1.3,amp:.65,color:0x567f70},
+] as const;
+export function ridgeElevation(a:number,j:number){const l=RIDGES[j];return l.base+l.amp*(.56*Math.cos(a*3+j*.71)+.30*Math.sin(a*7-j*.57)+.14*Math.cos(a*11+j*.6));}
 // One sky dome, independent of the camera's translation. The panorama is made
 // once at startup. Its horizontal period corresponds to a full turn.
 export function horizon(scene:T.Scene){
@@ -15,17 +24,14 @@ export function horizon(scene:T.Scene){
   for(let j=0;j<xy.length;j+=2)g.lineTo(xy[j],xy[j+1]);
   g.closePath();g.fill();
  }
- for(let j=0;j<2;j++){
-  const ridge=(x:number)=>825-37*j-(1-j)*74-Math.cos(x*14*Math.PI/w)*28-Math.sin(x*26*Math.PI/w)*21;
-  for(let n=0;n<64;n++){
-   const x=n*64,y=ridge(x),b=ridge(x+64);
-   poly(j?'#599a99':'#82afc8',x-1,y,x+64,b,x+64,h,x-1,h);
-   if(y<b)poly(j?'#45888e':'#699bbd',x,y,x+64,b,x+64,847,x+39,b+13);
-   if(!j&&Math.min(y,b)<728)poly('#d8f2f5',x,y,x+64,b,x+49,b+7,x+27,(b+y)/2+12,x+20,y+5);
-  }
+ const pixel=(e:number)=>(Math.PI/2-Math.atan2(e,58))/(Math.PI*.6)*h;
+ for(let j=0;j<RIDGES.length;j++){
+  const r=RIDGES[j],color='#'+r.color.toString(16),steps=96;
+  const xs=Array.from({length:steps+1},(_,i)=>i*w/steps),ys=xs.map(x=>pixel(ridgeElevation(x/w*Math.PI*2,j)));
+  const outline:number[]=[];xs.forEach((x,i)=>outline.push(x,ys[i]));outline.push(w,h,0,h);poly(color,...outline);
  }
  for(let j=0;j<2;j++){
-  const land=(x:number)=>816+17*j-12*Math.sin(x*20*Math.PI/w)-7*Math.cos(x*36*Math.PI/w);
+  const land=(x:number)=>pixel(ridgeElevation(x/w*Math.PI*2,2))+(j?8:1);
   for(let x=0;x<w;x+=4){
    const y=land(x),size=6+random()*17,color=j?'#366e68':'#529077';
    g.fillStyle=color;g.fillRect(x,y,5,h-y);
@@ -53,7 +59,7 @@ export function paintCanvasHorizon(c:CanvasRenderingContext2D,camera:T.Perspecti
 }
 export function paintCanvasRidges(c:CanvasRenderingContext2D,camera:T.PerspectiveCamera,w:number,h:number,zoom:number,sky:T.Color,daylight:number,rain:number,storm:boolean){
  const cameraRotation=camera.matrixWorldInverse.clone();cameraRotation.setPosition(0,0,0);
- const count=64,r=58,near=-.7,wet=rain*(storm?.9:.55);
+ const count=96,r=58,near=-.7,wet=rain*(storm?.9:.55);
  const tint=(hex:number)=>new T.Color(hex).lerp(sky,.28+(1-daylight)*.55+wet*.15).multiplyScalar(.45+.55*daylight).getStyle();
  const point=(a:number,y:number)=>new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r).applyMatrix4(cameraRotation);
  const poly=(pts:T.Vector3[],col:string)=>{
@@ -67,25 +73,17 @@ export function paintCanvasRidges(c:CanvasRenderingContext2D,camera:T.Perspectiv
  // Identical azimuth profiles at 0/2π and no camera-position dependence.
  // Draw remote mountains, then lower forest silhouettes. Adjacent faces
  // share endpoints, so a player rotation does not expose gaps in the sky.
- const layers=[
-  {base:5.8,amp:1.8,color:0x91b2c2,shade:0x7c9db1},
-  {base:3.3,amp:1.25,color:0x6f9a9a,shade:0x5e898a},
-  {base:1.2,amp:.65,color:0x567f70,shade:0x497365},
- ];
- for(const [j,l] of layers.entries()){
-  const top=(a:number)=>l.base+l.amp*(.57*Math.cos(a*7+j)+.32*Math.sin(a*13-j)+.22*Math.cos(a*19+j*.6));
-  // One continuous strip per layer prevents a thin raster seam between
-  // neighboring sections; the sparse highlight faces never span a ridge.
-  const color=tint(l.color),shade=tint(l.shade);
+ for(const [j,l] of RIDGES.entries()){
+  const top=(a:number)=>ridgeElevation(a,j);
+  // One continuous strip per layer prevents thin raster seams and
+  // detached-looking contrast shards in the distant atmosphere.
+  const color=tint(l.color);
   const dir=new T.Vector3(0,0,-1).transformDirection(camera.matrixWorld),heading=Math.atan2(dir.z,dir.x);
   // Snap the ends to the shared angular grid. Extend a little beyond
   // the facing half-circle, then clip one contiguous polygon to camera.
   const step=2*Math.PI/count,start=Math.floor((heading-Math.PI*.56)/step),end=Math.ceil((heading+Math.PI*.56)/step);
   const angles=Array.from({length:end-start+1},(_,i)=>(start+i)*step);
   poly([...angles.map(a=>point(a,top(a))),...angles.slice().reverse().map(a=>point(a,-44))],color);
-  for(let i=1;i<angles.length;i++){
-   const a=angles[i-1],b=angles[i],y=top(a),z=top(b);
-   if(j<2&&z>y+.2)poly([point(a,y),point(b,z),point(b,y-.8)],shade);
-  }
+
  }
 }

@@ -31,7 +31,7 @@ const normYaw=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
 const clamp01=(v:number)=>clamp(v,0,1);
 const smooth=(v:number)=>{v=clamp01(v);return v*v*(3-2*v);};
 type Wheel={axle:T.Group;tire:T.Group;front:boolean;radius:number};
-type Art={group:T.Group;cab:T.Group;exterior:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[]};
+type Art={group:T.Group;cab:T.Group;exterior:T.Group;roof:T.Mesh;bed:T.Group;ramp:T.Group;cable?:T.Mesh;wheels:Wheel[];steeringWheel:T.Group;speedNeedle:T.Group};
 const MAT=new Map<number,T.MeshLambertMaterial>();
 function box(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number){
  let m=MAT.get(c);if(!m){m=new T.MeshLambertMaterial({color:c});MAT.set(c,m);}
@@ -82,7 +82,11 @@ function build(type:RoadVehicle):Art{
  const rearZ=deckFront-.055,cabLen=rearZ-frontZ,cabZ=(frontZ+rearZ)/2;
  const r=type==='van'?.34:.45;
  box(group,0,r+.16,0,w*.86,.24,d*.91,dark);
- box(cab,0,s.bedY+.195,cabZ,w*.87,.39,cabLen,s.color).name='Kabine · unterer Türrahmen';
+ // An actual open footwell rather than a solid block filling the cab.
+ // Exterior body and physical vehicle envelope remain exactly the same.
+ box(cab,0,s.bedY+.06,cabZ,w*.87,.12,cabLen,0x425559).name='Kabine · unterer Türrahmen';
+ box(cab,0,s.bedY+.22,frontZ+.075,w*.81,.32,.15,0x384b50).name='Kabine · vordere Fußraumwand';
+ for(const side of [-1,1])box(cab,side*w*.405,s.bedY+.16,cabZ,.075,.15,cabLen-.12,s.color).name='Kabine · seitlicher Fußsteg';
  const roof=s.seatY+.37;
  const roofMesh=box(cab,0,roof,cabZ,w*.86,.11,cabLen,s.color);
  let vanBody:T.Mesh|undefined;
@@ -162,8 +166,26 @@ function build(type:RoadVehicle):Art{
  box(cab,-w*.20,dashY+.09,dashZ+.073,w*.30,.052,.13,0x486066).name='Instrumententräger';
  for(let j=0;j<3;j++)box(cab,-w*.29+j*w*.095,dashY+.123,dashZ+.095,.069,.022,.06,0xb2c0ba).name='Bordinstrument';
  box(cab,w*.22,dashY+.10,dashZ,.24,.034,.065,0xb1c0ba).name='Lüftungsleiste';
+ // Fixed mount tilt and independently rotating spoke wheel preserve the
+ // original grip centre; the rotation reflects actual smoothed steering.
+ const wheelMount=new T.Group(),steeringWheel=new T.Group();wheelMount.position.set(-w*.19,s.seatY-.27,Math.max(s.seatZ-.46,dashZ+.255));wheelMount.rotation.x=-.60;cab.add(wheelMount);wheelMount.add(steeringWheel);steeringWheel.name='Straßenfahrzeug · bewegliches Lenkrad';
  const steering=new T.Mesh(new T.TorusGeometry(.147,.024,6,16),new T.MeshLambertMaterial({color:dark}));
- steering.name='Straßenfahrzeug · runder Lenkradkranz';roundedFallback(steering,true,true);steering.userData.ownedMaterial=true;steering.position.set(-w*.19,s.seatY-.27,s.seatZ-.46);steering.rotation.x=-.60;cab.add(steering);
+ steering.name='Straßenfahrzeug · runder Lenkradkranz';roundedFallback(steering,true,true);steering.userData.ownedMaterial=true;steeringWheel.add(steering);
+ box(steeringWheel,0,0,0,.26,.035,.036,dark).name='Lenkrad · Querstrebe';
+ box(steeringWheel,0,-.065,0,.034,.13,.036,dark).name='Lenkrad · untere Speiche';
+ box(steeringWheel,0,0,.014,.083,.075,.046,0x56696b).name='Lenkrad · Nabe';
+ // A real analogue speed instrument below the driver's sightline. The
+ // needle stands at zero at rest and is derived from measured speed.
+ const gauge=new T.Group();gauge.name='Straßenfahrzeug · Tacho';cab.add(gauge);
+ gauge.position.set(-w*.035,dashY+.168,dashZ+.035);gauge.rotation.x=-.52;
+ box(cab,-w*.035,dashY+.098,dashZ+.003,.104,.09,.084,0x3d5155).name='Tacho · Halterung';
+ const disk=new T.Mesh(new T.CircleGeometry(.092,20),new T.MeshLambertMaterial({color:0x2b4047}));
+ disk.name='Tacho · Scheibe';roundedFallback(disk,true,true);disk.userData.ownedMaterial=true;disk.userData.ownedGeometry=true;gauge.add(disk);
+ const rim=new T.Mesh(new T.TorusGeometry(.087,.008,5,20),new T.MeshLambertMaterial({color:0x96a7a8}));rim.name='Tacho · Rand';roundedFallback(rim,true,true);rim.userData.ownedMaterial=true;gauge.add(rim);
+ for(let j=0;j<7;j++){const a=1.20-j*.40,x=-Math.sin(a)*.072,y=Math.cos(a)*.072;const tick=box(gauge,x,y,.008,.012,.020,.008,0xd4dbd0);tick.rotation.z=a;tick.name='Tacho · Teilstrich';}
+ const speedNeedle=new T.Group();speedNeedle.name='Straßenfahrzeug · echte Tachonadel';speedNeedle.rotation.z=1.2;gauge.add(speedNeedle);
+ box(speedNeedle,0,.032,.014,.009,.062,.009,0xe4ad56).name='Tacho · Zeiger';
+ box(gauge,0,0,.015,.022,.022,.017,0x778d8e).name='Tacho · Nabe';
  // Keep the driver's original camera in place and both seat models
  // within the cab; the hidden back wall prevents cabin/bed overlap.
  const seatZ=Math.min(s.seatZ+.13,rearZ-.21);
@@ -232,7 +254,7 @@ function build(type:RoadVehicle):Art{
  batchRigidBoxes(ramp,'Verladerampe · Stahl und Führung');
  batchRigidBoxes(group,'Fahrzeugrahmen · Chassis und Heckleuchten',cable?[cable]:[]);
  vehicleContactShade(group,w,d,wheels.map(w=>w.axle.position));
- return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels};
+ return {group,cab,exterior,roof:roofMesh,bed,ramp,cable,wheels,steeringWheel,speedNeedle};
 }
 function cargoArt(kind:RoadCargoKind){
  const group=new T.Group(),black=0x343d40;
@@ -363,7 +385,8 @@ export class RoadFleet{
  }
  get type(){return this.typeValue;}
  get spec(){return ROAD_VEHICLES[this.typeValue];}
- setCabView(inCab:boolean){this.cabView=inCab;this.art.cab.visible=inCab;this.art.exterior.visible=!inCab;this.art.roof.visible=!inCab;}
+ setCabView(inCab:boolean){this.cabView=inCab;this.art.cab.visible=inCab;this.art.exterior.visible=!inCab;this.art.roof.visible=!inCab;this.syncCabControls();}
+ private syncCabControls(){this.art.steeringWheel.rotation.z=this.steering===0?0:-this.steering*1.4;this.art.speedNeedle.rotation.z=1.2-2.4*T.MathUtils.clamp(Math.abs(this.speed)/this.spec.maxSpeed,0,1);}
  get driving(){return this.drivingValue;}
  get cargo(){return this.cargoValue?{...this.cargoValue}:null;}
  get phase(){return this.phaseValue;}
@@ -390,7 +413,7 @@ export class RoadFleet{
   const dx=player.x-p.x,dz=player.z-p.z;
   const localX=dx*c-dz*si,localZ=dx*si+dz*c;
   if(Math.abs(localX)>s.width/2+1.4||Math.abs(localZ-s.seatZ)>1.85)return false;
-  this.drivingValue=true;this.steering=0;return true;
+  this.drivingValue=true;this.steering=0;this.syncCabControls();return true;
  }
  exit(available:(x:number,z:number)=>boolean){
   if(!this.driving||Math.abs(this.speed)>.1||this.phase!=='idle')return null;
@@ -398,15 +421,15 @@ export class RoadFleet{
   for(const side of [-1,1])for(const pad of [.55,.85,1.2]){
    const xLocal=side*(s.width/2+pad),zLocal=s.seatZ;
    const x=p.x+xLocal*c+zLocal*si,z=p.z-xLocal*si+zLocal*c;
-   if(available(x,z)){this.drivingValue=false;this.steering=0;this.setCabView(false);this.speed=0;return new T.Vector3(x,0,z);}
+   if(available(x,z)){this.drivingValue=false;this.steering=0;this.speed=0;this.setCabView(false);return new T.Vector3(x,0,z);}
   }
   return null;
  }
  update(dt:number,throttle:number,steer:number,available:RoadAvailable){
   if(!Number.isFinite(dt)||dt<=0)return;
   dt=Math.min(dt,.25);
-  if(this.phase!=='idle'){this.speed=0;this.steering=0;this.advanceCargo(dt);return;}
-  if(!this.driving){this.speed=0;this.steering=0;return;}
+  if(this.phase!=='idle'){this.speed=0;this.steering=0;this.syncCabControls();this.advanceCargo(dt);return;}
+  if(!this.driving){this.speed=0;this.steering=0;this.syncCabControls();return;}
   throttle=input(throttle);steer=input(steer);
   const spec=this.spec,light=this.type==='van',desired=throttle>=0?throttle*spec.maxSpeed:throttle*kmh(light?25:18);
   const before=this.speed;
@@ -424,6 +447,7 @@ export class RoadFleet{
    this.setPose({x,z,yaw});accepted+=distance/steps;
   }
   for(const wheel of this.art.wheels){wheel.axle.rotation.y=wheel.front?-this.steering*.35:0;wheel.tire.rotation.x-=accepted/wheel.radius;}
+  this.syncCabControls();
  }
  private clearCargoArt(){
   if(!this.cargoModel)return;

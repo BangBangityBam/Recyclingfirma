@@ -4,7 +4,7 @@ new Function('module','require',esbuild.buildSync({stdin:{contents:"export * fro
 const A=m.exports,T=A.T,rect=p=>({x:p.x-p.w/2,z:p.z-p.d/2,w:p.w,d:p.d});
 const overlap=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)+1e-6&&Math.min(a.z+a.d,b.z+b.d)>Math.max(a.z,b.z)+1e-6;
 const box=(p,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:c}));o.position.set(x,y,z);o.scale.set(w,h,d);p.add(o);return o;};
-assert.equal(A.PARK_REAR_PROPS.length,20);assert.equal(A.PARK_SERVICE_PROPS.length,62);assert.equal(new Set(A.PARK_REAR_PROPS.map(p=>p.kind)).size,4);
+assert.equal(A.PARK_REAR_PROPS.length,20);assert.equal(A.PARK_SERVICE_PROPS.length,68);assert.equal(new Set(A.PARK_REAR_PROPS.map(p=>p.kind)).size,4);
 for(const webgl of [false,true]){
  const root=new T.Group();A.buildEmpireCampus(root,box,(x,y,z,w,h,d,c)=>({mesh:box(root,x,y,z,w,h,d,c)}),()=>{},webgl);
  for(const p of A.PARK_REAR_PROPS){

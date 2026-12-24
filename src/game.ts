@@ -16,7 +16,7 @@ import {RESEARCH} from './park-research';
 import {ParkStockroom,STOCK_TRANSFER_ID,stockSourcePlot,stockTargetPlot,renderStockroom,type StockPlan} from './park-stockroom';
 import {PLANTS,plantMaterials,isPlant} from './park-plants';
 import {ParkWarehouse,routePlant,isResidueRoute,isSatelliteRoute,renderSatellite,renderPlant,renderResearch,renderWarehouse,renderDismantle,renderWood,woodDismantleSeconds,woodBoardSeconds,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
-import {buildEmpireCampus,PARK_ROOF_SIGNS,PARK_ROOF_SIGN_BODIES,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,PARK_REAR_PROPS,PARK_SERVICE_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
+import {buildEmpireCampus,PARK_ROOF_SIGNS,PARK_ROOF_SIGN_BODIES,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,PARK_REAR_PROPS,PARK_LEFT_PROPS,PARK_SERVICE_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
 import {ParkShuttleRoute,SHUTTLE_BERTH} from './park-shuttle-route';
 import {ParkShuttle,SHUTTLE_COST,SHUTTLE_MATERIALS} from './park-shuttle';
 import {DispatchRoute,driverTripDuration,type DriverSlot} from './dispatch-route';
@@ -2717,9 +2717,22 @@ function restoreRoadFleet(){
  if(customer&&warehouse.transferCargo)warehouse.recoverShipment();
  if((customer||warehouse.transferCargo)&&stockroom.transferCargo)stockroom.recover(works);
  const cargo=customer??warehouse.transferCargo??stockroom.transferCargo;
- const raw=previousRoadFleet as {type?:RoadVehicle,cargo?:RoadCargo|null}|undefined;
+ const raw=previousRoadFleet as {type?:RoadVehicle,x?:number,z?:number,yaw?:number,cargo?:RoadCargo|null}|undefined;
  const match=raw&&empire.vehicles.includes(raw.type!)&&((!cargo&&!raw.cargo)||(cargo&&raw.cargo?.jobId===cargo.jobId&&raw.cargo.vehicle===cargo.vehicle&&raw.cargo.kind===cargo.kind));
  if(match&&f.restore(raw,roadStrict))return;
+ // A newly installed stationary fitting may overlap a previously legal
+ // parked road vehicle. Keep the exact cargo and yaw, and search only
+ // nearby valid parking poses before using the established depot fallback.
+ if(match&&raw&&Number.isFinite(raw.x)&&Number.isFinite(raw.z)&&Number.isFinite(raw.yaw)){
+  const x=raw.x!,z=raw.z!,yaw=raw.yaw!,spec=ROAD_SPECS[raw.type!],c=Math.cos(yaw),sn=Math.sin(yaw),aw=Math.abs(c),as=Math.abs(sn),w=spec.width/2,d=spec.depth/2;
+  const conflicting=outdoorDecorBodies.some(p=>{const dx=p.x-x,dz=p.z-z,a=p.w/2,b=p.d/2;
+   return Math.abs(dx)<a+aw*w+as*d+.10&&Math.abs(dz)<b+as*w+aw*d+.10&&Math.abs(dx*c-dz*sn)<w+a*aw+b*as+.10&&Math.abs(dx*sn+dz*c)<d+a*as+b*aw+.10;
+  });
+  if(conflicting)for(let r=.5;r<=8;r+=.5)for(let i=0;i<24;i++){
+   const a=i*Math.PI/12,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;
+   if(f.restore({...raw,x:nx,z:nz},roadStrict))return;
+  }
+ }
  // Invalid/old road snapshot cannot invalidate the original factory shift.
  // A legitimate loaded contract still has its cargo at the depot, not a
  // second payout or a lost contract.
@@ -5839,7 +5852,7 @@ function frame(t:number){
    }
   }
   const bob=!airborne&&prefs.bob&&kinetic>.28&&!utility.driving&&!roadDriving()?Math.sin(walkDistance/stride*Math.PI*2)*.032:0;
-  if(roadDriving()&&roadFleet){camera.position.copy(roadFleet.model.position).add(V(0,roadFleet.spec.seatY,roadFleet.spec.seatZ).applyAxisAngle(V(0,1,0),roadFleet.model.rotation.y));}
+  if(roadDriving()&&roadFleet){camera.position.copy(roadFleet.model.position).add(V(-roadFleet.spec.width*.19,roadFleet.spec.seatY,roadFleet.spec.seatZ).applyAxisAngle(V(0,1,0),roadFleet.model.rotation.y));}
   else camera.position.copy(pos).add(V(0,(utility.driving?1.43:1.66)+bob,0));
   camera.rotation.set(pitch,yaw,0,'YXZ');
   viewmodel.position.y=-.255-bob*.9;

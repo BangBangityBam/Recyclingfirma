@@ -17,6 +17,7 @@ import * as T from 'three';
 import {goods} from './works';
 import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
+import {leftServiceProps,leftServiceArt} from './park-left-service-art';
 import {fixedInventoryDetail,industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
 import {rearWorkshopProps,workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
@@ -120,7 +121,8 @@ export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.co
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
 export const PARK_WORKSHOP_PROPS=workshopProps(PARK_PLOTS);
 export const PARK_REAR_PROPS=rearWorkshopProps(PARK_PLOTS);
-export const PARK_SERVICE_PROPS=[...PARK_WORKSHOP_PROPS,...PARK_REAR_PROPS];
+export const PARK_LEFT_PROPS=leftServiceProps(PARK_PLOTS);
+export const PARK_SERVICE_PROPS=[...PARK_WORKSHOP_PROPS,...PARK_REAR_PROPS,...PARK_LEFT_PROPS];
 const parkObstacles=[...PARK_SERVICE_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
@@ -132,6 +134,16 @@ type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,
 // The planting and access rectangles refer to the actual plot frontage
 // (south), not the rear walls. Private driveways only break the adjacent
 // edge line; junctions break the centreline too.
+// Keep the actual fixed conveyor guarding and deck sorted against the
+// moving steel artwork in Canvas, using the physical roller spacing.
+// This does not add faces or objects to WebGL or alter the machine envelope.
+function alignFixedConveyor(deck:T.Mesh,rails:T.Mesh[],m:{x:number;z:number;d:number},length:number,count:number,radius:number,webgl:boolean){
+ if(webgl)return;
+ const spacing=length/count,wide=m.d>=3,sections=wide?6:4;
+ deck.userData.conveyorDeckCuts={x:wide?Array.from({length:count},(_,i)=>{const x=m.x+(i-(count-1)/2)*spacing;return [x-radius,x,x+radius];}).flat():Array.from({length:count-1},(_,i)=>m.x+(i-(count-2)/2)*spacing),z:Array.from({length:sections-1},(_,i)=>m.z+(i-(sections-2)/2)*m.d/sections)};
+ const edge=Math.min(spacing*.46,radius+.10),cuts=Array.from({length:count},(_,i)=>{const x=m.x+(i-(count-1)/2)*spacing;return [x-edge,x-radius,x+radius,x+edge];}).flat();
+ for(const rail of rails){rail.userData.architectureSurface=true;rail.userData.conveyorRailCuts=cuts;rail.userData.conveyorGuard={z:m.z,side:Math.sign(rail.position.z-m.z)};}
+}
 export const parkDriveways=()=>PARK_PLOTS.map(p=>{const w=p.status==='parking'?p.lot.w-5:18;return {x:p.entry.x-w/2,z:p.lot.z+p.lot.d-3,w,d:3};});
 export function parkRoadPaint(r:Rect):StreetMark[]{
  const marks=streetPaint(r,streetGaps(r,PARK_ROADS,parkDriveways()),0);
@@ -216,15 +228,16 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }
 
  }
- for(const prop of PARK_SERVICE_PROPS)workshopProp(root,box,prop,webgl);
+ for(const prop of [...PARK_WORKSHOP_PROPS,...PARK_REAR_PROPS])workshopProp(root,box,prop,webgl);
+ for(const prop of PARK_LEFT_PROPS)leftServiceArt(root,box,prop,webgl);
  // Visible production equipment on each active hall's service apron.
  // The terminal and the machinery operate on the existing Works state:
  // no duplicate recipe, inventory, timer or money transaction.
  for(const m of PARK_MACHINES){
   const group=new T.Group();group.name='Fertigungslinie '+m.recipe;root.add(group);
-  box(group,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
-  rollers(group,m.x,1.12,m.z,7.92,m.d,12,.18,webgl);machineTrim(group,box,m,'production',m.recipe,webgl);
-  for(const side of [-1,1])box(group,m.x,1.12,m.z+side*m.d/2,.1+m.w,.32,.11,0x53646a);
+  const deck=box(group,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
+  rollers(group,m.x,1.12,m.z,7.92,m.d,12,.18,webgl,true);machineTrim(group,box,m,'production',m.recipe,webgl);
+  const rails=[-1,1].map(side=>box(group,m.x,1.12,m.z+side*m.d/2,.1+m.w,.32,.11,0x53646a));alignFixedConveyor(deck,rails,m,7.92,12,.18,webgl);
   const moveHead=workshopHead(group,m.x,m.z,m.recipe,1);
   const product=new T.Group();workshopProduct(m.recipe,product);group.add(product);
   let previous='';
@@ -246,9 +259,9 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   sign(root,label,bay.x,.037,bay.z+5,12,1.4,0,true);
  }
  const m=PARK_SORT_MACHINE,sorter=new T.Group();sorter.name='Sortierzentrum · Materialband';root.add(sorter);
- box(sorter,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
- rollers(sorter,m.x,1.12,m.z,7.92,m.d,12,.18,webgl);machineTrim(sorter,box,m,'sorting',0,webgl);
- for(const side of [-1,1])box(sorter,m.x,1.12,m.z+side*m.d/2,m.w,.32,.11,0x53646a);
+ const sortDeck=box(sorter,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
+ rollers(sorter,m.x,1.12,m.z,7.92,m.d,12,.18,webgl,true);machineTrim(sorter,box,m,'sorting',0,webgl);
+ const sortRails=[-1,1].map(side=>box(sorter,m.x,1.12,m.z+side*m.d/2,m.w,.32,.11,0x53646a));alignFixedConveyor(sortDeck,sortRails,m,7.92,12,.18,webgl);
  for(const side of [-1,1])for(const end of [-1,1]){const post=box(sorter,m.x+end*.96,2.1,m.z+side*(m.d/2-.15),.22,1.7,.24,0x334d52);post.name='Portalstütze · Sortierung';}
  box(sorter,m.x,2.95,m.z,2.16,.42,m.d,0x448e8b);sortWoodHardware(sorter,box,m,'sorting',0,webgl);
  const parcel=box(sorter,m.x,1.55,m.z,.85,.52,.86,0xb99b6b);parcel.name='Bewegte Fracht · Sortierung';const lamp=box(sorter,m.x,3.21,m.z,.3,.16,.3,0xa7a9a5);
@@ -300,9 +313,9 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  const woodAnim:((progress:number,count:number)=>void)[]=[];
  for(const m of PARK_WOOD_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Holz · Plattenpresse':'Sperrgut · Demontagelinie';root.add(machine);
-  box(machine,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
-  rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl);machineTrim(machine,box,m,'wood',m.index,webgl);
-  for(const side of [-1,1])box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d);
+  const deck=box(machine,m.x,.48,m.z,m.w,.92,m.d-.17,0x415865);
+  rollers(machine,m.x,1.04,m.z,7.8,m.d,12,.12,webgl,true,6);machineTrim(machine,box,m,'wood',m.index,webgl);
+  const rails=[-1,1].map(side=>box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d));alignFixedConveyor(deck,rails,m,7.8,12,.12,webgl);
   for(const dx of [-1.35,1.35])for(const side of [-1,1]){const post=box(machine,m.x+dx,2.13,m.z+side*(m.d/2-.16),.25,1.8,.26,0x8e7751);post.name='Portalstütze · Holz';}
   box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);
   const status=plantCycleIndicator(machine,box,m,'holz '+m.index,{dx:1.31,y:3.42,faceZ:m.d/2-.006});factoryModel(machine,m.index?'machine-fortified':'scanner-high',m.x-2.8,1.20,m.z-1.30,.75,1.88,.72,0,0x8e7751);
