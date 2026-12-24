@@ -4,7 +4,7 @@ const api={exports:{}},code=esbuild.buildSync({stdin:{contents:
 const ctx=new Proxy({}, {get:(_t,k)=>k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
 global.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 new Function('module','require',code)(api,require);
-const {Atmosphere,T,World,HALL,DAY_SECONDS,buildCampus,buildCompactStorage,storageFootprints,compactStorageFootprints,campusSpace,hallFloor}=api.exports;
+const {Atmosphere,T,World,HALL,CHUTE,CHUTE_CEILING,DAY_SECONDS,buildCampus,buildCompactStorage,storageFootprints,compactStorageFootprints,campusSpace,hallFloor}=api.exports;
 const scene=new T.Scene(),groups=[new T.Group(),new T.Group(),new T.Group()],hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();
 scene.background=new T.Color(0x83b9d1);scene.add(...groups,hemi,sun);
 buildCampus(groups,new World(),true);buildCompactStorage(groups,true);
@@ -14,6 +14,30 @@ const almost=(a,b,eps=1e-5)=>Math.abs(a-b)<eps;
 const floors=groups.map(g=>g.children.find(o=>o.getObjectByName?.('Bodenplan · '+['A','B','C'][groups.indexOf(g)]))).map((g,i)=>g.getObjectByName('Bodenplan · '+['A','B','C'][i]));
 for(const f of floors)assert(f.material.isMeshLambertMaterial,'yard textured floor must receive real floodlight and ambient lighting');
 assert(hallFloor(scene,true).material.isMeshLambertMaterial,'concrete receives hall light');
+// Every LED has a physical pair of continuous ceiling supports, in both
+// renderers, while the existing light pool and source positions stay fixed.
+const fallbackScene=new T.Scene(),fg=[new T.Group(),new T.Group(),new T.Group()],fh=new T.HemisphereLight(),fsun=new T.DirectionalLight();fallbackScene.add(...fg,fh,fsun);
+const fallbackAtmosphere=new Atmosphere(fallbackScene,null,fh,fsun,fg,false);
+function supports(a,world,webgl){
+ world.updateMatrixWorld(true);
+ const mount=world.getObjectByName('Hallenlicht · Deckenaufhängung');assert(mount);
+ const parts=[];
+ for(const m of mount.children){if(m.isInstancedMesh){assert(webgl&&mount.children.length===1);for(let i=0;i<m.count;i++){
+  const mat=new T.Matrix4();m.getMatrixAt(i,mat);const pos=new T.Vector3(),q=new T.Quaternion(),size=new T.Vector3();mat.decompose(pos,q,size);parts.push({pos,size});
+ }}else{assert(!webgl&&!m.matrixAutoUpdate&&!m.matrixWorldAutoUpdate);parts.push({pos:m.position,size:m.scale});}}
+ assert.equal(parts.length,96);assert.equal(a.lamps.filter(l=>l.area===0).length,24);
+ for(const p of parts)assert(Math.abs(p.pos.x-CHUTE.x)>p.size.x/2+CHUTE_CEILING.halfX||Math.abs(p.pos.z-CHUTE.z)>p.size.z/2+CHUTE_CEILING.halfZ,'LED mount crosses actual shaft');
+ for(const l of a.lamps.filter(l=>l.area===0))for(const side of [-1,1]){
+  const x=l.parent.position.x,z=l.parent.position.z+side*.96;
+  const rod=parts.find(p=>almost(p.pos.x,x)&&almost(p.pos.z,z)&&almost(p.size.x,.055));
+  const plate=parts.find(p=>almost(p.pos.x,x)&&almost(p.pos.z,z)&&almost(p.size.x,.19));
+  assert(rod&&plate,'LED fixture is floating');
+  assert(almost(rod.pos.y-rod.size.y/2,l.parent.position.y+.05));
+  assert(almost(rod.pos.y+rod.size.y/2,plate.pos.y-plate.size.y/2));
+  assert(almost(plate.pos.y+plate.size.y/2,HALL.height));
+ }
+}
+supports(atmosphere,scene,true);supports(fallbackAtmosphere,fallbackScene,false);
 for(const l of atmosphere.lamps){
  if(!l.area)continue;
  const p=l.parent.position;
@@ -49,4 +73,4 @@ for(let j=1;j<180;j++){
  last=next;
 }
 assert(moved>0,'lighting must eventually follow camera to new zone');assert.equal(atmosphere.pool.length,6);
-console.log('PASS: real WebGL light-reactive textured floors, grounded roof mounts and unclipped masts, 16 non-overlapping puddle sectors, no puddles beneath props, continuous cloud cycle and stable six-light fade transitions');
+console.log('PASS: real WebGL light-reactive textured floors, 96 grounded LED mount components, grounded roof mounts and unclipped masts, 16 non-overlapping puddle sectors, no puddles beneath props, continuous cloud cycle and stable six-light fade transitions');

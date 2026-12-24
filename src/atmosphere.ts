@@ -76,12 +76,30 @@ export class Atmosphere{
   this.moonDisk=new T.Mesh(new T.PlaneGeometry(3.8,3.8),new T.MeshBasicMaterial({map:this.moonTexture,transparent:true,depthTest:true,depthWrite:false,side:T.DoubleSide}));this.moonDisk.renderOrder=-995;this.sky.add(this.moonDisk);
   const boxGeo=new T.BoxGeometry(),poleMat=new T.MeshLambertMaterial({color:0x53636b}),housing=new T.MeshLambertMaterial({color:0x2c3640}),rim=new T.MeshLambertMaterial({color:0x87939a});
   function box(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,material:T.Material){const m=new T.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;}
-  // Hall strips are mounted above the working height. Their nearest four emit actual light.
+  // Hall strips are suspended from the real roof, not floating below
+  // it. Their light sources, lens paint and proximity pool are unchanged.
+  // Mounting components share a single WebGL batch (no 96 extra calls).
+  const mounts=new T.Group();mounts.name='Hallenlicht · Deckenaufhängung';scene.add(mounts);
+  const mountMatrices:T.Matrix4[]=[];
+  const mount=(x:number,y:number,z:number,w:number,h:number,d:number)=>{
+   if(webgl)mountMatrices.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
+   else box(mounts,x,y,z,w,h,d,poleMat).name='Hallenlicht · Montage';
+  };
   for(const z0 of [-20,-12,-4,4,12,20])for(const x of [-28,-17,-5,6]){
    const z=roofLightZ(x,z0), root=new T.Group();root.name='Hallenlicht · LED';root.position.set(x,6.55,z);scene.add(root);
    box(root,0,0,0,.21,.10,2.7,housing);const lens=new T.MeshBasicMaterial({color:0xe8f5ff});box(root,0,-.066,0,.162,.034,2.55,lens).userData.emissiveFixture=true;
+   for(const side of [-1,1]){
+    const Z=z+side*.96;
+    const rodBottom=6.60,plateBottom=HALL.height-.07;
+    mount(x,(rodBottom+plateBottom)/2,Z,.055,plateBottom-rodBottom,.055);
+    mount(x,HALL.height-.035,Z,.19,.07,.24);
+   }
    this.lamps.push({pos:new T.Vector3(x,6.32,z),area:0,lens,parent:root});
   }
+  if(webgl){
+   const batch=new T.InstancedMesh(boxGeo,poleMat,mountMatrices.length);batch.name='Hallenlicht · Montageinstanzen';
+   mountMatrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.computeBoundingSphere();mounts.add(batch);
+  }else{mounts.updateWorldMatrix(true,true);mounts.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;});}
   function flood(this:Atmosphere,parent:T.Object3D,x:number,z:number,area:number,inward:number,height=8.3,baseY=0,front=0){
    const root=new T.Group();root.name='Flutlichtmast '+area;root.position.set(x,baseY,z);parent.add(root);const shaft=height-baseY;
    box(root,0,.19,0,.43,.38,.43,poleMat);box(root,0,(shaft+.38)*.5,0,.15,shaft-.38,.15,poleMat);box(root,0,shaft-.05,0,1.16,.13,.21,poleMat);

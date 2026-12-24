@@ -52,5 +52,10 @@ jobs:
           node tests/workshop-geometry.test.cjs
           node tests/game.test.cjs --performance-panel
           node tests/game.test.cjs --diagnostic-interruption
+          node tests/hall-geometry.test.cjs
+          node tests/weather-geometry.test.cjs
+          node tests/game.test.cjs --hall-controls
+          node tests/game.test.cjs --main-upgrade-display
+          node tests/game.test.cjs --v100-tools
       - name: Full project regression
         run: npm test

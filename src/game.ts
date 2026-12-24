@@ -36,6 +36,7 @@ import {AchievementMap,validTrackedAchievement,achievementViews,type Achievement
 import {scrapModel} from './pile-art';
 import {hydraulics,stroke} from './machine-motion';
 import {categories,upgradeArt} from './upgrade-art';
+import {mainUpgradeDisplay,tabletDisplay} from './upgrade-screen-art';
 import {windPark} from './wind-park';
 import {stage,drawStage} from './progression';
 import {Works,goods,recipes} from './works';
@@ -289,7 +290,7 @@ const fullHall=!(renderer instanceof SimpleRenderer);
 const skyDome=fullHall?horizon(scene):null;
 landscape(scene,fullHall);
 hallFloor(scene,fullHall);floor.mesh.visible=false;
-if(fullHall)fitHall(scene);
+fitHall(scene,fullHall);
 hallWindows(scene,box,fullHall,GATE_Z,GATE_MIN,GATE_MAX);hallVentilation(scene,box,fullHall);hallCeilingRibs(scene,box,fullHall);
 for(const z of [HALL.minZ,HALL.maxZ])solid(floorX,HALL.height/2,z,hallWidth+.32,HALL.height,.32,0xb0c5cf).mesh.visible=false;
 const westHallWall=solid(HALL.minX,HALL.height/2,floorZ,.32,HALL.height,hallLength,0xabc4ce);
@@ -1069,15 +1070,13 @@ box(scene,-9.53,.75,.66,.25,1.5,.42,0x475654);
 box(scene,-9.33,.11,.66,.73,.22,1.1,0x435351);
 box(scene,-9.52,1.53,.66,.35,1.27,2.13,0x263e46);
 box(scene,-9.327,1.56,.66,.045,1.075,1.915,0x427878);
-for(let i=0;i<3;i++)box(scene,-9.30,1.39+i*.18,1.00,.018,.061,.60,0x80b8a6);
-box(scene,-9.294,1.56,.02,.022,.48,.35,0xffcc6e);
+mainUpgradeDisplay(scene);
 box(scene,-9.29,.966,-.17,.022,.045,.16,0x97d598);
 function tabletMesh(host:T.Object3D,scale:number){
  const t=new T.Group();host.add(t);t.scale.setScalar(scale);
  box(t,0,.043,0,.57,.086,.37,0x352e2b);
  box(t,0,.092,0,.482,.025,.286,0x65b7a9);
- box(t,-.116,.108,.056,.14,.007,.112,0xffd479);
- for(let i=0;i<3;i++)box(t,.078,.109,-.070+i*.072,.181,.006,.028,0x276662);
+ tabletDisplay(t);
  return t;
 }
 const groundTablet=tabletMesh(scene,1.12);groundTablet.position.copy(tabletSpawn);groundTablet.visible=false;
@@ -1609,7 +1608,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.39';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.40';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary

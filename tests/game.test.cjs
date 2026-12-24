@@ -281,6 +281,22 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(g.qa.report.measurements.every(m=>m.frameMs<251&&m.frameMs>0),'F4 JSON contains background time');
   console.log('PASS: F3 visibility/page interruption and real 250ms hitch; F4 restarts 8-frame warmup, 252-sample export and retains real foreground hitch');return;
  }
+ if(process.argv[2]==='--main-upgrade-display'){
+  releaseAudio();releaseLateSound();
+  for(const mode of ['', '?playtest=1']){
+   const run=await boot(new Map(),()=>.43,mode,true),g=run.runtime;
+   const screen=g.scene.getObjectByName('Upgrade-Bildschirm · Kategorien');assert(screen&&screen.userData.display&&screen.material.map);
+   const tablets=[];g.scene.traverse(o=>{if(o.name==='Tablet · Maschinenübersicht')tablets.push(o);});assert.equal(tablets.length,2);assert.equal(tablets[0].material,tablets[1].material);assert(tablets.every(t=>t.userData.display));
+   const bounds=new g.T.Box3().setFromObject(screen,true);
+   assert(bounds.min.z>=.66-1.915/2&&bounds.max.z<=.66+1.915/2);
+   assert(bounds.min.y>=1.56-1.075/2&&bounds.max.y<=1.94+.001);
+   assert(Math.abs(screen.position.x+9.296)<.001);
+   g.pos.set(-7.35,0,.66);run.face(-9.25,1.53,.66);run.byId('action').onclick();
+   assert(run.byId('shop').open);assert.equal(run.byId('shopTitle').textContent,'Upgrade-Bildschirm');
+   assert(run.byId('shopCategories').children.length>=6);run.byId('close').onclick();
+  }
+  console.log('PASS: real fixed readable upgrade screen in original physical bounds, same E action and categories in normal and playtest');return;
+ }
  if(process.argv[2]==='--frame-time'){
   releaseAudio();releaseLateSound();const baseline=process.env.FRAME_BASELINE==='1';
   for(const fps of [60,12,2,1,.5]){

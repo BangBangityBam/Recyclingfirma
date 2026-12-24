@@ -9,6 +9,12 @@ function surface(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;
  return new T.MeshBasicMaterial({map});
 }
+// Hall shell/art is static. Reuse world matrices in the software fallback
+// rather than recomputing fixed ceiling/window/duct positions every frame.
+function freezeHall(root:T.Object3D){
+ root.updateWorldMatrix(true,true);
+ root.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;});
+}
 
 // A continuous industrial slab, rather than a checkerboard of coloured
 // tiles. Real expansion joints have little tonal contrast and the marks
@@ -35,6 +41,31 @@ export function hallFloorPlan(){
   const x=left+3+((i*9.721)%(W-6)),z=north+3+((i*13.372)%(D-6)),r=.62+(i%4)*.29;
   const points:number[]=[];for(let j=0;j<12;j++){const a=j*Math.PI/6,t=r*(.84+.17*Math.sin(i*7+j*3.3));points.push(x+t*Math.cos(a)*1.7,z+t*Math.sin(a));}
   marks.push({paint:i%3?'#a8aba5':'#a0a39c',points});
+ }
+ // Worn service areas around the working equipment and the delivery
+ // entrance. Layered translucent irregular outlines are shared by the
+ // WebGL concrete texture and Canvas paint plan: no extra floor meshes,
+ // no fake tile colors, no dashed lines that look like driving guidance.
+ const stains=[
+  [1.85,-3.9,.82,.48],[-1.8,-6.95,.62,.51],[-4.9,-3.1,.86,.61],
+  [-7.8,.8,1.05,.70],[-8.3,4.9,.77,.39],[-15.2,1.1,1.12,.63],
+  [-18.8,8.7,.91,.68],[-25.8,16.2,.68,.53],[7.3,5.45,.91,.45],
+  [5.65,8.15,1.0,.55]
+ ] as const;
+ for(const [i,[x,z,rx,rz]] of stains.entries())for(const [j,scale,paint] of [[0,1,'#46534d14'],[1,.68,'#39453c1a'],[2,.37,'#303d3420']] as const){
+  const points:number[]=[];
+  for(let k=0;k<12;k++){
+   const a=k*Math.PI/6,r=.82+.18*Math.sin(i*13+k*4.7+j*.21);
+   points.push(x+rx*scale*r*Math.cos(a),z+rz*scale*r*Math.sin(a));
+  }
+  marks.push({paint,points});
+ }
+ // Scuffed spots near the vehicle gate: short rounded smears with no
+ // lane-like continuous line or additional raised paint geometry.
+ for(const [x,z,rx,rz] of [[6.9,5.8,.47,.22],[6.4,7.8,.62,.32],[4.9,5.15,.32,.43],[7.7,8.6,.82,.23],[3.2,8.3,.43,.31]]){
+  const points:number[]=[];
+  for(let k=0;k<9;k++){const a=k*Math.PI*2/9,r=.82+.17*Math.sin(x*7.3+z*2.6+k*5.2);points.push(x+rx*r*Math.cos(a),z+rz*r*Math.sin(a));}
+  marks.push({paint:'#4a51491e',points});
  }
  // Only machine keep-clear corners; no long, disconnected yellow lanes.
  for(const [x,z,hw,hd,col] of [[0,-6.2,1.96,1.86,'#b09664'],[PAPER_BIN.x,PAPER_BIN.z,1.49,1.4,'#7294a0']] as const){
@@ -85,7 +116,7 @@ export function hallFloor(scene:T.Scene,webgl:boolean){
  const floor=new T.Mesh(new T.PlaneGeometry(W,D),webgl?new T.MeshLambertMaterial({map:concrete().map,color:0xbfbfbf}):new T.MeshBasicMaterial({color:baseConcrete}));
  floor.name='Starthalle · Betonboden';floor.rotation.x=-Math.PI/2;floor.position.set((left+right)/2,.001,0);
  if(!webgl)floor.userData.groundPaint=hallFloorPlan().map(m=>({paint:m.paint,points:Array.from({length:m.points.length/2},(_,i)=>new T.Vector3(m.points[2*i]-(left+right)/2,-m.points[2*i+1],0))}));
- scene.add(floor);return floor;
+ scene.add(floor);if(!webgl)freezeHall(floor);return floor;
 }
 type Box=(p:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 // Static wall and ventilation pieces remain instanced by shared geometry
@@ -135,7 +166,7 @@ export function hallWindows(scene:T.Scene,box:Box,webgl:boolean,gateZ:number,gat
  for(const [x,z,w,d] of [[-44,0,20.6,49.3],[-21.895,-33,64.81,16.7],[-21.895,33,64.81,16.7]]){
   const m=box(outer,x,-.22,z,w,.40,d,0x789185);m.userData.shell=true;
  }
- if(webgl)batchHall(root);return root;
+ if(webgl)batchHall(root);else{freezeHall(root);freezeHall(outer);}return root;
 }
 export function hallVentilation(scene:T.Scene,box:Box,webgl:boolean){
  const root=new T.Group();root.name='Starthalle · Lüftungskanäle';scene.add(root);
@@ -161,7 +192,7 @@ export function hallVentilation(scene:T.Scene,box:Box,webgl:boolean){
    const flange=hydraulicCylinder(root,x,5.94,z,.99,.15,0x617983);flange.rotation.z=Math.PI/2;flange.name='Wandanschluss Lüftung';
   }
  }
- if(webgl)batchHall(root);return root;
+ if(webgl)batchHall(root);else freezeHall(root);return root;
 }
 
 // One instanced batch for the structural steel, one for luminous panels.
@@ -173,9 +204,10 @@ export function hallCeilingRibs(scene:T.Scene,box:Box,webgl:boolean){
   else box(root,(a+b)/2,HALL.height-.035,z,b-a,.074,.095,0x96a7b1).name='Deckenrippe';
  }
  if(rows.length){const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x96a7b1}),rows.length);mesh.name='Deckenrippen · Instanzen';rows.forEach((m,i)=>mesh.setMatrixAt(i,m));root.add(mesh);}
- return root;
+ if(!webgl)freezeHall(root);return root;
 }
-export function fitHall(scene:T.Scene){
+export function fitHall(scene:T.Scene,webgl=true){
+ const structure=new T.Group();structure.name='Starthalle · Stahltragwerk und feste Wegweiser';scene.add(structure);
  const steel=0x344d5e,trim=0x78949f;
  const beams:T.Matrix4[]=[],colors:number[]=[];
  function beam(x:number,y:number,z:number,w:number,h:number,d:number,color:number,angle=0){
@@ -183,7 +215,10 @@ export function fitHall(scene:T.Scene){
   beams.push(m);colors.push(color);
  }
  for(let z=-20;z<=20;z+=8){
-  for(const [lo,hi] of clearRoofSpan(-33.25,10.25,z))beam((lo+hi)/2,6.18,z,hi-lo,.15,.19,steel);
+  // The existing roof beam (Dachträger · Freispannung, y=7.0)
+  // is this truss's upper chord. Do not place a duplicate inside it.
+  // The lower chord terminates exactly at the visible wall faces.
+  for(const [lo,hi] of clearRoofSpan(HALL.minX+.16,HALL.maxX-.16,z))beam((lo+hi)/2,6.18,z,hi-lo,.15,.19,steel);
   for(let i=0;i<22;i++){
    const x=-32.25+i*1.97;
    if(Math.abs(z-CHUTE.z)<CHUTE_CEILING.clearZ&&Math.abs(x-CHUTE.x)<CHUTE_CEILING.clearX+1.2)continue;
@@ -195,9 +230,13 @@ export function fitHall(scene:T.Scene){
 
  // Signs hang clear of the largest hopper and the moving conveyor.
  for(const [x,z,label,accent] of [[0,-6.2,'METALL','#ffad24'],[PAPER_BIN.x,PAPER_BIN.z,'KARTON','#48caff']] as const){
-  for(const dx of [-1.18,1.18])beam(x+dx,5.44,z,.052,3.02,.052,steel);
+  for(const dx of [-1.18,1.18]){
+   const bottom=4.405,top=HALL.height-.06;
+   beam(x+dx,(bottom+top)/2,z,.052,top-bottom,.052,steel);
+   beam(x+dx,HALL.height-.03,z,.16,.06,.18,trim);
+  }
   beam(x,3.91,z,3.25,.99,.16,steel);
-  const panel=new T.Mesh(new T.PlaneGeometry(3.14,.88),surface(512,144,c=>{
+  const signMaterial=surface(512,144,c=>{
    c.fillStyle=x?'#087de2':'#f25a21';c.fillRect(0,0,512,144);
    c.fillStyle=accent;c.fillRect(0,0,128,144);c.fillRect(0,133,512,11);
    c.fillStyle='#102b41';c.save();c.translate(64,70);
@@ -208,11 +247,32 @@ export function fitHall(scene:T.Scene){
     c.beginPath();c.arc(0,0,37,0,Math.PI*2);c.arc(0,0,15,0,Math.PI*2,true);c.fill();
    }
    c.restore();c.fillStyle='#fffcec';c.textAlign='center';c.font='900 72px sans-serif';c.lineWidth=9;c.strokeStyle='#183550';c.lineJoin='round';c.strokeText(label,320,93,345);c.fillText(label,320,93,345);
-  }));
-  panel.position.set(x,3.91,z+.09);scene.add(panel);
+  });
+  // Both sides are the same real supported sign, not floating DOM text.
+  for(const side of [-1,1]){
+   const panel=new T.Mesh(new T.PlaneGeometry(1,1),signMaterial);panel.scale.set(3.14,.88,1);
+   panel.name='Fester Wegweiser · '+label;panel.position.set(x,3.91,z+side*.09);
+   if(side<0)panel.rotation.y=Math.PI;
+   if(!webgl)panel.userData.display=signMaterial.map!.image;
+   structure.add(panel);
+  }
  }
- const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),beams.length);
- beams.forEach((m,i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(colors[i]));});scene.add(batch);
+ const geometry=new T.BoxGeometry();
+ if(webgl){
+  const batch=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),beams.length);batch.name='Hallenstahl · Instanzen';
+  beams.forEach((m,i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(colors[i]));});
+  batch.computeBoundingSphere();structure.add(batch);
+ }else{
+  const mats=new Map<number,T.MeshLambertMaterial>();
+  beams.forEach((m,i)=>{
+   const c=colors[i];if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));
+   const part=new T.Mesh(geometry,mats.get(c)!);part.name='Hallenstahl · Träger';
+   m.decompose(part.position,part.quaternion,part.scale);structure.add(part);
+  });
+  // All fixed ceiling members can reuse their actual world transforms.
+  freezeHall(structure);
+ }
+ return structure;
 }
 
 // Ground contact only. No shadow maps or individual draw calls for loose items.
