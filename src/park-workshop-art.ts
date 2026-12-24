@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {stableBoxBatch} from './stable-box-faces';
+import {details} from './park-detail';
 import type {Rect} from './campus';
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Footprint={x:number;z:number;w:number;d:number;h:number};
@@ -195,6 +196,54 @@ export function plasticMachineHardware(root:T.Object3D,box:Box,m:Footprint,index
  }
  g.updateWorldMatrix(true,true);g.userData.fixedWorldDetail=true;
  return g;
+}
+
+// The original service hood stays at y=3.165. These shallow, different
+// mounted assemblies make the granulator and hydraulic form press
+// identifiable from above without changing the collider, cycle, guards,
+// lamp or moving product envelope. All fittings meet the real hood.
+export function plasticHoodGrid(m:Footprint,index:number){const n=index?8:10;return {x:Array.from({length:n-1},(_,i)=>m.x+(i-(n-2)/2)*2.4/n),z:Array.from({length:n-1},(_,i)=>m.z+(i-(n-2)/2)*m.d/n)};}
+export function plasticHoodDetails(root:T.Object3D,box:Box,m:Footprint,index:number,webgl:boolean){
+ const top=3.165,base=top+.021;
+ const group=details(root,box,index?'Formpresse · Hydraulikhaube':'Granulierlinie · Lüftungs- und Wartungshaube',m.x,m.z,webgl,p=>{
+  if(index===0){
+   // Recessed extractor grille, with genuine separated silver louvers
+   // and a rigid filter frame rather than an interchangeable painted box.
+   p(-.65,base,.12,.88,.042,1.55,deep);
+   for(const x of [-1.04,-.26])p(x,top+.076,.12,.095,.11,1.55,steel);
+   for(const z of [-.60,.84])p(-.65,top+.076,z,.69,.11,.09,steel);
+   for(let j=0;j<8;j++)p(-.65,top+.057,-.48+j*.17,.68,.026,.066,light);
+   for(const x of [-1.04,-.26])for(const z of [-.60,.84])p(x,top+.139,z,.065,.016,.065,amber);
+   // Separate hatch, hinge and lifting handle for granulation maintenance.
+   p(.66,base,-.54,.88,.042,.89,deep);
+   p(.66,top+.050,-.54,.77,.025,.77,0x7c9997);
+   for(const x of [.32,1.0])p(x,top+.075,-.54,.065,.024,.71,steel);
+   p(.66,top+.074,-.84,.53,.025,.08,steel);
+   p(.66,top+.0895,-.28,.25,.054,.095,light);
+  }else{
+   // Pair of low hydraulic manifolds on either side of the status lamp.
+   // Each bank consists of a real closed block, flange/bolts and three
+   // separate hose coupling shoulders mounted above the original cover.
+   for(const side of [-1,1]){
+    const x=side*.67;p(x,base,-.45,.90,.042,.99,deep);
+    p(x,top+.069,-.45,.80,.089,.87,0x7b9292);
+    p(x,top+.119,-.45,.72,.030,.77,steel);
+    for(const z of [-.82,-.08])for(const dx of [-.30,.30])p(x+dx,top+.142,z,.054,.016,.054,light);
+    for(let j=0;j<3;j++){
+     const xx=x+(j-1)*.23;p(xx,top+.044,.20,.15,.084,.22,0x4a686c);
+     p(xx,top+.093,.22,.11,.016,.12,amber);
+     p(xx,top+.038,.48,.085,.076,.40,deep);
+    }
+   }
+   // A crosswise recessed pressure service rail, not a moving ram.
+   // Leave the status lamp's full mounting footprint and centre clear.
+   p(0,base,1.02,2.05,.042,.34,deep);
+   p(0,top+.057,1.02,1.92,.030,.26,steel);
+   for(const x of [-.82,0,.82])p(x,top+.084,1.02,.082,.024,.18,amber);
+  }
+ });
+ if(!webgl){const grid=plasticHoodGrid(m,index);group.traverse(o=>{if(o.isMesh)o.userData.hoodSurfaceGrid=grid;});}
+ return group;
 }
 
 // Visible working material in the existing 0.76×0.65×0.80m envelope.

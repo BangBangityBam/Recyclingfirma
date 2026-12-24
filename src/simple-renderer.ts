@@ -196,11 +196,12 @@ export class SimpleRenderer {
    let cabInverse:T.Matrix4|undefined;
    // One broad rear-wall polygon cannot be depth-sorted against a tiny
    // surface-mounted fitting at a distant end. Slice only tagged park
-   // rear faces, in world X, with no extra meshes or WebGL draw calls.
-   const railCuts=obj.userData.conveyorRailCuts as number[]|undefined,rearCuts=(railCuts??obj.userData.parkRearCuts) as number[]|undefined;
-   const deckCuts=obj.userData.conveyorDeckCuts as {x:number[];z:number[]}|undefined,rollerCuts=obj.userData.conveyorRollerCuts as number[]|undefined,uprightCuts=obj.userData.conveyorUprightCuts as number[]|undefined;
+   // rear faces and selected broad front faces in world X, with no extra
+   // meshes or WebGL draw calls.
+   const frontCuts=obj.userData.parkFrontCuts as number[]|undefined,railCuts=obj.userData.conveyorRailCuts as number[]|undefined,rearCuts=(railCuts??obj.userData.parkRearCuts) as number[]|undefined;
+   const hoodGrid=obj.userData.hoodSurfaceGrid as {x:number[];z:number[]}|undefined,roofCuts=obj.userData.parkRoofCuts as {x:number[];z:number[]}|undefined,deckCuts=obj.userData.conveyorDeckCuts as {x:number[];z:number[]}|undefined,rollerCuts=obj.userData.conveyorRollerCuts as number[]|undefined,uprightCuts=obj.userData.conveyorUprightCuts as number[]|undefined;
    const slicedSurface=(shape:T.Vector3[],normal:T.Vector3)=>{
-    if(!rearCuts&&!deckCuts&&!rollerCuts&&!uprightCuts)return undefined;
+    if(!rearCuts&&!frontCuts&&!roofCuts&&!hoodGrid&&!deckCuts&&!rollerCuts&&!uprightCuts)return undefined;
     const wn=normal.clone().transformDirection(camera.matrixWorld),m=camera.matrixWorld.elements;
     const cut=(polys:T.Vector3[][],cuts:number[],axis:0|1|2)=>{
      const at=(v:T.Vector3)=>m[axis]*v.x+m[axis+4]*v.y+m[axis+8]*v.z+m[axis+12],out:T.Vector3[][]=[];
@@ -212,7 +213,14 @@ export class SimpleRenderer {
     };
     if(uprightCuts&&Math.abs(wn.y)<.95){const out=cut([shape],uprightCuts,1);return out.length>1?out:undefined;}
     if(rollerCuts&&wn.y>.20){const out=cut([shape],rollerCuts,2);return out.length>1?out:undefined;}
+    if(hoodGrid&&wn.y>.95){const out=cut(cut([shape],hoodGrid.x,0),hoodGrid.z,2);return out.length>1?out:undefined;}
+    if(hoodGrid&&Math.abs(wn.z)>.95){const out=cut([shape],hoodGrid.x,0);return out.length>1?out:undefined;}
+    if(hoodGrid&&Math.abs(wn.x)>.95){const out=cut([shape],hoodGrid.z,2);return out.length>1?out:undefined;}
+    if(roofCuts&&wn.y<-.95){const out=cut(cut([shape],roofCuts.x,0),roofCuts.z,2);return out.length>1?out:undefined;}
+    if(roofCuts&&Math.abs(wn.z)>.95){const out=cut([shape],roofCuts.x,0);return out.length>1?out:undefined;}
+    if(roofCuts&&Math.abs(wn.x)>.95){const out=cut([shape],roofCuts.z,2);return out.length>1?out:undefined;}
     if(deckCuts&&wn.y>.95){const out=cut(cut([shape],deckCuts.x,0),deckCuts.z,2);return out.length>1?out:undefined;}
+    if(frontCuts&&(wn.z>.95||obj.userData.parkFrontMount&&Math.abs(wn.y)>.95)){const out=cut([shape],frontCuts,0);return out.length>1?out:undefined;}
     if(!rearCuts||(railCuts?Math.abs(wn.z)<.95&&(!obj.userData.conveyorGuard||wn.y<.95):wn.z>-.95))return undefined;
     const out=cut([shape],rearCuts,0);return out.length>1?out:undefined;
    };
@@ -270,9 +278,26 @@ export class SimpleRenderer {
     }
     const guard=obj.userData.conveyorGuard;
     if(guard&&guard.side*(eye.z-guard.z)<=0)return distance(points);
+    // Low hardware fixed to an actual machine hood shares its small
+    // local X/Z cells. The true height decides the order within a cell,
+    // rather than allowing the broad roof to hide a narrow grille fin.
+    if(hoodGrid){const hoodNormal=facadeWorldNormal.copy(normal).transformDirection(camera.matrixWorld);
+     let xx=0,yy=0,zz=0;for(const p of points){const v=facadeVertex.copy(p).applyMatrix4(camera.matrixWorld);xx+=v.x;yy+=v.y;zz+=v.z;}
+     const cell=(cuts:number[],v:number)=>{const step=cuts[1]-cuts[0],start=cuts[0]-step;return start+(Math.floor((v-start)/step)+.5)*step;};
+     return -facadeVertex.set(cell(hoodGrid.x,xx/points.length-hoodNormal.x*1e-6),yy/points.length,cell(hoodGrid.z,zz/points.length-hoodNormal.z*1e-6)).applyMatrix4(camera.matrixWorldInverse).z;
+    }
     if(!obj.userData.architectureSurface)return distance(points);
     const wn=facadeWorldNormal.copy(normal).transformDirection(camera.matrixWorld);
-    if(Math.abs(wn.y)>.15)return distance(points);
+    if(roofCuts||obj.userData.parkRoofFeature)return distance(points);
+    if(Math.abs(wn.y)>.15&&!obj.userData.parkFrontMount)return distance(points);
+    // Small door/window panels and the matching broad wall slice are
+    // fixed at slightly different Z planes. Use their shared bay centre
+    // for horizontal depth so the wall cannot hide its own fittings.
+    if(frontCuts&&(wn.z>.95||obj.userData.parkFrontMount)&&frontCuts.length>1){
+     let xx=0,zz=0;for(const p of points){const v=facadeVertex.copy(p).applyMatrix4(camera.matrixWorld);xx+=v.x;zz+=v.z;}
+     const width=frontCuts[1]-frontCuts[0],start=frontCuts[0]-width,cell=start+(Math.floor((xx/points.length-start)/width)+.5)*width;
+     return -facadeVertex.set(cell,eye.y,zz/points.length).applyMatrix4(camera.matrixWorldInverse).z;
+    }
     // Cab trim is on one small, rigid vertical panel. Use the same
     // lateral datum on each face so a wide gasket cannot conceal one
     // windshield or headlamp merely because the camera is oblique.
@@ -305,7 +330,7 @@ export class SimpleRenderer {
      const ni=new T.Vector3().fromBufferAttribute(normals,i);if(normalMatrix)ni.applyNormalMatrix(normalMatrix);else ni.transformDirection(model);
      if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
-     const slices=rearCuts||deckCuts||rollerCuts||uprightCuts?slicedSurface(shape,ni):undefined;
+     const slices=rearCuts||frontCuts||roofCuts||hoodGrid||deckCuts||rollerCuts||uprightCuts?slicedSurface(shape,ni):undefined;
      if(slices){
       const whole=clip(shape);if(whole.length<3)continue;
       const shade=.66+.29*Math.max(0,ni.dot(light));
@@ -367,7 +392,7 @@ export class SimpleRenderer {
     const shape=sides[k].map(i=>cv[i]), origin=shape[0];
     const normal=shape[1].clone().sub(origin).cross(shape[2].clone().sub(origin));
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
-    const slices=rearCuts||deckCuts||uprightCuts?slicedSurface(shape,normal):undefined;
+    const slices=rearCuts||frontCuts||roofCuts||hoodGrid||deckCuts||uprightCuts?slicedSurface(shape,normal):undefined;
     if(slices){
      const whole=clip(shape);if(whole.length<3)continue;
      const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(facadeDepth(whole,normal))).getStyle();

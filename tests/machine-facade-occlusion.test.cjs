@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+const mod={exports:{}};const source=esbuild.buildSync({stdin:{contents:"export * from './empire-campus';export * from './park-plants';export * from './simple-renderer';export * as T from 'three';",resolveDir:process.cwd()+'/src'},bundle:true,platform:'node',write:false}).outputFiles[0].text;
+class Recorder{constructor(){this.polys=[];}fillRect(){}beginPath(){this.path=[];}moveTo(x,y){this.path.push([x,y]);}lineTo(x,y){this.path.push([x,y]);}closePath(){}fill(){this.polys.push([this.fillStyle,this.path.slice()]);}stroke(){}save(){}restore(){}drawImage(){}clip(){}transform(){}translate(){}rotate(){}fillText(){}}
+global.CanvasRenderingContext2D=Recorder;global.document={createElement:()=>({width:0,height:0,ctx:new Recorder(),getContext(){return new Proxy(this.ctx,{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});}})};
+new Function('module','require',source)(mod,require);const A=mod.exports,T=A.T;
+const box=(p,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:c}));o.position.set(x,y,z);o.scale.set(w,h,d);p.add(o);return o;};
+const root=new T.Group();A.buildEmpireCampus(root,box,(x,y,z,w,h,d,c)=>({mesh:box(root,x,y,z,w,h,d,c)}),()=>{},false);
+const renderer=new A.SimpleRenderer();renderer.setSize(960,600);const ctx=renderer.domElement.ctx;
+function inside(p,vs){let yes=false;for(let i=0,j=vs.length-1;i<vs.length;j=i++){const a=vs[i],b=vs[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
+const models=[...A.PARK_PLASTIC_MACHINES.map(m=>({m,plot:9,name:m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie',plastic:true})),...A.PARK_MACHINES.map(m=>({m,plot:A.PARK_TERMINALS.find(t=>t.recipe===m.recipe).plot.id,name:'Fertigungslinie '+m.recipe})),{m:A.PARK_SORT_MACHINE,plot:7,name:'Sortierzentrum · Materialband'},...A.PARK_WOOD_MACHINES.map(m=>({m,plot:14,name:m.index?'Holz · Plattenpresse':'Sperrgut · Demontagelinie'})),...A.plantMaterials.flatMap(kind=>A.PARK_PLANTS[kind].machines.map(m=>({m,plot:A.PLANTS[kind].plot,name:A.PLANTS[kind].name+' · '+(m.index?A.PLANTS[kind].second:A.PLANTS[kind].first)})))];
+let count=0,fail=0,legacy=0,extraMax=0;const facades=root.children.filter(o=>o.name==='Fassade · production'),bodies=root.children.filter(o=>o.name==='Gebäude · production'),roofs=root.children.filter(o=>o.name==='Dach · production');
+for(const {m,name,plot:id,plastic} of models){const g=root.getObjectByName(name);assert(g,name);const plot=A.PARK_PLOTS[id-1],cx=plot.building.x+plot.building.w/2,cz=plot.building.z+plot.building.d/2;
+ const facade=facades.find(o=>o.name==='Fassade · production'&&Math.abs(o.position.x-cx)<.001&&Math.abs(o.position.z-cz)<.001);assert(facade,name);const body=bodies.find(o=>o.name==='Gebäude · production'&&Math.abs(o.position.x-cx)<.001&&Math.abs(o.position.z-cz)<.001);assert(body);const roof=roofs.find(o=>o.position.x===cx&&o.position.z===cz);assert(roof);
+ const scene=new T.Scene();scene.add(g,facade,body,roof);scene.updateMatrixWorld(true);
+ const parts=[];g.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry.type==='BoxGeometry'){const b=new T.Box3().setFromObject(o,true),size=b.getSize(new T.Vector3());if(b.max.y>2.65&&size.x>1.0&&size.z>.3&&size.y<1.0)parts.push({o,b});}});assert(parts.length,name);
+ let subtotal=0,subfail=0,sublegacy=0;
+ for(const [dx,y,dz] of [[5,5.5,5],[0,5.5,4],[-5,5.5,5],[7,4,1.8],[-7,4,1.8],[5,2.7,6],[-3,1.8,5],[0,3.3,3.5]]){
+  const cam=new T.PerspectiveCamera(65,960/600,.03,80);cam.position.set(m.x+dx,y,m.z+dz);cam.lookAt(m.x,1.35,m.z);cam.updateMatrixWorld(true);
+  const probes=[],nx=plastic?23:11,nz=plastic?25:9,ny=plastic?10:4;
+  function sample(q,o){const ray=new T.Raycaster(cam.position,q.clone().sub(cam.position).normalize()),hit=ray.intersectObjects([g,facade,body,roof],true).find(h=>{for(let n=h.object;n;n=n.parent)if(!n.visible)return false;return true;});if(hit?.object!==o||hit.point.distanceTo(q)>.022)return;const p=q.clone().project(cam);if(Math.abs(p.x)<.99&&Math.abs(p.y)<.99)probes.push([480+p.x*480,300-p.y*300]);}
+  for(const {o,b} of parts){for(let ix=0;ix<nx;ix++)for(let iz=0;iz<nz;iz++)sample(new T.Vector3(T.MathUtils.lerp(b.min.x,b.max.x,(ix+.5)/nx),b.max.y,T.MathUtils.lerp(b.min.z,b.max.z,(iz+.5)/nz)),o);for(let ix=0;ix<nx;ix++)for(let iy=0;iy<ny;iy++)sample(new T.Vector3(T.MathUtils.lerp(b.min.x,b.max.x,(ix+.5)/nx),T.MathUtils.lerp(b.min.y,b.max.y,(iy+.5)/ny),b.max.z),o);}
+  const paint=()=>{ctx.polys=[];renderer.render(scene,cam);return probes.map(p=>ctx.polys.filter(([,vs])=>inside(p,vs)).at(-1)?.[0]);};
+  const a=paint(),faces=ctx.polys.length;facade.visible=false;body.visible=false;roof.visible=false;const b=paint();facade.visible=true;body.visible=true;roof.visible=true;const bad=a.filter((v,i)=>v!==b[i]).length;
+  const saved=[];for(const t of [facade,body,roof])t.traverse(o=>{for(const key of ['parkFrontCuts','parkRoofCuts','parkFrontMount','parkRoofFeature'])if(o.userData[key]){saved.push([o,key,o.userData[key]]);delete o.userData[key];}});const before=paint(),oldFaces=ctx.polys.length;for(const [o,key,cuts] of saved)o.userData[key]=cuts;
+  const oldBad=before.filter((v,i)=>v!==b[i]).length;sublegacy+=oldBad;extraMax=Math.max(extraMax,faces-oldFaces);subtotal+=a.length;subfail+=bad;if(bad)console.log('BAD',name,dx,y,dz,bad);
+ }
+ console.log(name,'wrong',subfail,'/',subtotal,'legacy',sublegacy);count+=subtotal;fail+=subfail;legacy+=sublegacy;
+}
+console.log('total',fail,'/',count,'legacy',legacy,'max extra faces',extraMax);assert(count>5000&&legacy>100);assert.equal(fail,0);assert(extraMax<450);
+// Also probe the actual front wall, glazing, doors and roof from oblique
+// eye-level views. The previous front fix alone could reveal a dark
+// phantom roof underside within the wall. Do not accept that regression.
+let roofProbes=0,roofErrors=0,detailProbes=0,detailErrors=0;
+for(const id of [8,9,14,17]){const p=A.PARK_PLOTS[id-1],x=p.building.x+p.building.w/2,z=p.building.z+p.building.d/2;const f=facades.find(o=>o.position.x===x&&o.position.z===z),body=bodies.find(o=>o.position.x===x&&o.position.z===z),roof=roofs.find(o=>o.position.x===x&&o.position.z===z);assert(f&&body&&roof);const scene=new T.Scene();scene.add(f,body,roof);scene.updateMatrixWorld(true);const backing=f.children.find(o=>o.isMesh&&Math.abs(o.scale.x-39.48)<.001&&o.position.z>0);assert(backing);const roofPieces=[roof];f.traverse(o=>{if(o.isMesh&&o.position.y>8.5-.48&&(o.scale.x>1||o.scale.z>1))roofPieces.push(o);});
+ for(const [dx,y,dz] of [[-18,2.7,10],[-5,1.8,7],[5,2.7,7],[18,5.5,10],[0,2.4,20]]){const cam=new T.PerspectiveCamera(71,960/600,.09,80);cam.position.set(x+dx,y,z+12+dz);cam.lookAt(x+dx*.7,3,z+12);cam.updateMatrixWorld(true);const probes=[],details=[];
+ for(let ix=2;ix<38;ix++)for(let iy=2;iy<17;iy++){const q=new T.Vector3(x-20+ix,iy*.46,z+12.05),ray=new T.Raycaster(cam.position,q.clone().sub(cam.position).normalize()),hit=ray.intersectObjects([f,body,roof],true)[0];if(!hit||roofPieces.includes(hit.object))continue;const v=hit.point.clone().project(cam);if(Math.abs(v.x)>.985||Math.abs(v.y)>.985)continue;const pt=[480+v.x*480,300-v.y*300];probes.push(pt);if(hit.object!==body&&hit.object!==backing&&hit.object.position.z>11.9&&hit.object.scale.z<.08)details.push(pt);}
+ const paint=ps=>{ctx.polys=[];renderer.render(scene,cam);return ps.map(q=>ctx.polys.filter(([,v])=>inside(q,v)).at(-1)?.[0]);};const a=paint(probes);roofPieces.forEach(o=>o.visible=false);const b=paint(probes);roofPieces.forEach(o=>o.visible=true);roofProbes+=a.length;roofErrors+=a.filter((v,i)=>v!==b[i]).length;const a2=paint(details);backing.visible=false;body.visible=false;const b2=paint(details);backing.visible=true;body.visible=true;detailProbes+=a2.length;detailErrors+=a2.filter((v,i)=>v!==b2[i]).length;
+ }
+}
+console.log('front roof underside errors',roofErrors,'/',roofProbes,'wall hiding attached details',detailErrors,'/',detailProbes);assert(roofProbes>1000&&detailProbes>100);assert.equal(roofErrors,0);assert.equal(detailErrors,0);

@@ -20,7 +20,7 @@ import {workshopProduct,workshopHead} from './work-product';
 import {leftServiceProps,leftServiceArt} from './park-left-service-art';
 import {fixedInventoryDetail,industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
-import {rearWorkshopProps,workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
+import {rearWorkshopProps,workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticHoodDetails,plasticHoodGrid,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
@@ -139,8 +139,8 @@ type Sign=(p:T.Object3D,txt:string,x:number,y:number,z:number,w:number,h:number,
 // This does not add faces or objects to WebGL or alter the machine envelope.
 function alignFixedConveyor(deck:T.Mesh,rails:T.Mesh[],m:{x:number;z:number;d:number},length:number,count:number,radius:number,webgl:boolean){
  if(webgl)return;
- const spacing=length/count,wide=m.d>=3,sections=wide?6:4;
- deck.userData.conveyorDeckCuts={x:wide?Array.from({length:count},(_,i)=>{const x=m.x+(i-(count-1)/2)*spacing;return [x-radius,x,x+radius];}).flat():Array.from({length:count-1},(_,i)=>m.x+(i-(count-2)/2)*spacing),z:Array.from({length:sections-1},(_,i)=>m.z+(i-(sections-2)/2)*m.d/sections)};
+ const spacing=length/count,fine=m.d>=3||radius<.10,sections=m.d>=3?6:4;
+ deck.userData.conveyorDeckCuts={x:fine?Array.from({length:count},(_,i)=>{const x=m.x+(i-(count-1)/2)*spacing;return radius<.10?[x-radius,x+radius]:[x-radius,x,x+radius];}).flat():Array.from({length:count-1},(_,i)=>m.x+(i-(count-2)/2)*spacing),z:Array.from({length:sections-1},(_,i)=>m.z+(i-(sections-2)/2)*m.d/sections)};
  const edge=Math.min(spacing*.46,radius+.10),cuts=Array.from({length:count},(_,i)=>{const x=m.x+(i-(count-1)/2)*spacing;return [x-edge,x-radius,x+radius,x+edge];}).flat();
  for(const rail of rails){rail.userData.architectureSurface=true;rail.userData.conveyorRailCuts=cuts;rail.userData.conveyorGuard={z:m.z,side:Math.sign(rail.position.z-m.z)};}
 }
@@ -278,13 +278,14 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  const plasticAnim:((progress:number,stock:number)=>void)[]=[];
  for(const m of PARK_PLASTIC_MACHINES){
   const machine=new T.Group();machine.name=m.index?'Kunststoff · Formpresse':'Kunststoff · Granulierlinie';root.add(machine);
-  box(machine,m.x,.47,m.z,m.w,.90,m.d-.17,0x42565c);
-  rollers(machine,m.x,.9725,m.z,5.50,2.04,20,.0525,webgl);
-  for(const side of [-1,1]){box(machine,m.x,1.00,m.z+side*1.05,5.63,.14,.10,0x627779);for(const dx of [-1.04,1.04])box(machine,m.x+dx,1.1625,m.z+side*1.12,.20,.485,.28,0x405f59);}
+  const plasticDeck=box(machine,m.x,.47,m.z,m.w,.90,m.d-.17,0x42565c);
+  rollers(machine,m.x,.9725,m.z,5.50,2.04,20,.0525,webgl,true);
+  const plasticRails=[-1,1].map(side=>box(machine,m.x,1.00,m.z+side*1.05,5.63,.14,.10,0x627779));alignFixedConveyor(plasticDeck,plasticRails,{...m,d:2.04},5.50,20,.0525,webgl);
+  for(const side of [-1,1])for(const dx of [-1.04,1.04])box(machine,m.x+dx,1.1625,m.z+side*1.12,.20,.485,.28,0x405f59);
   for(const side of [-1,1]){const guard=box(machine,m.x,2.28,m.z+side*(m.d/2-.18),2.4,1.76,.32,0x53816f);guard.name='Portalstütze · Kunststoff';}
-  box(machine,m.x,3.02,m.z,2.4,.29,m.d,0x53816f);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
+  const hoodBase=box(machine,m.x,3.02,m.z,2.4,.29,m.d,0x53816f);if(!webgl)hoodBase.userData.hoodSurfaceGrid=plasticHoodGrid(m,m.index);factoryModel(machine,m.index?'machine-fortified':'hopper-high-square',m.x-2.45,1.25,m.z-.91,.85,1.65,.60,0,0x53816f);machineTrim(machine,box,m,'plastic',m.index,webgl);
   for(const side of [-1,1])box(machine,m.x+side*3.1,.95,m.z,.56,.50,m.d,0x7d9296);
-  plasticMachineHardware(machine,box,m,m.index);
+  plasticMachineHardware(machine,box,m,m.index);plasticHoodDetails(machine,box,m,m.index,webgl);
   const work=plasticCargo(machine,box,m.index);work.position.set(m.x-2.1,1.35,m.z);
   const indicator=box(machine,m.x,3.25,m.z,.32,.18,.32,0x9a9d99);indicator.name='Betriebslinse · Kunststoff '+m.index;
   const mat=new T.MeshLambertMaterial({color:0x9a9d99});indicator.material=mat;

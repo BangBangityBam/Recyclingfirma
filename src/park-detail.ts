@@ -137,9 +137,13 @@ export function rearServiceParts(w:number,d:number,h:number,front:number,form:Bu
 export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:number;h:number;d:number},form:BuildingForm,color:number,webgl:boolean,front=1,rearServices=false){
  const {x,z,w,h,d}=b,serviceParts=rearServices?rearServiceParts(w,d,h,front,form):[],rearCuts=rearServices?Array.from(new Set(serviceParts.flatMap(p=>[x+p.x-p.w/2,x+p.x+p.w/2]).concat([-w*.29-1.15/2,-w*.29+1.15/2,-w*.25-w*.11,-w*.25+w*.11,w*.25-w*.11,w*.25+w*.11].map(a=>x+a)).map(a=>Math.round(a*10000)/10000))).sort((a,b)=>a-b):undefined,office=form==='office'||form==='research'||form==='residential',retail=form==='market',farm=form==='farm';
  // Walls are inset 6 cm and trim occupies the original physical volume.
- const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;body.userData.architectureSurface=true;body.userData.parkRearBand=rearServices;body.userData.parkRearCuts=rearCuts;
+ // In the park the front walls border real mobile machines. Narrow
+ // fixed Canvas slices retain the actual local depth of each broad bay
+ // instead of allowing an obliquely viewed wall to hide a machine roof.
+ const frontCuts=rearServices&&!webgl&&front===1?Array.from({length:7},(_,i)=>x+(i-3)*w/8):undefined;
+ const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;body.userData.architectureSurface=true;body.userData.parkRearBand=rearServices;body.userData.parkRearCuts=rearCuts;body.userData.parkFrontCuts=frontCuts;
  const style=roofStyles[form];
- const roof=box(root,x,h-(style ? .25 : .12),z,w,style ? .14 : .24,d,style?.base??0x775b49);roof.name='Dach · '+form;
+ const roof=box(root,x,h-(style ? .25 : .12),z,w,style ? .14 : .24,d,style?.base??0x775b49);roof.name='Dach · '+form;if(frontCuts)roof.userData.parkRoofCuts={x:frontCuts,z:Array.from({length:5},(_,i)=>z+(i-2)*d/6)};
  const g=details(root,box,'Fassade · '+form,x,z,webgl,p=>{
   const f=(dx:number,y:number,w:number,h:number,c:number,layer=0)=>p(dx,y,front*(d/2-.052+layer*.013),w,h,.012,c);
   const s=(side:number,dz:number,y:number,w:number,h:number,c:number,layer=0)=>p(side*(b.w/2-.052+layer*.013),y,dz,.012,h,w,c);
@@ -245,7 +249,12 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
   for(const dx of [-w*.25,w*.25])p(dx,h*.68,-front*(d/2-.035),w*.22,.85,.036,palette.glass);
   for(const v of serviceParts)p(v.x,v.y,v.z,v.w,v.h,v.d,v.c);
  });
- g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.userData.rearServices=rearServices;g.traverse(o=>{if(o instanceof T.Mesh){o.userData.architectureSurface=true;o.userData.parkRearBand=rearServices;o.userData.parkRearCuts=rearCuts;}});return g;
+ g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.userData.rearServices=rearServices;g.traverse(o=>{if(o instanceof T.Mesh){o.userData.architectureSurface=true;o.userData.parkRearBand=rearServices;o.userData.parkRearCuts=rearCuts;if(o.position.z>0)o.userData.parkFrontCuts=frontCuts;
+ if(frontCuts&&o.position.z>d/2-.12&&o.scale.z<.12)o.userData.parkFrontMount=true;
+ if(frontCuts&&o.position.y>h-.48&&(o.scale.x>1||o.scale.z>1)){
+  o.userData.parkRoofFeature=true;
+  if(o.scale.x>=8||o.scale.z>=8)o.userData.parkRoofCuts={x:frontCuts,z:Array.from({length:5},(_,i)=>z+(i-2)*d/6)};
+ }}});return g;
 }
 // Machined steel drum with recessed end collars and a brushed centre.
 // The profile never exceeds the original radius or bearing-to-bearing
@@ -402,6 +411,7 @@ export function machineTrim(parent:T.Object3D,box:Box,m:{x:number;z:number;w:num
  // The long painted strips share the same actual rear portal supports.
  // Slice only their Canvas faces so the tall strip cannot cover a low roller.
  if(!webgl&&kind==='production')group.traverse(o=>{if(o instanceof T.Mesh&&o.position.y>2&&o.scale.y>2&&o.position.z<0)o.userData.conveyorUprightCuts=[1.35,1.55,1.8,2.2,2.7,3.2];});
+ if(!webgl&&kind==='plastic')group.traverse(o=>{if(o instanceof T.Mesh&&o.position.y<.2&&o.scale.x>m.w*.8){o.userData.conveyorRailCuts=Array.from({length:19},(_,i)=>m.x+(i-9)*5.5/20);o.userData.conveyorGuard={z:m.z,side:Math.sign(o.position.z)};}});
  return group;
 }
 const sampleRock=/* @__PURE__ */ new T.DodecahedronGeometry(.5,0);
