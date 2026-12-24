@@ -16,7 +16,7 @@ import {RESEARCH} from './park-research';
 import {ParkStockroom,STOCK_TRANSFER_ID,stockSourcePlot,stockTargetPlot,renderStockroom,type StockPlan} from './park-stockroom';
 import {PLANTS,plantMaterials,isPlant} from './park-plants';
 import {ParkWarehouse,routePlant,isResidueRoute,isSatelliteRoute,renderSatellite,renderPlant,renderResearch,renderWarehouse,renderDismantle,renderWood,woodDismantleSeconds,woodBoardSeconds,PARK_TRANSFER_ID,sortingSeconds,dismantleSeconds,MATERIAL_NAMES,type TransferRoute} from './park-warehouse';
-import {buildEmpireCampus,PARK_ROOF_SIGNS,PARK_ROOF_SIGN_BODIES,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
+import {buildEmpireCampus,PARK_ROOF_SIGNS,PARK_ROOF_SIGN_BODIES,PARK_WORKSHOP,PARK_SERVICE_PANEL,PARK_SERVICE_BAY,PARK_FUEL_PUMP,PARK_FLEET_PANEL,PARK_FLEET_LIGHT,PARK_VEHICLE_PAD,PARK_FLEET_SLOTS,parkFleetNear,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_STORAGE_BAY,PARK_SORT_BAY,PARK_SORT_MACHINE,PARK_PLASTIC,PARK_PLASTIC_MACHINES,parkPlasticMotion,PARK_WRECK,PARK_WRECK_BAY,PARK_WRECK_MACHINE,parkWreckMotion,PARK_WOOD,PARK_WOOD_BAY,PARK_WOOD_MACHINES,PARK_WOOD_RACKS,PARK_WORKSHOP_PROPS,PARK_REAR_PROPS,PARK_SERVICE_PROPS,parkWoodMotion,PARK_PLANTS,PARK_PLANT_SOLIDS,parkPlantMotion,parkBayNear,parkSortMotion,PARK_DROP,parkReturnNear,PARK_OFFICE,PARK_RESEARCH,PARK_RESEARCH_BENCH,parkResearchMotion,PARK_STOCKROOM,PARK_STOCK_RACKS,STOCK_BAYS,parkStockMotion,PARK_PLOTS,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,parkMotion,parkRegionAt,renderEmpirePlan} from './empire-campus';
 import {ParkShuttleRoute,SHUTTLE_BERTH} from './park-shuttle-route';
 import {ParkShuttle,SHUTTLE_COST,SHUTTLE_MATERIALS} from './park-shuttle';
 import {DispatchRoute,driverTripDuration,type DriverSlot} from './dispatch-route';
@@ -80,7 +80,7 @@ import {ClawStation,SOFA_KIND,BULK_GOODS,bulkGood,isBulky,bulkLabel,bulkBit} fro
 import {ResidueLine,INDUSTRY_SUPPLY_WAIT} from './residue-line';
 import {IndustrialCrane,isFerrous,isWreck} from './industrial-crane';
 import {BulkPile, FLOOR_LIMIT,START_TOTAL,CHUTE_BATCH,type PilePick} from './bulk-pile';
-import {HALL,CHUTE,CHUTE_MOUTH,CHUTE_CEILING,clearRoofSpan,roofLightZ,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,BASE_HALL_CAP,WIDE_HALL_CAP,chuteLaunch} from './hall';
+import {HALL,CHUTE,CHUTE_MOUTH,CHUTE_CEILING,clearRoofSpan,roofLightZ,START_SPOTS,START_PILES,STREAM_LIMIT,MAX_LIVE_STOCK,chuteLaunch} from './hall';
 import {RoofFeedArt} from './roof-feed-art';
 import {IndustrialControl} from './industrial-control';
 import {routeTo} from './transport-route';
@@ -1278,7 +1278,7 @@ function fitObstacles(){
  for(const f of HALL_SERVICE_FIXTURES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
  for(const f of floorDecor)add(f.x,f.z,f.w,f.d,f.h);
  for(const f of WEST_SERVICES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
- if(save.industry){for(const f of PARK_ROOF_SIGN_BODIES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
+ if(save.industry){for(const f of PARK_ROOF_SIGN_BODIES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_SERVICE_PROPS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
  for(const f of yardCorners)if(save[f.sector.key])add(f.x,f.z,f.w,f.d,f.h);
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
@@ -2324,6 +2324,34 @@ function safeCabExit(x:number,z:number){
   return yardInside(x,z,!!save.yard,.245,!!save.depot,!!save.industry)&&
    obstacles.allows(x,z,.245)&&looseContacts.allows(x,z,.245,0,1.78,.18)&&bulkPile.height(x,z)<.20;
 }
+// Before these existing visible service props acquired physical bodies,
+ // a saved player, tablet or loose piece could occupy their interior.
+ // Recover only poses that overlap one of the newly installed bodies.
+function parkServiceConflict(x:number,z:number,padX:number,padZ=padX,low=0,high=1.78){
+ return !!save.industry&&PARK_SERVICE_PROPS.some(p=>low<p.h&&high>0&&Math.abs(x-p.x)<p.w/2+padX&&Math.abs(z-p.z)<p.d/2+padZ);
+}
+function parkServiceEscape(x:number,z:number,pad:number,valid:(x:number,z:number)=>boolean){
+ const candidates:{x:number;z:number}[]=[];
+ for(const p of PARK_SERVICE_PROPS)if(Math.abs(x-p.x)<p.w/2+pad&&Math.abs(z-p.z)<p.d/2+pad){
+  for(const side of [-1,1])for(const extra of [.08,.35,.75,1.3,2]){
+   candidates.push({x:p.x+side*(p.w/2+pad+extra),z},{x,z:p.z+side*(p.d/2+pad+extra)});
+  }
+ }
+ candidates.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
+ for(const p of candidates)if(!parkServiceConflict(p.x,p.z,pad)&&valid(p.x,p.z))return p;
+ for(let r=.6;r<=8;r+=.4)for(let i=0;i<16;i++){const a=i*Math.PI/8,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(!parkServiceConflict(nx,nz,pad)&&valid(nx,nz))return {x:nx,z:nz};}
+ return undefined;
+}
+function repairParkServicePlayerPose(){
+ if(parkServiceConflict(pos.x,pos.z,.245)){
+  const to=parkServiceEscape(pos.x,pos.z,.245,safeCabExit);
+  if(to)pos.set(to.x,bulkPile.height(to.x,to.z),to.z);
+ }
+ if(save.tablet&&parkServiceConflict(groundTablet.position.x,groundTablet.position.z,.12)){
+  const to=parkServiceEscape(groundTablet.position.x,groundTablet.position.z,.12,(x,z)=>tabletFloor(x,z)&&obstacles.allows(x,z,.12)&&bulkPile.height(x,z)<.20);
+  if(to)groundTablet.position.set(to.x,bulkPile.height(to.x,to.z),to.z);
+ }
+}
 function toggleDrive(){
  if(utility.driving){
   if(!parkedForFreight()){msg('Erst anhalten, dann aussteigen.');return;}
@@ -3231,8 +3259,15 @@ function orderShipment(automated=false){
  if(chutePending){msg('Die Lieferung fällt noch aus dem Dachtrichter.');return;}
  const total=liveStock(),local=inHall(),free=remainingFloor();
  if(free<=0){msg('10.000 Teile am Boden. Sortier zuerst etwas weg.');return;}
- const gift=!automated&&free>=8?bonusShipment(local,save.chuteUpgrade?WIDE_HALL_CAP:BASE_HALL_CAP,total):null;
- if(gift){deliverFromRoof(gift);persist();msg('Bonuslieferung: 8 Teile kommen aus dem Dachtrichter.');return;}
+ // The 500-piece roof now consolidates physical stock into the heap.
+ // A bonus must not depend on how many of the previous pieces happened
+ // to bank before this frame, provided the global active-body and floor
+ // limits can still accommodate all eight pieces atomically.
+ if(!automated&&save.bonusPallets){
+  const gift=free>=8?bonusShipment(local,MAX_LIVE_STOCK,total):null;
+  if(gift){deliverFromRoof(gift);persist();msg('Bonuslieferung: 8 Teile kommen aus dem Dachtrichter.');return;}
+  msg('Bonuslieferung bleibt vorgemerkt. Schaffe zuerst Platz für acht Teile.');return;
+ }
  if(now<intake.cooldownUntil){msg('Die nächste Lieferung braucht noch einen Moment.');return;}
  const ordered=Math.min(CHUTE_BATCH,free);
  intake.cooldownUntil=now+(save.chuteUpgrade?5:7);
@@ -6037,8 +6072,8 @@ function resumeShift(data:Shift){
   if(!allowed(p[0],p[1]))return false;
   target.set(p[0],0,p[1]);return true;
  };
- if(restorePose(pos,data.player,(x,z)=>yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)))yaw=data.player[2];
- if(save.tablet&&data.tablet&&restorePose(groundTablet.position,data.tablet,tabletFloor))groundTablet.rotation.y=data.tablet[2];
+ if(restorePose(pos,data.player,(x,z)=>yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)||parkServiceConflict(x,z,.245)))yaw=data.player[2];
+ if(save.tablet&&data.tablet&&restorePose(groundTablet.position,data.tablet,(x,z)=>tabletFloor(x,z)||parkServiceConflict(x,z,.12)))groundTablet.rotation.y=data.tablet[2];
  if(save.cart&&restorePose(cart.root.position,data.cart,(x,z)=>cartSpace(x,z,data.cart[2])))cart.root.rotation.y=data.cart[2];
  if(save.utility&&restorePose(utility.model.position,data.utility,vanSpace))utility.model.rotation.y=data.utility[2];
  if(save.helper)helper.restoreProgress(data.helperProgress??0);
@@ -6053,7 +6088,7 @@ function resumeShift(data:Shift){
   if(!priorRamps&&owner==='loose'&&type<8){const d=docks.find(d=>d.relocated&&Math.abs(x-d.legacyX)<2.17&&Math.abs(z-d.legacyZ)<2.04&&y>=-.1&&y<1.4);if(d){x+=d.x-d.legacyX;z+=d.z-d.legacyZ;}}
   if(productionLayout.industry&&typeof priorProduction?.industry!=='boolean'&&owner==='loose'&&isWreck(type)&&Math.hypot(x-INDUSTRY_OLD.car.x,z-INDUSTRY_OLD.car.z)<.92){x+=INDUSTRY_NEW.car.x-INDUSTRY_OLD.car.x;z+=INDUSTRY_NEW.car.z-INDUSTRY_OLD.car.z;}
   if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
-  const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry);
+  const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)||owner==='loose'&&parkServiceConflict(x,z,0);
   const s=spawn(type,safe?x:1.5,safe?z:3.7,Math.max(.28,Math.min(HALL.height-.45,y)));
   s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);const rare=rareRows.get(i);if(rare)markRare(s,rare);
   s.forkRouted=s.auto&&forkRows.has(i);
@@ -6071,6 +6106,15 @@ function resumeShift(data:Shift){
    if(s.roof&&Math.hypot(s.body.position.x-CHUTE.x,s.body.position.z-CHUTE.z)<2.2){
     s.body.updateAABB();
     if(s.body.aabb.upperBound.y>CHUTE_MOUTH.y-.085)alignRoofMouth(s,(i%5)*.08);
+   }
+   if(save.industry){
+    const b=s.body;b.updateAABB();const lo=b.aabb.lowerBound,hi=b.aabb.upperBound;
+    const px=(hi.x+lo.x)/2,pz=(hi.z+lo.z)/2,rx=(hi.x-lo.x)/2,rz=(hi.z-lo.z)/2;
+    if(parkServiceConflict(px,pz,rx,rz,lo.y,hi.y)){
+     const pad=Math.max(rx,rz);looseContacts.refresh(items);
+     const to=parkServiceEscape(px,pz,pad,(x,z)=>yardInside(x,z,!!save.yard,pad,!!save.depot,!!save.industry)&&obstacles.allows(x,z,pad)&&looseContacts.allows(x,z,pad,lo.y,hi.y,0,undefined,b));
+     if(to){b.position.x+=to.x-px;b.position.z+=to.z-pz;b.previousPosition.copy(b.position);b.aabbNeedsUpdate=true;}
+    }
    }
    clearSurfaces(s);s.mesh.position.copy(s.body.position as any);
   }
@@ -6136,6 +6180,7 @@ if(!save.rareInitial){
 save.heapPeak=Math.min(10000,save.heapPeak);save.heapStage=Math.min(4,save.heapStage);observeHeap(save,bulkPile.total);
 initializeSortingShift(save,bulkPile.total+inHall()+chutePending,!!save.auto);save.sortCombo=Math.min(15,save.sortCombo);save.sortComboPaidShift=Math.min(3,save.sortComboPaidShift);
 if(roadFleet?.model.visible){fitObstacles();looseContacts.refresh(items);restoreRoadFleet();syncParkedFleet();autoFleet?.align(empire.autoRemaining,!!save.industry&&empire.autoRoute);dispatchFleet?.align(empire.driverJob);dispatchFleet2?.align(empire.secondDriverJob);fitObstacles();repairRoadPlayerPose();}
+repairParkServicePlayerPose();
 
 if(save.trapCrafted&&previousTrap&&typeof previousTrap==='object'){const t=previousTrap as {x:number,z:number,yaw:number};if([t.x,t.z,t.yaw].every(Number.isFinite)&&trapFloor(t.x,t.z))rats.placeTrap(t.x,t.z,t.yaw);}
 if(held.length||mag.length||pets.carrying)toolInventory.clearSelection();else {tool=toolInventory.selectedTool==='magnet';tabletHeld=toolInventory.selectedTool==='tablet';device.visible=tool;showTablet();}

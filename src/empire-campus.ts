@@ -1,3 +1,4 @@
+import {parkTerminalArt} from './park-terminal-art';
 import {weighbridgeArt} from './weighbridge-art';
 import {rooflineNameplate,rooflinePlan} from './roofline-nameplate';
 import {roundedFallback,hydraulicCylinder} from './round-motion';
@@ -16,7 +17,7 @@ import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
 import {industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
-import {workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
+import {rearWorkshopProps,workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
@@ -116,7 +117,9 @@ export function parkSurface(x:number,z:number){return x>=PARK.x-half&&x<=roadX(P
 export function parkPlotAt(x:number,z:number){return x>=PARK.x&&x<=roadX(PARK.cols)&&z>=PARK.z&&z<=roadZ(PARK.rows)?PARK_PLOTS.find(p=>inside(p.lot,x,z)):undefined;}
 export function parkRegionAt(x:number,z:number){return parkPlotAt(x,z)?.name??(parkSurface(x,z)?'Industriepark · Werksstraße':null);}
 export const PARK_WORKSHOP_PROPS=workshopProps(PARK_PLOTS);
-const parkObstacles=[...PARK_WORKSHOP_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
+export const PARK_REAR_PROPS=rearWorkshopProps(PARK_PLOTS);
+export const PARK_SERVICE_PROPS=[...PARK_WORKSHOP_PROPS,...PARK_REAR_PROPS];
+const parkObstacles=[...PARK_SERVICE_PROPS,...PARK_BUILDINGS,PARK_STOCKROOM,...PARK_STOCK_RACKS,PARK_RESEARCH_BENCH,PARK_RESEARCH,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS];
 export function parkBlocked(x:number,z:number,margin:number){
  if(x<PARK.x-4||x>roadX(PARK.cols)+4||z<PARK.z-4||z>roadZ(PARK.rows)+4)return false;
  return [PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP,PARK_FLEET_LIGHT].some(o=>Math.abs(x-o.x)<o.w/2+margin&&Math.abs(z-o.z)<o.d/2+margin)||parkObstacles.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin);
@@ -196,7 +199,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }else if(p.status!=='reserved'){
    const x=b.x+b.w/2,z=b.z+b.d/2,h=p.status==='office'?5.5:8.5;
    const form:BuildingForm=p.status==='office'?'office':p.status==='research'?'research':p.status==='fleet'?'fleet':p.category==='Logistik'?'logistics':'production';
-   industrialFacade(root,box,{x,z,w:b.w,d:b.d,h},form,color,webgl);
+   industrialFacade(root,box,{x,z,w:b.w,d:b.d,h},form,color,webgl,1,true);
    const label=String(p.id).padStart(2,'0')+' · '+p.name.toUpperCase();
    const plan=PARK_ROOF_SIGNS.find(s=>s.label===label);if(plan)rooflineNameplate(root,box,plan,webgl);
   }else{
@@ -211,7 +214,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   }
 
  }
- for(const prop of PARK_WORKSHOP_PROPS)workshopProp(root,box,prop,webgl);
+ for(const prop of PARK_SERVICE_PROPS)workshopProp(root,box,prop,webgl);
  // Visible production equipment on each active hall's service apron.
  // The terminal and the machinery operate on the existing Works state:
  // no duplicate recipe, inventory, timer or money transaction.
@@ -232,22 +235,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   parkMotion[m.recipe](0,0,false);
  }
  for(const [o,label] of [[PARK_OFFICE,'AUFTRÄGE'],[PARK_RESEARCH,'FORSCHUNG'],[PARK_STOCKROOM,'ZENTRALLAGER'],[PARK_RECEIPT,'WARENANNAHME'],[PARK_STORAGE,'LAGER'],[PARK_SORT,'SORTIERZENTRUM'],[PARK_PLASTIC,'KUNSTSTOFF'],[PARK_WRECK,'AUTOVERWERTUNG'],[PARK_WOOD,'HOLZVERWERTUNG'],...plantMaterials.map(m=>[PARK_PLANTS[m].panel,PLANTS[m].name.toUpperCase()] as const),[PARK_WORKSHOP,'FUHRPARK'],[PARK_SERVICE_PANEL,'SERVICE'],[PARK_FLEET_PANEL,'FAHRZEUGWECHSEL']] as const){
- box(root,o.x,.11,o.z,o.w,.22,o.d,0x3f535a);
- box(root,o.x,.76,o.z,.58,1.1,.36,0x50666b);
- box(root,o.x,.78,o.z+.162,.39,.77,.049,0x65828a);
- for(const side of [-1,1])box(root,o.x+side*.35,.24,o.z,.14,.22,.43,0x77898c);
- box(root,o.x,1.43,o.z,1.04,.41,.38,0x2d4751);
- // Individual steel control cabinet with a lower recessed service panel.
- box(root,o.x,.66,o.z+.183,.45,.47,.029,0x394f56);
- for(let j=0;j<4;j++)box(root,o.x,.49+j*.105,o.z+.205,.34,.032,.014,0x92a5a3);
- box(root,o.x,1.13,o.z+.15,.80,.072,.14,0x819394);
- box(root,o.x-.46,1.43,o.z+.194,.045,.40,.029,0x80989a);
- box(root,o.x+.46,1.43,o.z+.194,.045,.40,.029,0x80989a);
- // Existing CC0 control-console component, kept behind its fixed plaque.
- factoryModel(root,'screen-panel-wide',o.x,1.24,o.z-.04,.94,.37,.23,0,0x2d4751);
- box(root,o.x-.34,1.18,o.z+.174,.16,.11,.072,0xe0ac4c);
- box(root,o.x+.34,1.18,o.z+.174,.16,.11,.072,0x829b9e);
- sign(root,label,o.x,1.44,o.z+.201,.92,.32,0);
+  parkTerminalArt(root,box,sign,o,label);
  }
  // Keep both internal truck bays out of the 12 m road network, with
  // the machine south of the facade, to the side of the loading lane.

@@ -9,7 +9,7 @@ for(const webgl of [true,false]){
  const root=new T.Group(),customers=new T.Group(),solid=(x,y,z,w,h,d,c)=>({mesh:box(root,x,y,z,w,h,d,c)});
  buildEmpireCampus(root,box,solid,()=>{},webgl);buildCustomerWorld(customers,box,undefined,webgl);
  const f=root.children.filter(x=>x.name.startsWith('Fassade ·')),c=customers.children.filter(x=>x.name.startsWith('Fassade ·'));
- assert.equal(f.length,20);assert.equal(c.length,16);
+ assert.equal(f.length,20);assert.equal(c.length,16);assert(f.every(g=>g.userData.rearServices)&&c.every(g=>!g.userData.rearServices));
  const overlapPairs=[...f,...c].reduce((n,g)=>n+g.userData.coincidentPairs,0),removed=[...f,...c].reduce((n,g)=>n+g.userData.removedCoincidentArea,0);assert(overlapPairs>0&&removed>0);console.log('Eliminated '+overlapPairs+' coincident face pairs, '+removed.toFixed(2)+' square metres of duplicate surfaces');
  [...f,...c].forEach((a,i)=>{const b=[...PARK_BUILDINGS,...CUSTOMER_FOOTPRINTS][i];envelope(a,b);assert(a.userData.staticDetailSphere.radius>0);if(webgl){assert(a.children.length>=1&&a.children.length<=2);assert(a.children.some(m=>m.isInstancedMesh)||a.children.some(m=>m.userData.nominalBoxes));}else assert(a.children.length>=30);});
  let trim=[],rollers=[],assets=[];root.traverse(o=>{if(o.isGroup&&o.name.startsWith('Anlagendetails'))trim.push(o);if(o.name==='Stahlrollen · Förderband')rollers.push(o);if(o.name.startsWith('Kenney '))assets.push(o);});

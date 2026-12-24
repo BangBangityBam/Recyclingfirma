@@ -194,6 +194,22 @@ export class SimpleRenderer {
    // datum. Their actual world-space depth then decides the layer, as in
    // WebGL, so wall paint cannot cover shutter bays when looking down.
    let cabInverse:T.Matrix4|undefined;
+   // One broad rear-wall polygon cannot be depth-sorted against a tiny
+   // surface-mounted fitting at a distant end. Slice only tagged park
+   // rear faces, in world X, with no extra meshes or WebGL draw calls.
+   const rearCuts=obj.userData.parkRearCuts as number[]|undefined;
+   const rearBands=(shape:T.Vector3[],normal:T.Vector3)=>{
+    if(!rearCuts)return undefined;
+    const wn=normal.clone().transformDirection(camera.matrixWorld);if(wn.z>-.95)return undefined;
+    const m=camera.matrixWorld.elements,wx=(v:T.Vector3)=>m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12];
+    const xs=shape.map(wx),lo=Math.min(...xs),hi=Math.max(...xs);
+    if(hi-lo<=.02)return undefined;
+    const limits=[lo,...rearCuts.filter((x:number)=>x>lo+1e-5&&x<hi-1e-5),hi];if(limits.length<3)return undefined;
+    const split=(poly:T.Vector3[],limit:number,greater:boolean)=>{
+     const out:T.Vector3[]=[];for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],a=wx(u)-limit,b=wx(v)-limit,inside=greater?a>=-1e-8:a<=1e-8,next=greater?b>=-1e-8:b<=1e-8;if(inside)out.push(u);if(inside!==next)out.push(u.clone().lerp(v,a/(a-b)));}return out;
+    };
+    const bands:T.Vector3[][]=[];for(let i=0;i<limits.length-1;i++){const q=split(split(shape,limits[i],true),limits[i+1],false);if(q.length>=3)bands.push(q);}return bands;
+   };
    const facadeDepth=(points:T.Vector3[],normal:T.Vector3)=>{
     if(tankDepth)return tankOrder(points);
     // In A4, the large outer wall's average polygon depth can be
@@ -277,10 +293,18 @@ export class SimpleRenderer {
      const ni=new T.Vector3().fromBufferAttribute(normals,i).transformDirection(model);
      if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
-     const points=clip(shape);if(points.length<3)continue;
-     const d=facadeDepth(points,ni),shade=.66+.29*Math.max(0,ni.dot(light));
-     const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
-     list.push({points,depth:d,paint,pass,wire:false,noStroke:true});
+     const slices=rearCuts?rearBands(shape,ni):undefined;
+     if(slices){
+      const whole=clip(shape);if(whole.length<3)continue;
+      const shade=.66+.29*Math.max(0,ni.dot(light));
+      const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(facadeDepth(whole,ni))).getStyle();
+      for(const slice of slices){const points=clip(slice);if(points.length<3)continue;list.push({points,depth:facadeDepth(points,ni),paint,pass,wire:false,noStroke:false});}
+     }else{
+      const points=clip(shape);if(points.length<3)continue;
+      const d=facadeDepth(points,ni),shade=.66+.29*Math.max(0,ni.dot(light));
+      const paint=ink.setRGB(colors.getX(i),colors.getY(i),colors.getZ(i)).multiplyScalar(shade*intensity).lerp(gold,selected?.68:0).lerp(fogColor,fogAt(d)).getStyle();
+      list.push({points,depth:d,paint,pass,wire:false,noStroke:true});
+     }
     }
     return;
    }
@@ -331,14 +355,21 @@ export class SimpleRenderer {
     const shape=sides[k].map(i=>cv[i]), origin=shape[0];
     const normal=shape[1].clone().sub(origin).cross(shape[2].clone().sub(origin));
     if(normal.dot(origin)>=0&&!material.wireframe)continue;
-    const points=clip(shape);if(points.length<3)continue;
-    const depth=facadeDepth(points,normal);
-    // Terrain tiles have identical world material. Per-tile mean fog made
-    // large blue squares appear and disappear when the camera turned.
-    // Use a stable slight haze for the continuous ground; foreground
-    // buildings and other geometry retain their normal distance fog.
-    const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(depth)).getStyle();
-    list.push({points,depth,paint,pass,wire:material.wireframe===true});
+    const slices=rearCuts?rearBands(shape,normal):undefined;
+    if(slices){
+     const whole=clip(shape);if(whole.length<3)continue;
+     const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(facadeDepth(whole,normal))).getStyle();
+     for(const slice of slices){const points=clip(slice);if(points.length<3)continue;list.push({points,depth:facadeDepth(points,normal),paint,pass,wire:material.wireframe===true});}
+    }else{
+     const points=clip(shape);if(points.length<3)continue;
+     const depth=facadeDepth(points,normal);
+     // Terrain tiles have identical world material. Per-tile mean fog made
+     // large blue squares appear and disappear when the camera turned.
+     // Use a stable slight haze for the continuous ground; foreground
+     // buildings and other geometry retain their normal distance fog.
+     const paint=ink.copy(base).multiplyScalar(shadow[k]*intensity).lerp(gold,selected?.68:0).lerp(fogColor,obj.userData.terrain?.08:fogAt(depth)).getStyle();
+     list.push({points,depth,paint,pass,wire:material.wireframe===true});
+    }
    }
   };
   visit(scene);

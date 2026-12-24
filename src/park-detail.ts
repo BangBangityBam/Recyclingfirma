@@ -96,10 +96,38 @@ function flatRoofDetails(p:DetailPart,w:number,d:number,h:number,form:BuildingFo
   for(const side of [-1,1])vent(side*w*.32,0,ww,dd);
  }
 }
-export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:number;h:number;d:number},form:BuildingForm,color:number,webgl:boolean,front=1){
- const {x,z,w,h,d}=b,office=form==='office'||form==='research'||form==='residential',retail=form==='market',farm=form==='farm';
+// Fixed wall-mounted utilities for the industrial park rear elevations.
+ // Each part stays behind the original facade collision plane.
+export function rearServiceParts(w:number,d:number,h:number,front:number,form:BuildingForm):Piece[]{
+ const parts:Piece[]=[],at=(x:number,y:number,w:number,h:number,inset:number,depth:number,c:number)=>parts.push({x,y,z:-front*(d/2-inset),w,h,d:depth,c});
+ const amber=form==='fleet'||form==='logistics'?0xc3a460:0x91b2b3;
+ for(const side of [-1,1]){
+  const x=side*w*.405;
+  at(x,(h-.66+.83)/2,.15,h-.66-.83,.048,.096,0x87999d);
+  for(const y of [1.05,h*.48,h-.90])at(x,y,.25,.14,.032,.064,0x4f666d);
+  at(x,.82,.38,.20,.04,.08,palette.dark);
+  at(x-side*.20,h-.67,.48,.17,.048,.096,0x87999d);
+ }
+ // Recessed ventilation bank: dark housing, separate louvers and steel frame.
+ const y=h*.48,ww=form==='office'||form==='research'?2.45:3.65,hh=form==='office'||form==='research'?.90:1.32;
+ at(0,y,ww,hh,.040,.067,0x354c55);
+ for(let j=0;j<5;j++)at(0,y-hh*.36+j*hh*.18,ww-.22,.084,.011,.021,0x899da0);
+ for(const x of [-ww/2+.06,ww/2-.06])at(x,y,.12,hh,.010,.019,0x9aabae);
+ // An enclosed electrical service cabinet near the rear access door;
+ // none of the details implies a second interactable production panel.
+ const x=w*.29;
+ at(x,1.33,1.58,1.18,.040,.067,0x50656a);
+ at(x,1.33,1.41,1.03,.018,.030,0x809295);
+ at(x-.48,1.33,.08,.70,.007,.013,0x3b535a);
+ for(const fy of [1.07,1.20,1.33])at(x+.25,fy,.58,.045,.006,.011,0x45585d);
+ at(x+.28,1.70,.37,.11,.006,.011,amber);
+ at(x,2.06,.11,.34,.042,.084,0x778d90);
+ return parts;
+}
+export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:number;h:number;d:number},form:BuildingForm,color:number,webgl:boolean,front=1,rearServices=false){
+ const {x,z,w,h,d}=b,serviceParts=rearServices?rearServiceParts(w,d,h,front,form):[],rearCuts=rearServices?Array.from(new Set(serviceParts.flatMap(p=>[x+p.x-p.w/2,x+p.x+p.w/2]).concat([-w*.29-1.15/2,-w*.29+1.15/2,-w*.25-w*.11,-w*.25+w*.11,w*.25-w*.11,w*.25+w*.11].map(a=>x+a)).map(a=>Math.round(a*10000)/10000))).sort((a,b)=>a-b):undefined,office=form==='office'||form==='research'||form==='residential',retail=form==='market',farm=form==='farm';
  // Walls are inset 6 cm and trim occupies the original physical volume.
- const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;body.userData.architectureSurface=true;
+ const body=box(root,x,h/2-.12,z,w-.48,h-.24,d-.84,color);body.name='Gebäude · '+form;body.userData.architectureSurface=true;body.userData.parkRearBand=rearServices;body.userData.parkRearCuts=rearCuts;
  const style=roofStyles[form];
  const roof=box(root,x,h-(style ? .25 : .12),z,w,style ? .14 : .24,d,style?.base??0x775b49);roof.name='Dach · '+form;
  const g=details(root,box,'Fassade · '+form,x,z,webgl,p=>{
@@ -205,8 +233,9 @@ export function industrialFacade(root:T.Object3D,box:Box,b:{x:number;z:number;w:
   // Back facade: dark utility access doors and a different window cadence.
   p(-w*.29,1.16,-front*(d/2-.035),1.15,2.22,.036,palette.dark);
   for(const dx of [-w*.25,w*.25])p(dx,h*.68,-front*(d/2-.035),w*.22,.85,.036,palette.glass);
+  for(const v of serviceParts)p(v.x,v.y,v.z,v.w,v.h,v.d,v.c);
  });
- g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.traverse(o=>{if(o instanceof T.Mesh)o.userData.architectureSurface=true;});return g;
+ g.name='Fassade · '+form;g.userData.roofStyle=style?.kind??'pitched-eave';g.userData.rearServices=rearServices;g.traverse(o=>{if(o instanceof T.Mesh){o.userData.architectureSurface=true;o.userData.parkRearBand=rearServices;o.userData.parkRearCuts=rearCuts;}});return g;
 }
 // Machined steel drum with recessed end collars and a brushed centre.
 // The profile never exceeds the original radius or bearing-to-bearing

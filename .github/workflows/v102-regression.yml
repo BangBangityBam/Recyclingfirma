@@ -50,6 +50,12 @@ jobs:
           node tests/art-camera-sweep.test.cjs
           node tests/ground-paint-projection.test.cjs
           node tests/weighbridge-art.test.cjs
+          node tests/park-terminal-art.test.cjs
+          node tests/park-rear-props.test.cjs
+          node tests/game.test.cjs --park-rear-props
+          node tests/park-frontage.test.cjs
+          node tests/game.test.cjs --park-service-colliders
+          node tests/game.test.cjs --bonus-pallet-capacity
           node tests/park-receipt-transfer-game.test.cjs
           node tests/render-vertex-cache.test.cjs
           node tests/workshop-geometry.test.cjs

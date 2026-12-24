@@ -6,8 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {roofSignArt:{plans:PARK_ROOF_SIGNS,bodies:PARK_ROOF_SIGN_BODIES},rackArt:{racks:PARK_STOCK_RACKS,motion:parkStockMotion},labArt:{bench:PARK_RESEARCH_BENCH,pump:PARK_FUEL_PUMP,motion:parkResearchMotion},yardCorners,floorDecor,looseContacts,ROAD_DISPATCH,cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,intakeRow,intakeTarget,roofAutoTarget,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,
-  fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+globalThis.inspect = {intakeAimed,inHandRange,inHall,orderShipment,parkServiceProps:PARK_WORKSHOP_PROPS,parkRearProps:PARK_REAR_PROPS,roofSignArt:{plans:PARK_ROOF_SIGNS,bodies:PARK_ROOF_SIGN_BODIES},rackArt:{racks:PARK_STOCK_RACKS,motion:parkStockMotion},labArt:{bench:PARK_RESEARCH_BENCH,pump:PARK_FUEL_PUMP,motion:parkResearchMotion},yardCorners,floorDecor,looseContacts,ROAD_DISPATCH,cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,intakeRow,intakeTarget,roofAutoTarget,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,  fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -163,6 +162,35 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   for(const [group,f] of [[details,bench],[service,pump],[hose,pump]]){const b=new g.T.Box3().setFromObject(group,true);assert(b.min.x>=f.x-f.w/2-.002&&b.max.x<=f.x+f.w/2+.002&&b.min.z>=f.z-f.d/2-.002&&b.max.z<=f.z+f.d/2+.002&&b.max.y<=f.h+.002,'mounted model extends beyond fixed collision footprint');}
   const before=details.children.map(o=>o.position.toArray());g.labArt.motion(1,2,.45);assert.deepEqual(details.children.map(o=>o.position.toArray()),before,'fixed lab modules must not move when research advances');g.labArt.motion(7,-1,0);console.log('PASS actual lab hardware within fixed bench, folded hose geometry in fallback and exact fuel envelope, research poses remain independent');return;
  }
+ if(process.argv[2]==='--park-rear-props'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),g=run.runtime,props=g.parkRearProps;assert.equal(props.length,20);
+  for(const p of props){assert(!g.obstacles.allowsAtHeight(p.x,p.z,.245,0,1.78,.18));assert(g.obstacles.allowsAtHeight(p.x,p.z+1.2,.245,0,1.78,.18));const hit=new g.P.RaycastResult();assert(g.phys.raycastClosest(new g.P.Vec3(p.x,p.h+.2,p.z),new g.P.Vec3(p.x,0,p.z),{},hit));assert(Math.abs(hit.hitPointWorld.y-p.h)<.002);assert.equal(g.phys.bodies.filter(b=>b.type===g.P.Body.STATIC&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<.001&&Math.abs(b.position.y-p.h/2)<.001).length,1);}
+  const normal=(await boot(new Map(),()=>.43,'',true)).runtime;for(const p of props)assert(normal.obstacles.allowsAtHeight(p.x,p.z,.245,0,1.78,.18));
+  const p=props[0];g.persist();const key=[...store.keys()].find(k=>k.includes('recyclinghalle')&&JSON.parse(store.get(k)).shift);const sv=JSON.parse(store.get(key));sv.shift.player=[p.x,p.z,.5];sv.shift.items.push(['loose',5,p.x,.52,p.z]);store.set(key,JSON.stringify(sv));const v=(await boot(store,()=>.43,'?playtest=1',true)).runtime;
+  assert(v.obstacles.allowsAtHeight(v.pos.x,v.pos.z,.245,0,1.78,.18));assert(Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<3);
+  const moved=v.items.find(s=>s.kind===5&&!s.gone&&s.mode==='loose'&&Math.hypot(s.body.position.x-p.x,s.body.position.z-p.z)<4);assert(moved);moved.body.updateAABB();const aa=moved.body.aabb;assert(aa.upperBound.x<=p.x-p.w/2||aa.lowerBound.x>=p.x+p.w/2||aa.upperBound.z<=p.z-p.d/2||aa.lowerBound.z>=p.z+p.d/2);
+  console.log('PASS actual new 20 rear service fixtures with individual bodies, free player approaches, locked area absent, and old overlapping save preserved locally');return;
+ }
+ if(process.argv[2]==='--park-service-colliders'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),g=run.runtime,props=g.parkServiceProps;assert.equal(props.length,42);
+  const absent=props.filter(p=>g.obstacles.allowsAtHeight(p.x,p.z,.245,0,1.78,.18));
+  assert.equal(absent.length,0,'visible park service props lacking walking collision: '+absent.length);
+  for(const p of props){
+   const model=g.scene.getObjectByName('Wartungsbereich · '+p.kind+' '+p.plot);assert(model);const box=new g.T.Box3().setFromObject(model,true);assert(box.min.x>=p.x-p.w/2-.001&&box.max.x<=p.x+p.w/2+.001&&box.min.z>=p.z-p.d/2-.001&&box.max.z<=p.z+p.d/2+.001&&box.max.y<=p.h+.001);
+   const hit=new g.P.RaycastResult();assert(g.phys.raycastClosest(new g.P.Vec3(p.x,p.h+.2,p.z),new g.P.Vec3(p.x,0,p.z),{},hit));assert(Math.abs(hit.hitPointWorld.y-p.h)<.002,'missing matching physics at '+p.kind+' '+p.plot);
+   assert.equal(g.phys.bodies.filter(b=>b.type===g.P.Body.STATIC&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<.001&&Math.abs(b.position.y-p.h/2)<.001&&b.shapes.some(s=>s.halfExtents&&Math.abs(s.halfExtents.x-p.w/2)<.001&&Math.abs(s.halfExtents.z-p.d/2)<.001)).length,1);
+   for(const side of [-1,1])assert(g.obstacles.allowsAtHeight(p.x,p.z+side*(p.d/2+.45),.245,0,1.78,.18),'side-strip approach blocked');
+  }
+  const sample=props.find(p=>p.kind==='cabinet');g.pos.set(sample.x,0,sample.z+sample.d/2+1.1);const drop=g.spawn(5,sample.x,sample.z,sample.h+.85);run.tick(100);drop.body.updateAABB();assert(!drop.gone&&drop.body.aabb.lowerBound.y>=sample.h-.035&&drop.body.aabb.lowerBound.y<sample.h+.10,'actual loose scrap did not rest on the cabinet '+drop.body.aabb.lowerBound.y);
+  const normal=(await boot(new Map(),()=>.43,'',true)).runtime;for(const p of props)assert(normal.obstacles.allowsAtHeight(p.x,p.z,.245,0,1.78,.18),'locked park gained a collision');
+  const p=props.find(p=>p.kind==='cabinet');g.persist();const key=[...store.keys()].find(k=>k.includes('recyclinghalle')&&JSON.parse(store.get(k)).shift);const sv=JSON.parse(store.get(key));sv.shift.player=[p.x,p.z,.5];sv.shift.tablet=[p.x,p.z+0.1,.2];sv.shift.items.push(['loose',0,p.x,.52,p.z]);store.set(key,JSON.stringify(sv));const re=await boot(store,()=>.43,'?playtest=1',true),v=re.runtime;
+  assert(v.obstacles.allowsAtHeight(v.pos.x,v.pos.z,.245,0,1.78,.18),'old player inside cabinet');assert(Math.hypot(v.pos.x-p.x,v.pos.z-p.z)<3,'legacy player unnecessarily teleported away '+JSON.stringify({p,pos:v.pos.toArray(),key,industry:v.save.industry}));
+  if(v.save.tablet){assert(v.obstacles.allows(v.groundTablet.position.x,v.groundTablet.position.z,.12));assert(Math.hypot(v.groundTablet.position.x-p.x,v.groundTablet.position.z-p.z)<3);}
+  const moved=v.items.find(s=>s.kind===0&&!s.gone&&s.mode==='loose'&&Math.hypot(s.body.position.x-p.x,s.body.position.z-p.z)<4);assert(moved,'saved material lost');moved.body.updateAABB();const aa=moved.body.aabb;assert(aa.upperBound.x<=p.x-p.w/2||aa.lowerBound.x>=p.x+p.w/2||aa.upperBound.z<=p.z-p.d/2||aa.lowerBound.z>=p.z+p.d/2,'saved item intersects physical cabinet');
+  console.log('PASS all 42 visible park service fixtures have one physical body each, clear side paths, locked area absent and legacy save material/player/tablet retained');return;
+ }
  if(process.argv[2]==='--yard-service-corners'){
   releaseAudio();releaseLateSound();const store=new Map(),run=await boot(store,()=>.43,'?playtest=1',true),g=run.runtime;
   assert.equal(g.yardCorners.length,6);const normal=await boot(new Map(),()=>.43,'',true);for(const p of normal.runtime.yardCorners){assert(normal.runtime.obstacles.allows(p.x,p.z,.2),'locked yard must not gain a collider');const model=normal.runtime.scene.getObjectByName('Hofausstattung · '+p.kind);let visible=true;for(let n=model;n;n=n.parent)if(!n.visible)visible=false;assert(!visible,'locked yard decoration visible');}
@@ -217,6 +245,33 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   }
   const normal=await boot(new Map(),()=>.43,'',true);assert(normal.runtime.obstacles.allowsAtHeight(291.5,42,.20,.65,2.43,.18));
   console.log('PASS actual playable world installs elevated sign boards, open walking below, mast blocking and no early locked-area collider');return;
+ }
+ if(process.argv[2]==='--bonus-pallet-capacity'){
+  releaseAudio();releaseLateSound();
+  const store=new Map(),run=await boot(store,()=>.43,'',true),g=run.runtime;g.save.bonusPallets=1;
+  const fill=target=>{while(g.inHall()<target){const n=g.items.length;g.spawn(5,-24+(n%8)*.64,3+Math.floor(n/8)*.22,.55);}};
+  const aimed=()=>{g.pos.set(g.intakeTarget.x,0,g.intakeRow-3.32);run.face(g.intakeTarget.x,.38,g.intakeRow);assert(g.intakeAimed()&&!g.inHandRange());};
+  // Recreate the late-shift 101 active body state of the failed CI,
+  // independent of random settling of an earlier 500-piece delivery.
+  fill(101);aimed();assert(g.inHall()>90&&g.liveStock()<=120);
+  const before=g.liveStock(),old=new Set(g.items);run.key('KeyE');
+  assert.equal(g.save.bonusPallets,0);assert.equal(g.liveStock(),before+8);assert.equal(g.state().chutePending,0);
+  assert.equal(g.items.filter(s=>!old.has(s)&&!s.gone).length,8);
+  // When actually at the global body limit the bonus is retained, with
+  // no accidental 500-piece delivery. It is not silently discarded.
+  g.save.bonusPallets=1;fill(124);aimed();assert(g.liveStock()>120);const blocked=g.liveStock();run.key('KeyE');
+  assert.equal(g.save.bonusPallets,1);assert.equal(g.state().chutePending,0);assert.equal(g.liveStock(),blocked);
+  g.persist();const saved=JSON.parse(store.get('recyclinghalle-01'));assert.equal(saved.bonusPallets,1);assert.equal(saved.shift.chutePending,0);
+  const r=await boot(store,()=>.43,'',true),v=r.runtime;assert.equal(v.save.bonusPallets,1);assert.equal(v.state().chutePending,0);
+  for(let cycle=0;cycle<4&&v.liveStock()>120;cycle++){
+   while(!v.paperLine.full){const piece=v.items.find(s=>!s.gone&&s.mode==='loose'&&s.material==='paper'&&s.volume===1);assert(piece);assert(v.depositPaper(piece));}
+   r.tick(25);assert(v.launchPaper());r.tick(150);
+  }
+  assert(v.liveStock()<=120,'actual processing must free room for the retained reward');
+  v.pos.set(v.intakeTarget.x,0,v.intakeRow-3.32);r.face(v.intakeTarget.x,.38,v.intakeRow);assert(v.intakeAimed()&&!v.inHandRange());const pre=v.liveStock();r.key('KeyE');
+  assert.equal(v.save.bonusPallets,0);assert.equal(v.liveStock(),pre+8);assert.equal(v.state().chutePending,0);
+  v.persist();const final=JSON.parse(store.get('recyclinghalle-01'));assert.equal(final.bonusPallets,0);
+  console.log('PASS 101 active hall bodies receive eight real bonus pieces once; global capacity holds reward without initiating a 500-part order; reload, processing and exactly-once payout verified');return;
  }
  if(process.argv[2]==='--park-fleet'){
   releaseAudio();releaseLateSound();
@@ -2693,9 +2748,24 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  cards[2].onclick();assert(get('rewardDetailBody').textContent.includes('Schild'));
  staleClaim();assert.equal(g.save.cash,beforeClaim+23);assert.equal(g.save.bonusPallets,1);
  get('rewardReceiptClose').onclick();get('achievementBack').onclick();
- // Banked bonus shipment can be called immediately at the original bay (despite cooldown).
- g.pos.set(g.intakeTarget.x,0,g.intakeRow-3.32);point(g.intakeTarget.x,.38,g.intakeRow);const beforeGift=g.items.filter(s=>!s.gone).length;
- key('KeyE');assert.equal(g.items.filter(s=>!s.gone).length,beforeGift+8);assert.equal(g.save.bonusPallets,0);
+ // Banked bonus shipment can be called immediately at the original bay
+ // (despite cooldown). A random previous 500-piece batch can leave more
+ // than 120 awake bodies: actually process cardboard if capacity needs
+ // clearing, rather than deleting stock or expecting a prohibited load.
+ for(let i=0;i<4&&g.liveStock()>120;i++){
+  while(!g.paperLine.full){const piece=g.items.find(s=>!s.gone&&s.mode==='loose'&&s.material==='paper'&&s.volume===1);assert(piece);assert(g.depositPaper(piece));}
+  frames(25);assert(g.launchPaper());frames(150);
+ }
+ assert(g.liveStock()<=120,'bonus requires eight real active-body spaces');
+ const lever=g.roofFeedArt.lever.point();let bonusApproach=false;
+ for(const [dx,dz] of [[0,-3.1],[0,-2.4],[1.3,-2.2],[-1.3,-2.2],[2.3,0],[-2.3,0],[0,2.3]]){
+  const x=lever.x+dx,z=lever.z+dz;
+  if(!g.obstacles.allowsAtHeight(x,z,.245,0,1.78,.18)||g.bulkPile.height(x,z)>.12)continue;
+  g.pos.set(x,0,z);point(lever.x,lever.y,lever.z);
+  if(g.intakeAimed()&&!g.inHandRange()){bonusApproach=true;break;}
+ }
+ assert(bonusApproach,'actual manual lever must have an unobstructed approach');
+ const beforeGift=g.liveStock();key('KeyE');assert.equal(g.liveStock(),beforeGift+8);assert.equal(g.save.bonusPallets,0);
  // Full shipment is a gameplay condition, not something the shop sells.
  const full=Array.from({length:10},(_,i)=>g.spawn(i%2,1+i*.22,4,.55));
  assert.equal(full.length,10);

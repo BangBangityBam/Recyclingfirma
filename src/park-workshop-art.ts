@@ -4,7 +4,7 @@ import {stableBoxBatch} from './stable-box-faces';
 import type {Rect} from './campus';
 type Box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>T.Mesh;
 type Footprint={x:number;z:number;w:number;d:number;h:number};
-export type WorkshopProp=Footprint&{plot:number;kind:'cabinet'|'metal'|'plastic'|'auto'|'wood'|'glass'|'electronics'|'rubble'|'tires'|'hazardous'|'bio'|'planter'|'bench'|'research'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'paper'|'assembly'|'stockroom'|'motors'};
+export type WorkshopProp=Footprint&{plot:number;kind:'cabinet'|'metal'|'plastic'|'auto'|'wood'|'glass'|'electronics'|'rubble'|'tires'|'hazardous'|'bio'|'planter'|'bench'|'research'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'paper'|'assembly'|'stockroom'|'motors'|'rear-condenser'|'rear-locker'|'rear-spillkit'|'rear-utility'};
 const steel=0x7b9095,deep=0x3e5158,light=0xa8b9b9,amber=0xc6a05f;
 // The narrow service strip beside (not in front of) a building leaves the
 // wide truck apron, pedestrian path and marked loading bays untouched.
@@ -14,6 +14,16 @@ export function workshopProps(plots:readonly {id:number;building:Rect;status:str
   const x=p.building.x+p.building.w+4;
   if(kind==='bench')return [{plot:p.id,kind:'planter' as const,x,z:p.building.z+12,w:1.8,d:1.03,h:1.14},{plot:p.id,kind,x,z:p.building.z+18,w:2.4,d:1.04,h:1.06}];
   return [{plot:p.id,kind:'cabinet' as const,x,z:p.building.z+12,w:1.8,d:1.03,h:1.86},{plot:p.id,kind,x,z:p.building.z+18,w:3.45,d:2.8,h:kind==='metal'?1.72:kind==='wood'?1.18:kind==='auto'?1.42:kind==='rubble'?1.48:kind==='hazardous'?1.60:kind==='tires'?1.58:kind==='research'?1.72:kind==='stockroom'?1.86:kind==='assembly'?1.55:1.46}];
+ });
+}
+// Rear service equipment sits on its own compact concrete footing inside
+// the grass-side buffer. Keep the existing central rear door, sidewalk,
+// road and truck apron entirely free.
+export function rearWorkshopProps(plots:readonly {id:number;lot:Rect;building:Rect;status:string;category:string}[]):WorkshopProp[]{
+ return plots.filter(p=>p.status!=='parking'&&p.status!=='reserved').map(p=>{
+  const kind:WorkshopProp['kind']=p.status==='office'||p.status==='research'?'rear-condenser':p.status==='fleet'||p.status==='hazardous'?'rear-spillkit':p.category==='Logistik'?'rear-locker':'rear-utility';
+  const x=p.building.x+(p.id%2?16.5:35.5),z=p.lot.z+1.42;
+  return {plot:p.id,kind,x,z,w:2.80,d:1.24,h:kind==='rear-condenser'?1.18:kind==='rear-spillkit'?1.04:kind==='rear-locker'?1.52:1.34};
  });
 }
 const propCube=/* @__PURE__ */ new T.BoxGeometry(1,1,1);
@@ -29,7 +39,34 @@ export function workshopProp(root:T.Object3D,box:Box,s:WorkshopProp,webgl=false)
   if(webgl)pieces.push({matrix:new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),color:new T.Color(c)});
   else return box(g,x,y,z,w,h,d,c);
  };
- if(s.kind==='planter'){
+ if(s.kind.startsWith('rear-')){
+  p(0,.06,0,s.w,.12,s.d,0x929b94);
+  const w=s.w-.12,d=s.d-.10,H=s.h-.12;
+  const color=s.kind==='rear-condenser'?0x72868b:s.kind==='rear-locker'?0x6d7260:s.kind==='rear-spillkit'?0x9e7846:0x4e7278;
+  p(0,.12+H/2,0,w,H,d,color);
+  p(0,s.h-.07,0,w,.14,d,steel);
+  // The entire rigid service face is one graphic, not two competing
+  // depth-sorted panels that can disappear from an oblique Canvas view.
+  const panel=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color}));
+  panel.scale.set(w-.14,H-.18,1);panel.position.set(0,.12+H/2,-d/2-.026);panel.rotation.y=Math.PI;panel.name='Feste Technikfront · '+s.kind;g.add(panel);
+  const sheet=typeof document==='undefined'?undefined:document.createElement('canvas'),c=sheet?.getContext('2d');
+  if(sheet&&c){sheet.width=384;sheet.height=144;
+   const hex=(v:number)=>'#'+v.toString(16).padStart(6,'0'),r=(x:number,y:number,w:number,h:number,col:number)=>{c.fillStyle=hex(col);c.fillRect(x,y,w,h);};
+   r(0,0,384,144,color);
+   if(s.kind==='rear-condenser'){
+    for(const x of [22,204]){r(x,10,158,124,deep);r(x+8,17,142,110,0x526a72);for(let j=0;j<8;j++)r(x+15,25+j*12,128,6,light);for(const dx of [17,137])r(x+dx,23,5,100,steel);}
+   }else if(s.kind==='rear-locker'){
+    for(const x of [14,198]){r(x,8,171,128,deep);r(x+5,13,161,118,color);r(x+(x<100?145:16),52,8,32,light);for(let i=0;i<4;i++)r(x+28,85+i*10,112,5,steel);}
+   }else if(s.kind==='rear-spillkit'){
+    r(10,14,364,116,deep);r(16,20,352,104,color);for(const x of [64,176,288])r(x,32,32,12,light);r(37,91,310,12,amber);
+    for(let j=0;j<11;j++)r(40+j*28,92,12,10,deep);
+   }else{
+    r(14,8,171,128,deep);r(20,14,159,116,color);r(151,48,9,42,light);
+    r(198,8,171,128,deep);r(204,14,159,116,0x4b6267);for(let j=0;j<8;j++)r(218,23+j*12,131,6,steel);
+   }
+   const mat=panel.material as T.MeshBasicMaterial,map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;mat.color.setHex(0xffffff);mat.map=map;panel.userData.display=sheet;
+  }
+ }else if(s.kind==='planter'){
   p(0,.20,0,s.w,.40,s.d,0x9a9f96);p(0,.44,0,1.66,.08,.90,0x544f40);
   for(const x of [-.52,0,.52]){const shrub=new T.Mesh(rubbleGeo,new T.MeshLambertMaterial({color:x===0?0x567b58:0x668b63}));shrub.position.set(x,.79,0);shrub.scale.set(.64,.70,.74);shrub.userData.fallbackMaterial=shrub.material;shrub.userData.lowPolySilhouette=true;g.add(shrub);}
  }else if(s.kind==='bench'){
