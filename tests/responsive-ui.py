@@ -44,6 +44,10 @@ with sync_playwright() as pw:
         print(w,h,b,flush=True)
         for a,c in [('#hud','#cross'),('#hud','#quickControls'),('#hud','#toolHotbar'),('#quickControls','#playtestQALaunch'),('#quickControls','#playtestFPSLaunch'),('#stick','#toolHotbar'),('#commands','#toolHotbar')]:
             assert not overlap(b[a],b[c]),(w,h,a,c,b[a],b[c])
+        for qa in ['#playtestQALaunch','#playtestFPSLaunch']:
+            for other in ['#hud','#cross','#toolHotbar','#stick','#commands']:
+                assert not overlap(b[qa],b[other]),(w,h,qa,other,b[qa],b[other])
+        assert not overlap(b['#playtestQALaunch'],b['#playtestFPSLaunch']),(w,h,'QA buttons overlap')
         if touch and w<=460 and w<h:
             assert p.locator('#hudDetails').is_visible()
             click('#hudDetails')

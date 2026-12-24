@@ -497,3 +497,10 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
  body.touch #quickControls{max-width:48vw;right:max(8px,env(safe-area-inset-right))}
  body.touch #quickControls button{font-size:.72rem;line-height:1.13}
 }
+
+/* Short landscape: keep both playtest-only launchers in one horizontal
+   row. A separate FPS row would cover the right-hand action buttons. */
+@media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+ body.touch #playtestFPSLaunch{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 5px)!important;right:calc(max(10px,env(safe-area-inset-right)) + 90px)!important;min-height:35px}
+ body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 42px)}
+}
