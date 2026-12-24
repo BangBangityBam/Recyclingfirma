@@ -3,9 +3,10 @@ All assets and saves are isolated to the synthetic fixture origin.
 """
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import hashlib
 import os
+import re
 import shutil
 
 root=Path('dist').resolve()
@@ -45,8 +46,12 @@ with sync_playwright() as pw:
     page.keyboard.press('F3')
     diag=page.get_by_label('Playtest Leistungsdiagnose')
     diag.wait_for(state='visible',timeout=120000)
+    # F3 initially shows 'Sammle Messwerte …'; wait for the real
+    # asynchronous frame sample, not merely the appearance of the panel.
+    expect(diag).to_contain_text('GPU:',timeout=120000)
+    expect(diag).to_contain_text(re.compile(r'FPS aktuell / Ø / 1% low: [0-9]'),timeout=120000)
     text=diag.inner_text()
-    assert 'FPS' in text and 'GPU:' in text,text
+    assert 'SwiftShader' in text and 'WebGL' in text,text
     print('WebGL diagnostic (software, no hardware claims):',text,flush=True)
     assert not errors,errors
     chromium.close()
