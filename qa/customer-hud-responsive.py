@@ -89,12 +89,21 @@ with sync_playwright() as pw:
         assert 'Meisterschicht' in p.locator('#trackedAchievement').inner_text()
         print('actual long HUD',w,h,p.locator('#driverHud').inner_text(),p.locator('#customerHud').inner_text(),flush=True)
         dynamic_bounds(p,w,h,'walking two drivers + 3 queue + customer + tracked achievement')
-        if touch and w<=460 and h>w:
-            p.locator('#hudDetails').tap()
+        if touch and ((w<=460 and h>w) or (w<=620 and h<w and h<=420)):
+            details=p.locator('#hudDetails')
+            assert details.is_visible()
+            assert not p.locator('#pileHud').is_visible()
+            details.tap()
             assert p.locator('#hud').get_attribute('data-expanded')=='true'
-            box=bounding(p,'#hud');assert box['y']+box['height']<=h*.75
-            p.locator('#hudDetails').tap()
+            assert p.locator('#pileHud').is_visible()
+            dynamic_bounds(p,w,h,'expanded long customer HUD')
+            # A long scrollable panel must still leave its sticky collapse
+            # button tappable, while the actual driver/contract data survives.
+            assert p.locator('#hud').evaluate('(e)=>e.scrollHeight>=e.clientHeight')
+            details.tap()
             assert p.locator('#hud').get_attribute('data-expanded')!='true'
+            assert p.locator('#driverHud').is_visible() and p.locator('#customerHud').is_visible()
+            dynamic_bounds(p,w,h,'collapsed long customer HUD')
         assert not errors,errors
         p.close()
         # Separate fixture at the actual dispatch board, not QA teleport, to

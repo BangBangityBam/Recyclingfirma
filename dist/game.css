@@ -522,3 +522,29 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
   right:auto;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
  }
 }
+
+/* Very small screens can carry simultaneous customer, driver and achievement
+   status. Keep those primary lines visible without covering the joystick,
+   with the existing explicit Details control for full factory statistics. */
+@media (max-width:460px) and (orientation:portrait),
+       (max-width:620px) and (orientation:landscape) and (max-height:420px){
+ body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])){
+  overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;
+ }
+ body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])):not([data-expanded=true])
+ :is(#yardHud,#yardMeter,#workGoal,#press,#sprintHud,#paperHud,#pileHud,#sortHud){display:none}
+ body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])) #hudDetails{
+  display:block;position:sticky;bottom:0;pointer-events:auto;min-height:32px;padding:3px 5px;
+  font-size:.75rem;border-radius:6px;background:#25465a;color:#dceff4;touch-action:manipulation;
+ }
+}
+@media (max-width:620px) and (orientation:landscape) and (max-height:420px){
+ body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])){
+  max-height:calc(100dvh - clamp(76px,17vw,106px) - 35px);
+ }
+}
+@media (max-width:460px) and (orientation:portrait){
+ body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])){
+  max-height:calc(50dvh - 28px);
+ }
+}
