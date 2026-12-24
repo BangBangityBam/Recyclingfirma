@@ -18,7 +18,8 @@ export class IndustrialCrane<S> extends MobileCrane<S>{
   // Keep the southbound loading lane open while the head stays over the steel.
   super(area,box,at.x,at.z,Math.hypot(3.55,1.33),false);
   this.slew=-Math.atan2(1.33,3.55);
-  factoryModel(this.head,'crane-magnet',0,-.19,0,.76,.35,.76,0,0x55716e);
+  // One magnet shell only: the old game added a second coincident model.
+  factoryModel(this.head,'crane-magnet',0,-.19,0,.78,.35,.78,0,0x466c7e);
   this.lamp=box(this.head,0,.135,0,.27,.08,.27,0x88dda6);this.sync();
  }
  sync(){this.lamp.visible=this.powered;this.updateRig();}

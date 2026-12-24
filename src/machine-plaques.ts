@@ -12,15 +12,15 @@ const glyphs:Record<string,string[]>={
 export function plaque(parent:T.Object3D,box:Shape,label:string,x:number,y:number,z:number,scale:number){
  const words=[...label].map(ch=>glyphs[ch]??['000','000','000','000','000']);
  const width=words.reduce((n,g)=>n+g[0].length+1,-1);
- box(parent,x,y,z,(width+4)*scale,7.5*scale,.046,0x293936);
- let cursor=0;
- for(const g of words){
-  for(const [r,line] of g.entries()){
-   for(const run of line.matchAll(/1+/g)){
-    const pos=cursor+(run.index??0)+(run[0].length-1)/2;
-    box(parent,x+(pos-(width-1)*.5)*scale,y+(2-r)*scale,z+.032,run[0].length*scale*.97,scale*.95,.017,0xfff2c4);
-   }
-  }
-  cursor+=g[0].length+1;
- }
+ const w=(width+4)*scale,h=7.5*scale;
+ const backing=box(parent,x,y,z,w,h,.046,0x293936);backing.name='Maschinenschild · Gehäuse '+label;
+ // One rigid graphic face keeps the established pixel lettering intact
+ // instead of sorting each letter/glyph block as independent geometry.
+ // This removes the missing half-label at grazing camera angles.
+ const canvas=document.createElement('canvas'),unit=8;canvas.width=(width+4)*unit;canvas.height=7.5*unit;
+ const c=canvas.getContext('2d')!;c.fillStyle='#293936';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#fff2c4';
+ let cursor=2;
+ for(const glyph of words){for(const [r,line] of glyph.entries())for(const run of line.matchAll(/1+/g))c.fillRect((cursor+(run.index??0))*unit,1.25*unit+r*unit,run[0].length*unit*.97,unit*.95);cursor+=glyph[0].length+1;}
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+ const face=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture}));face.position.set(x,y,z+.027);face.scale.set(w,h,1);face.name='Maschinenschild · '+label;face.userData.display=canvas;parent.add(face);return face;
 }

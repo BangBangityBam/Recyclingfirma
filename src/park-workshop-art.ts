@@ -223,3 +223,23 @@ export function plantHardware(root:T.Object3D,box:Box,m:Footprint,kind:string,in
 function navyColor(){return 0x36494e;}
 
 function midColor(){return 0x677b80;}
+
+// Sorting and wood lines receive their own fixed operator-side modules,
+// mounted on gantry/end guards outside the travelling material envelope.
+export function sortWoodHardware(root:T.Object3D,box:Box,m:Footprint,kind:'sorting'|'wood',index:number,webgl:boolean){
+ const g=new T.Group();g.name=kind==='sorting'?'Sortierung · optische Prüfung':index?'Plattenpresse · Hydraulikschrank':'Demontagelinie · Werkzeugantrieb';g.position.set(m.x,0,m.z);root.add(g);
+ const parts:{matrix:T.Matrix4;color:T.Color}[]=[],p=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>{if(webgl)parts.push({matrix:new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),color:new T.Color(c)});else box(g,x,y,z,w,h,d,c);};
+ if(kind==='sorting'){
+  for(const side of [-1,1]){const z=side*1.11;
+   p(0,2.43,z,1.80,.36,.22,0x38696a);p(0,2.43,side*1.239,1.58,.24,.028,deep);
+   for(let k=0;k<5;k++)p((k-2)*.26,2.44,side*1.255,.17,.14,.008,k%2?0x8db7ae:0x679996);
+   for(const dx of [-.88,.88])p(dx,2.38,z,.18,.32,.24,steel);
+  }
+ }else{
+  for(const side of [-1,1]){const z=side*1.80,x=2.57;p(x,1.31,z,1.22,.08,.30,deep);
+   if(index){p(x,1.93,z,1.05,1.16,.33,0xa98351);p(x,1.99,side*1.979,.84,.68,.020,deep);for(let k=0;k<4;k++)p(x,1.75+k*.15,side*1.994,.68,.074,.009,steel);p(x,2.56,z,1.11,.10,.34,amber);}
+   else{const motor=roundPart(g,x,1.83,side*1.77,.96,.24,.96,0x73807a);motor.rotation.x=Math.PI/2;const cover=roundPart(g,x,1.83,side*1.93,.66,.10,.66,0x9c845e);cover.rotation.x=Math.PI/2;for(const dx of [-.55,.55])p(x+dx,1.64,z,.13,.56,.28,amber);}
+  }
+ }
+ if(webgl)stableBoxBatch(g,propCube,parts,g.name+' · feste Details');g.userData.fixedWorldDetail=true;return g;
+}

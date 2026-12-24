@@ -76,7 +76,26 @@ export function workshopHead(parent:T.Group,x:number,z:number,recipe:number,fron
  const head=new T.Group();head.name='Beweglicher Werkzeugeinsatz';rig.add(head);
  block(head,0,0,0,.85,.31,.66,c);
  block(head,0,-.15,0,.69,.09,.57,ink);
- for(const side of [-1,1])block(head,side*.30,.04,.34,.14,.18,.035,trim);
+ // Distinct interchangeable tool faces: same old travel, bottom and
+ // envelope, but individually identifiable from the operator side.
+ for(const side of [-1,1]){
+  if(recipe===0){block(head,side*.30,.04,.34,.14,.18,.035,metal);for(const y of [-.025,.10])block(head,side*.30,y,.361,.07,.045,.006,ink);}
+  else if(recipe===1){for(let j=0;j<3;j++)block(head,side*.29,-.06+j*.072,.34,.17,.037,.03,trim);}
+  else{const cover=block(head,side*.28,.03,.34,.18,.035,.18,recipe===2?metal:0xbf8755,round);cover.rotation.x=Math.PI/2;cover.userData.fallbackMaterial=cover.material;cover.userData.lowPolySilhouette=true;}
+ }
+ // Bolt-on service cartridges live on the actual rear portal columns.
+ // Each recipe has a different mechanical/electrical purpose. They
+ // remain behind the product path and never move with the ram.
+ const service=new T.Group();service.name='Werkzeugstation · Prozessgehäuse '+recipe;rig.add(service);
+ for(const side of [-1,1]){
+  const X=side*.88,Z=-.615*front;
+  block(service,X,2.50,Z,.30,.91,.09,ink);
+  if(recipe===0){const pipe=block(service,X,2.50,-.55*front,.08,.85,.08,metal,round);pipe.userData.fallbackMaterial=pipe.material;pipe.userData.lowPolySilhouette=true;for(const y of [2.10,2.90])block(service,X,y,-.55*front,.19,.09,.12,metal);}
+  else if(recipe===1){for(const y of [2.22,2.55,2.88]){const roller=block(service,X,y,-.55*front,.22,.08,.22,0xc49a60,round);roller.rotation.x=Math.PI/2;roller.userData.fallbackMaterial=roller.material;roller.userData.lowPolySilhouette=true;}}
+  else if(recipe===2){block(service,X,2.62,-.55*front,.25,.43,.08,0x739eaa);for(let j=0;j<4;j++)block(service,X,2.45+j*.10,-.503*front,.17,.035,.014,ink);}
+  else{const socket=block(service,X,2.62,-.56*front,.24,.07,.24,0xbd8757,round);socket.rotation.x=Math.PI/2;socket.userData.fallbackMaterial=socket.material;socket.userData.lowPolySilhouette=true;block(service,X,2.30,-.55*front,.20,.16,.08,0x627d85);}
+ }
+
  const lamp=block(head,0,.035,.347,.18,.09,.035,0x6f8290);
  const pose=(progress:number,active:boolean)=>{
   // Workpiece is centered at .5. Retract as it leaves the station.

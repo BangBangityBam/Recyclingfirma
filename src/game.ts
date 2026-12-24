@@ -1,3 +1,5 @@
+import {WEST_SERVICES,westWallServices} from './west-wall-services';
+import {heavyMachineDetails} from './heavy-machine-art';
 import {freezeFixedParkDetails} from './park-detail';
 import {controlGuide} from './control-guide';
 import {selectIntakeRow,validIntakeRow} from './intake-layout';
@@ -64,6 +66,8 @@ import {fixedNameplate,mountedNameplate} from './station-nameplate';
 import {districts,docks,configureDocks,dockStop,sectorAt,type Dock} from './campus';
 import {hallFloor,hallWindows,hallVentilation,hallCeilingRibs,fitHall,contactShadows} from './hall-art';
 import {hallServiceArt,HALL_SERVICE_FIXTURES} from './hall-service-art';
+import {hallFloorDecoration,selectHallFloorDecor} from './hall-floor-decoration';
+import {starterPressDetails,starterCartonDetails} from './starter-machine-art';
 import {wayfindingSign,laneDashes,depotSpineDashes,industrySpineDashes} from './wayfinding';
 import {YardHelper,HELPER_PANEL,HELPER_PICKUP} from './yard-helper';
 import {SortMini, MINI_NAMES} from './sort-mini';
@@ -294,6 +298,8 @@ landscape(scene,fullHall);
 hallFloor(scene,fullHall);floor.mesh.visible=false;
 fitHall(scene,fullHall);
 hallWindows(scene,box,fullHall,GATE_Z,GATE_MIN,GATE_MAX);hallVentilation(scene,box,fullHall);hallCeilingRibs(scene,box,fullHall);hallServiceArt(scene,box,fullHall);
+westWallServices(scene,box,fullHall);
+const floorDecor=selectHallFloorDecor(previousShift,GRID);hallFloorDecoration(scene,box,floorDecor,fullHall);
 for(const z of [HALL.minZ,HALL.maxZ])solid(floorX,HALL.height/2,z,hallWidth+.32,HALL.height,.32,0xb0c5cf).mesh.visible=false;
 const westHallWall=solid(HALL.minX,HALL.height/2,floorZ,.32,HALL.height,hallLength,0xabc4ce);
 westHallWall.mesh.visible=false;westHallWall.mesh.scale.z=hallLength-.32; westHallWall.mesh.name="Hallenwand West · Stoßkante";
@@ -455,6 +461,7 @@ factoryModel(depotPressModel,'screen-panel-wide',0,2.37,-.84,1.45,.28,.15,Math.P
 for(const dx of [-1.10,1.10])factoryModel(depotPressModel,'piston-square',dx,.55,-.73,.25,1.45,.23,0,0x527186);
 const depotJaw=box(depotPressModel,0,2.26,0,1.97,.29,1.44,0x97844c);
 const depotDrive=hydraulics(depotPressModel,box,depotJaw,2.38,-1);
+heavyMachineDetails(depotPressModel,box,'depot');
 const depotPressReinforcement=new T.Group();depotPressModel.add(depotPressReinforcement);
 box(depotPressReinforcement,0,2.68,0,2.42,.26,1.67,0xc99547);
 box(depotPressReinforcement,0,1.83,.73,2.28,.16,.13,0xc99547);
@@ -520,6 +527,7 @@ for(const x of [-1.24,1.24]){
 box(carPressModel,0,2.94,0,2.80,.43,2.55,0x827147);
 const carRam=box(carPressModel,0,2.60,0,2.23,.32,2.17,0x566362);
 const carDrive=hydraulics(carPressModel,box,carRam,2.725,1);
+heavyMachineDetails(carPressModel,box,'car');
 const carConsole=new T.Group();industryScene.add(carConsole);
 box(carConsole,CAR_PANEL.x,.52,CAR_PANEL.z,.22,1.04,.23,0x5c6253);
 box(carConsole,CAR_PANEL.x,1.04,CAR_PANEL.z,.61,.25,.47,0x365a59);
@@ -537,7 +545,6 @@ const craneCam=new T.PerspectiveCamera(62,1,.09,100);
 const vehicleCameras=new VehicleCameras();
 const crane=new IndustrialCrane<Scrap>(industryScene,box,cSite.crane);
 const cranePanel=crane.panel;
-factoryModel(crane.head,'crane-magnet',0,-.19,0,.78,.29,.78,0,0x466c7e);
 
 const carArt=new T.Group();carArt.name='Kfz-Presse · Kenney';carPressModel.add(carArt);
 for(const x of [-1.24,1.24]){
@@ -742,14 +749,8 @@ for(const side of [-1,1]){
  box(cartonStationArt,cx+side*.55,.768,cz-.55,.25,.038,.15,0x54dcff);
 }
 factoryModel(cartonStationArt,'top-large-checkerboard',cx+.95,.014,cz,.28,1,1.36,0,0xa17640);
-if(fullHall){
- for(const side of [-1,1]){
-  box(cartonStationArt,cx+side*.43,.94,cz+.55,.39,.33,.2,0x12304c);
-  box(cartonStationArt,cx+side*.43,.96,cz+.66,.26,.24,.04,0xffffff);
-  box(cartonStationArt,cx+side*.43+.03,.94,cz+.697,.13,.16,.04,0x152d46);
-  box(cartonStationArt,cx+side*.43,.735,cz+.652,.31,.063,.043,0xff855f);
- }
-}
+starterCartonDetails(cartonStationArt,box,cx,cz,fullHall);
+
 const press=new T.Group();press.position.set(0,0,-6.2);scene.add(press);
 let hopper=new T.Group();press.add(hopper);
 const piston=new T.Group();press.add(piston);
@@ -859,7 +860,7 @@ function batchBoxes(group:T.Object3D,exclude:T.Object3D[]=[],stable=false){
 }
 const pressLight=box(press,0,0,0,.14,.10,.05,0x607783);
 function showHopper(){
- for(const part of hopper.children)if(part instanceof T.InstancedMesh)part.dispose();
+ hopper.traverse(part=>{if(part instanceof T.InstancedMesh)part.dispose();else if(part instanceof T.Mesh){if(part.userData.nominalBoxes)part.geometry.dispose();else if(part.userData.display&&(part.name.startsWith('Maschinenschild · ')||part.name==='Hydraulik · Instrumentenplatte')){(part.material as T.MeshBasicMaterial).map?.dispose();(part.material as T.Material).dispose();part.geometry.dispose();}}});
  press.remove(hopper);hopper=new T.Group();press.add(hopper);
  const width=1.84+save.size*.55,depth=1.56+save.size*.36;
  // Keep the lever on the right edge as the hopper grows.
@@ -906,22 +907,7 @@ function showHopper(){
 
  for (const x of [-width/2,width/2])box(hopper,x,.82,0,.14,.36,depth,0x68a5a7);
  box(hopper,0,.74,depth/2,width,.19,.12,0xff931a);
- if(fullHall){
-  // Expressive visor and bolted enamel guards around the open intake.
-  const front=depth/2;
-  box(hopper,0,2.71,front,width+.2,.61,.22,capColor);
-  box(hopper,0,2.73,front+.13,width*.78,.48,.14,0x112949);
-  for(const side of [-1,1]){
-   box(hopper,side*width*.21,2.72,front+.211,.23,.31,.055,0xf2fff6);
-   box(hopper,side*width*.21+.035,2.68,front+.245,.112,.174,.031,0x10243b);
-   box(hopper,side*width*.21+.002,2.729,front+.267,.055,.056,.02,0xffffff);
-   box(hopper,side*width*.51,2.76,front-.16,.19,.41,.47,0xffc139);
-   box(hopper,side*width*.485,1.62,.20,.21,1.67,.32,capColor);
-   for(let j=0;j<4;j++)box(hopper,side*width*.485,1.07+j*.34,.372,.17,.11,.034,0xffd348);
-   box(hopper,side*width*.45,.42,front+.045,.27,.48,.15,capColor);
-  }
-  for(let k=-2;k<=2;k++)box(hopper,k*width*.16,2.336,front-.055,width*.10,.171,.12,0xffefd3);
- }
+ starterPressDetails(hopper,box,width,depth,!!save.auto,save.speed,fullHall);
  plaque(hopper,box,'METALL',0,.46,depth/2+.08,.034);
 
  piston.scale.set(width/1.84,1,depth/1.56);
@@ -1288,6 +1274,8 @@ function fitObstacles(){
  obstacles.clear();
  const add=obstacles.add.bind(obstacles);
  for(const f of HALL_SERVICE_FIXTURES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
+ for(const f of floorDecor)add(f.x,f.z,f.w,f.d,f.h);
+ for(const f of WEST_SERVICES)add(f.x,f.z,f.w,f.d,f.h,undefined,true,false,f.h,0,f.bottom);
  if(save.industry){for(const b of [...CUSTOMER_FOOTPRINTS,...PARK_BUILDINGS,...PARK_MACHINES,PARK_SORT_MACHINE,...PARK_PLASTIC_MACHINES,PARK_WRECK_MACHINE,...PARK_WOOD_MACHINES,...PARK_WOOD_RACKS,...PARK_PLANT_SOLIDS,PARK_RESEARCH_BENCH,PARK_RESEARCH,PARK_STOCKROOM,...PARK_STOCK_RACKS])add(b.x,b.z,b.w,b.d,b.h);for(const o of [ROAD_DISPATCH,SATELLITE_PANEL,...SATELLITE_RACKS,...CUSTOMER_SIGN_POSTS,PARK_OFFICE,PARK_RECEIPT,PARK_STORAGE,PARK_SORT,PARK_PLASTIC,PARK_WRECK,PARK_WOOD,PARK_WORKSHOP,PARK_FLEET_PANEL,PARK_SERVICE_PANEL,PARK_FUEL_PUMP])add(o.x,o.z,o.w,o.d,o.h);add(PARK_FLEET_LIGHT.x,PARK_FLEET_LIGHT.z,PARK_FLEET_LIGHT.w,PARK_FLEET_LIGHT.d,PARK_FLEET_LIGHT.h);for(const b of CUSTOMER_SIGN_BOARDS)add(b.x,b.z,b.w,b.d,b.h,undefined,true,false,b.h,0,b.bottom);}
  for(const prop of [...storageFootprints,...compactStorageFootprints])if(save[prop.sector.key])add(prop.x,prop.z,prop.w,prop.d,prop.height);
  for(const t of terminals)if(t.parent.visible){
@@ -1605,7 +1593,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.49';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.51';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary

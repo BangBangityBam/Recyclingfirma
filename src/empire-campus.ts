@@ -12,7 +12,7 @@ import {stockSourcePlot,stockTargetPlot,type StockPlan} from './park-stockroom';
 import {workshopProduct,workshopHead} from './work-product';
 import {industrialFacade,machineTrim,rollers,materialSample,details,type BuildingForm} from './park-detail';
 import {factoryModel} from './factory-art';
-import {workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware} from './park-workshop-art';
+import {workshopProps,workshopProp,wreckLiftHardware,plasticMachineHardware,plasticCargo,plantHardware,sortWoodHardware} from './park-workshop-art';
 export type ParkStatus='office'|'research'|'stockroom'|'fleet'|'parking'|'receipt'|'storage'|'sorting'|'plastic'|'dismantle'|'wood'|PlantMaterial|'metal'|'paper'|'assembly'|'motors'|'reserved';
 export type ParkPlot={id:number;name:string;category:string;lot:Rect;building:Rect;apron:Rect;walk:Rect;entry:Point;status:ParkStatus};
 const definitions:readonly [string,string,ParkStatus][]=[
@@ -253,7 +253,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
  rollers(sorter,m.x,1.12,m.z,7.92,m.d,12,.18,webgl);machineTrim(sorter,box,m,'sorting',0,webgl);
  for(const side of [-1,1])box(sorter,m.x,1.12,m.z+side*m.d/2,m.w,.32,.11,0x53646a);
  for(const side of [-1,1])for(const end of [-1,1]){const post=box(sorter,m.x+end*.96,2.1,m.z+side*(m.d/2-.15),.22,1.7,.24,0x334d52);post.name='Portalstütze · Sortierung';}
- box(sorter,m.x,2.95,m.z,2.16,.42,m.d,0x448e8b);
+ box(sorter,m.x,2.95,m.z,2.16,.42,m.d,0x448e8b);sortWoodHardware(sorter,box,m,'sorting',0,webgl);
  const parcel=box(sorter,m.x,1.55,m.z,.85,.52,.86,0xb99b6b);parcel.name='Bewegte Fracht · Sortierung';const lamp=box(sorter,m.x,3.21,m.z,.3,.16,.3,0xa7a9a5);
  const lampMat=new T.MeshLambertMaterial({color:0xa7a9a5});lamp.material=lampMat;
  let lastActive:boolean|undefined;
@@ -307,6 +307,7 @@ export function buildEmpireCampus(root:T.Group,box:Box,solid:Solid,sign:Sign,web
   for(const side of [-1,1])box(machine,m.x,1.12,m.z+side*m.d/2,m.w,.30,.12,0x52696d);
   for(const dx of [-1.35,1.35])for(const side of [-1,1]){const post=box(machine,m.x+dx,2.13,m.z+side*(m.d/2-.16),.25,1.8,.26,0x8e7751);post.name='Portalstütze · Holz';}
   box(machine,m.x,3.15,m.z,3.2,.42,m.d,m.index?0xb68446:0x70848b);factoryModel(machine,m.index?'machine-fortified':'scanner-high',m.x-2.8,1.20,m.z-1.30,.75,1.88,.72,0,0x8e7751);
+  sortWoodHardware(machine,box,m,'wood',m.index,webgl);
   const head=box(machine,m.x,2.7,m.z,2.24,.44,m.d-.4,0x697e80);head.name='Bewegter Presskopf · Holz';
   const load=new T.Group();load.name='Bewegte Fracht · Holz';machine.add(load);
   if(m.index){for(let k=0;k<3;k++)box(load,0,.12+k*.12,0,1.7,.10,1.1,0xb99966);}

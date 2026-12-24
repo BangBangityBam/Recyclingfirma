@@ -55,14 +55,26 @@ jobs:
           node tests/game.test.cjs --diagnostic-interruption
           node tests/hall-service-art.test.cjs
           node tests/game.test.cjs --hall-service-fixtures
+          node tests/game.test.cjs --hall-floor-decor
+          node tests/game.test.cjs --west-wall-services
+          node tests/game.test.cjs --heavy-machine-art
+          node tests/crane-helper-animation.test.cjs
+          node tests/game.test.cjs --crane-traffic
           node tests/hall-geometry.test.cjs
           node tests/weather-geometry.test.cjs
           node tests/game.test.cjs --hall-controls
           node tests/game.test.cjs --main-upgrade-display
           node tests/game.test.cjs --v100-tools
+          node tests/starter-machine-art.test.cjs
+          node tests/game.test.cjs --machine-geometry
+          node tests/game.test.cjs --carton-feed-geometry
+          node tests/legacy-machine-art.test.cjs
           node tests/park-workshop-art.test.cjs
           node tests/park-dismantle-game.test.cjs
           node tests/park-plastic-game.test.cjs
+          node tests/park-sort-game.test.cjs
+          node tests/park-wood-game.test.cjs
+          node tests/park-stockroom-game.test.cjs
           node tests/park-art-detail.test.cjs
           node tests/park-moving-visuals.test.cjs
           node tests/park-machine-finish.test.cjs

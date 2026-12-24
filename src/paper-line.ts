@@ -1,5 +1,5 @@
 import {indicator} from './machine-motion';
-import {roller,spin} from './round-motion';
+import {roller,spin,hydraulicCylinder} from './round-motion';
 import * as T from 'three';
 import {factoryModel} from './factory-art';
 import {cargoBounds} from './cargo-layout';
@@ -53,7 +53,12 @@ export class PaperLine<TItem extends Parcel>{
   // The bearing and motor housing are bolted to the safety frame. Only
   // the roller turns; the motor casing must never spin like a propeller.
   box(this.root,x-2.48,1.08,z+.56,.25,.25,.09,0x253847).name='Walzenmotor · Gehäuse';
-  box(this.root,x-2.48,1.08,z+.615,.225,.054,.023,0xffb423);
+  // Fixed circular bearing cover with a small coaxial hub, inside the
+  // original motor's side envelope and separated from its spinning drum.
+  const bearing=hydraulicCylinder(this.root,x-2.48,1.08,z+.621,.205,.032,0x879da6);bearing.rotation.x=Math.PI/2;bearing.name='Walzenmotor · Lagerdeckel';
+  const hub=hydraulicCylinder(this.root,x-2.48,1.08,z+.643,.093,.018,0x415765);hub.rotation.x=Math.PI/2;hub.name='Walzenmotor · Nabe';
+  box(this.root,x-2.48,1.20,z+.615,.225,.035,.023,0xffb423);
+  for(const dx of [-.086,.086])for(const dy of [-.085,.085])box(this.root,x-2.48+dx,1.08+dy,z+.612,.026,.026,.02,0xb4c0c0);
   // The old lamp was almost buried within the lower support. Give it a
   // distinct protected front face below the drive and keep the indicator visible.
   this.lamp=indicator(this.root,x-2.48,.83,z+.589);
