@@ -253,6 +253,34 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(normal.runtime.performancePanel,null);
   console.log('PASS: actual playtest entry F3 toggles, 60Hz frame sampling, valid fallback metrics, pause and normal-mode exclusion');return;
  }
+ if(process.argv[2]==='--diagnostic-interruption'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;
+  run.key('F3');run.tick(63);let report=g.performancePanel.reportData();
+  assert(Math.abs(report.timing.averageFPS-60)<.001);
+  run.document.hidden=true;run.dispatchDoc('visibilitychange');run.tick(1,30000);
+  run.document.hidden=false;run.dispatchDoc('visibilitychange');run.tick(1);
+  report=g.performancePanel.reportData();
+  console.log('F3 resumed snapshot',report?.timing);
+  assert(!report?.timing||report.timing.worstMs<20,'background time included in active F3 sampling');
+  run.tick(63);report=g.performancePanel.reportData();
+  assert(Math.abs(report.timing.averageFPS-60)<.001);assert(report.timing.worstMs<20);
+  run.tick(1,250);run.tick(50);report=g.performancePanel.reportData();
+  assert(Math.abs(report.timing.worstMs-250)<.001,'real foreground hitch was discarded');
+  run.dispatchWindow('pagehide');run.document.hidden=true;run.tick(1,30000);run.document.hidden=false;run.dispatchWindow('pageshow');run.tick(1);
+  report=g.performancePanel.reportData();assert(!report?.timing||report.timing.worstMs<20);
+  run.tick(63);assert(Math.abs(g.performancePanel.reportData().timing.averageFPS-60)<.001);
+  const activeBefore=g.state().now;run.tick(1,61000);assert.equal(g.state().now,activeBefore);assert.equal(g.performancePanel.reportData().timing,null);
+  run.key('F3');run.key('F4');assert(g.qa.open);
+  g.qa.startBenchmark();run.tick(40);assert(g.qa.report.measurements.length===32);
+  run.document.hidden=true;run.dispatchDoc('visibilitychange');run.tick(1,30000);
+  run.document.hidden=false;run.dispatchDoc('visibilitychange');run.tick(1);
+  assert.equal(g.qa.report.measurements.length,0,'F4 did not restart its measurement and warmup');
+  run.tick(9);run.tick(1,250);run.tick(290);assert.equal(g.qa.report.measurements.length,252);
+  assert.equal(g.qa.report.areas.Halle.samples,42);assert.equal(g.qa.report.settings.interruptionRestarts,1);assert(Math.abs(g.qa.report.summary.maxFrameMs-250)<.001);
+  assert(g.qa.report.measurements.every(m=>m.frameMs<251&&m.frameMs>0),'F4 JSON contains background time');
+  console.log('PASS: F3 visibility/page interruption and real 250ms hitch; F4 restarts 8-frame warmup, 252-sample export and retains real foreground hitch');return;
+ }
  if(process.argv[2]==='--frame-time'){
   releaseAudio();releaseLateSound();const baseline=process.env.FRAME_BASELINE==='1';
   for(const fps of [60,12,2,1,.5]){

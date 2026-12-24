@@ -93,10 +93,22 @@ export class PlaytestQA{
   }
   for(let i=all.length;i<this.boxPool.length;i++)this.boxPool[i].visible=false;
  }
+ // Suspended tabs and page-cache restores invalidate a timed camera
+ // sequence. Restart from the first warmup frame at the original
+ // settings; never combine an interrupted partial run with active frames.
+ interrupt(){
+  this.pressed.clear();this.lastStamp=null;this.dirty=true;
+  if(this.benchmarkBefore&&this.report){
+   if(this.benchmarkTicks>0)this.report.settings.interruptionRestarts=Number(this.report.settings.interruptionRestarts??0)+1;
+   this.benchmarkTicks=0;this.report.measurements=[];delete this.report.summary;delete this.report.areas;
+   this.reportText.value='';this.reportText.hidden=true;
+   this.status.textContent='Benchmark nach Unterbrechung neu gestartet';
+  }
+ }
  startBenchmark(){
   if(this.benchmarkBefore)return;
   this.pressed.clear();this.benchmarkBefore={hour:this.hour,weather:this.weather,showBoxes:this.showBoxes};this.hour=12;this.weather='clear';this.showBoxes=false;
-  this.benchmarkTicks=0;this.lastStamp=null;this.report={version:1,measurements:[],settings:{...this.h.settings(),mode:'render-only / simulation frozen',floor:this.h.count(),hour:12,weather:'clear',warmupFramesPerView:8,samplesPerView:42,route:'six fixed 42-frame interpolated segments v2 (original four unchanged)'}};this.reportText.hidden=true;
+  this.benchmarkTicks=0;this.lastStamp=null;this.report={version:1,measurements:[],settings:{...this.h.settings(),mode:'render-only / simulation frozen',floor:this.h.count(),hour:12,weather:'clear',warmupFramesPerView:8,samplesPerView:42,interruptionRestarts:0,route:'six fixed 42-frame interpolated segments v2 (original four unchanged)'}};this.reportText.hidden=true;
  }
  stopBenchmark(){
   if(!this.benchmarkBefore)return;

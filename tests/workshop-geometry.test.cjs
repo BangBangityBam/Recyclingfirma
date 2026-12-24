@@ -45,6 +45,15 @@ for(const [i,label] of labels.entries()){
  const b=new Box3().setFromObject(product,true);assert(Math.abs(b.min.y-1.335)<.001);
 }
 let count=0;fallback.traverse(o=>{if(o.name==='Antriebsrolle'){assert(o.geometry.index&&o.geometry.getAttribute('color')&&o.userData.fallbackMaterial);count++;}});assert.equal(count,100);
+const frozen=[];fallback.traverse(o=>{if(o.userData.staticCampusFrozen){assert.equal(o.matrixAutoUpdate,false);assert.equal(o.matrixWorldAutoUpdate,false);frozen.push({o,mat:o.matrixWorld.elements.slice()});}});
+assert(frozen.length>900,'fixed campus shell and stockyard remain static');
+const moving=fallback.getObjectByName('Werkstück · GIESSEREI');
+assert(moving.matrixAutoUpdate&&moving.matrixWorldAutoUpdate);
+workMotion[0](.15,0,true);fallback.updateMatrixWorld(true);const x=moving.getWorldPosition(new Vector3()).x;
+workMotion[0](.68,0,true);fallback.updateMatrixWorld(true);assert(Math.abs(moving.getWorldPosition(new Vector3()).x-x)>3);
+for(const {o,mat} of frozen)assert.deepEqual(o.matrixWorld.elements,mat,'static campus geometry moved during a working production animation');
+console.log('PASS '+frozen.length+' cached static transforms retain position while actual product animates');
+
 console.log('PASS: all four WebGL and fallback Werk product animations sit on rollers; moving instance matrices, idle state and physical status lamp verified');
 
 const turbines=new Group();scene.add(turbines);const tick=windPark(turbines);

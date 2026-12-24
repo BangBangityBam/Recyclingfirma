@@ -81,6 +81,12 @@ export class PerformancePanel{
   if(this.panel)this.panel.hidden=!this.shown;
   if(this.report)this.report.textContent='Sammle Messwerte …';
  }
+ // Page/tab interruption is not a foreground rendering stall. Reset
+ // both the timestamp and stale export, not merely the game's sim clock.
+ interrupt(){
+  this.last=null;this.next=0;this.history=[];this.snapshot=null;
+  if(this.shown&&this.report)this.report.textContent='Sammle neue Messwerte nach Unterbrechung …';
+ }
  frame(now:number,active:boolean){
   if(!this.shown)return;
   active=active&&!document.hidden;
@@ -110,7 +116,7 @@ export class PerformancePanel{
   ].join('\n');
  }
  reportData(){
-  return this.snapshot?{schema:'recyclingfirma.performance.v1',...this.snapshot,notes:'FPS = requestAnimationFrame-Intervalle, 1%-Low = inverser Mittelwert des langsamsten 1%; kein GPU-Timing. Sichtbare Mesh-Kandidaten = sichtbare Layer und Frustum, ohne Occlusion-Test; Instanzen = gesamte Kandidaten-Meshes. Draw Calls/Dreiecke = letzter gemeldeter WebGL-Render. Speicher nur JS-Heap, kein VRAM. Pausiert: kein aktives FPS-Sample.'}:null;
+  return this.snapshot?{schema:'recyclingfirma.performance.v1',...this.snapshot,notes:'FPS = requestAnimationFrame-Intervalle, 1%-Low = inverser Mittelwert des langsamsten 1%; kein GPU-Timing. Sichtbare Mesh-Kandidaten = sichtbare Layer und Frustum, ohne Occlusion-Test; Instanzen = gesamte Kandidaten-Meshes. Draw Calls/Dreiecke = letzter gemeldeter WebGL-Render. Speicher nur JS-Heap, kein VRAM. Pausiert: kein aktives FPS-Sample. Tab-/Seitenunterbrechungen starten die Messhistorie neu.'}:null;
  }
  download(){
   const report=this.reportData();if(!report)return;

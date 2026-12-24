@@ -1,18 +1,54 @@
 import * as T from 'three';
 import {HALL} from './hall';
 import {WATER_Y} from './wet-reflections';
+// Conservative projection used for ordered, static ground polygons. Keep
+// the previous five exact half-plane predicates and only allocate vectors
+// after a polygon survives; clipping remains the caller's unchanged step.
+export function projectGroundPaint(points:readonly T.Vector3[],model:T.Matrix4,near:number,ratio:number,vertical:number,coords:number[]){
+ const me=model.elements;let common=31,k=0;
+ for(const v of points){
+  const x=v.x,y=v.y,z=v.z,W=1/(me[3]*x+me[7]*y+me[11]*z+me[15]);
+  const X=(me[0]*x+me[4]*y+me[8]*z+me[12])*W;
+  const Y=(me[1]*x+me[5]*y+me[9]*z+me[13])*W;
+  const Z=(me[2]*x+me[6]*y+me[10]*z+me[14])*W;
+  coords[k++]=X;coords[k++]=Y;coords[k++]=Z;
+  common&=(Z>near?1:0)|(X>-Z*ratio?2:0)|(X<Z*ratio?4:0)|(Y>-Z*vertical?8:0)|(Y<Z*vertical?16:0);
+ }
+ if(common)return null;
+ const view:T.Vector3[]=[];for(let j=0;j<k;j+=3)view.push(new T.Vector3(coords[j],coords[j+1],coords[j+2]));
+ return view;
+}
 // Canvas fallback for browsers where a WebGL context cannot be created.
 export class SimpleRenderer {
  domElement=document.createElement('canvas');
  private ctx=this.domElement.getContext('2d',{alpha:false})!;
  private width=1;
  private height=1;
+ // One transient vector array per visible mesh, held weakly so disposed
+ // scrap/vehicles do not stay alive. Recompute coordinates on every draw
+ // (including moving machines), but reuse allocations frame to frame.
+ private vertexViews=new WeakMap<T.Mesh,T.Vector3[]>();
+ private cornerViews=new WeakMap<T.Mesh,T.Vector3[]>();
+ private previousVertexViews=new WeakMap<T.Mesh,T.Vector3[]>();
+ private previousCornerViews=new WeakMap<T.Mesh,T.Vector3[]>();
+ private projectVertices(obj:T.Mesh,source:T.BufferAttribute|T.InterleavedBufferAttribute,model:T.Matrix4){
+  let points=this.previousVertexViews.get(obj);
+  if(!points||points.length!==source.count)points=Array.from({length:source.count},()=>new T.Vector3());
+  this.vertexViews.set(obj,points);
+  for(let i=0;i<source.count;i++)points[i].fromBufferAttribute(source,i).applyMatrix4(model);
+  return points;
+ }
  setSize(w:number,h:number,_style=false,scale=1){
   const scaled=Math.min(w,1360)*scale;
   this.width=Math.max(1,Math.floor(scaled));this.height=Math.max(1,Math.round(h*this.width/w));
   this.domElement.width=this.width;this.domElement.height=this.height;
  }
  render(scene:T.Scene,camera:T.PerspectiveCamera){
+  // Keep only the current and previous visible views. Walking through
+  // the entire industrial park cannot accumulate a permanent vector
+  // cache for every model ever encountered.
+  this.previousVertexViews=this.vertexViews;this.vertexViews=new WeakMap();
+  this.previousCornerViews=this.cornerViews;this.cornerViews=new WeakMap();
   const c=this.ctx,w=this.width,h=this.height;
   c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#637677';c.fillRect(0,0,w,h);
   scene.updateMatrixWorld();camera.updateMatrixWorld();
@@ -104,10 +140,10 @@ export class SimpleRenderer {
     const cameraPolys=obj.userData.groundPaint as {paint:string;points:T.Vector3[]}[];
     const normal=new T.Vector3().setFromMatrixColumn(model,2);
     if(normal.dot(new T.Vector3().setFromMatrixPosition(model))>=0)return;
+    const coords:number[]=[];
     for(let i=0;i<cameraPolys.length;i++){
-     const p=cameraPolys[i],view=p.points.map(v=>v.clone().applyMatrix4(model));
-     if(view.every(v=>v.z>near)||view.every(v=>v.x> -v.z*ratio)||view.every(v=>v.x< v.z*ratio)||
-      view.every(v=>v.y> -v.z*vertical)||view.every(v=>v.y< v.z*vertical))continue;
+     const p=cameraPolys[i],view=projectGroundPaint(p.points,model,near,ratio,vertical,coords);
+     if(!view)continue;
      const points=clip(view);if(points.length<3)continue;
      list.push({points,depth:-i,paint:tintPaint(p.paint),pass:layer(obj.userData.groundPaintPass??.5),wire:false,noStroke:true});
     }
@@ -202,8 +238,9 @@ export class SimpleRenderer {
     // triangles separately can reveal a triangular seam on a fascia
     // when another surface is nearly parallel to the view direction.
     const verts=box.getAttribute('position'),colors=box.getAttribute('color'),normals=box.getAttribute('normal');
+    const projected=this.projectVertices(obj,verts,model);
     for(let i=0;i<verts.count;i+=4){
-     const shape=Array.from({length:4},(_,j)=>new T.Vector3().fromBufferAttribute(verts,i+j).applyMatrix4(model));
+     const shape=[projected[i],projected[i+1],projected[i+2],projected[i+3]];
      const ni=new T.Vector3().fromBufferAttribute(normals,i).transformDirection(model);
      if(ni.dot(shape[0])>=0||shape.every(v=>v.z>near))continue;
      if(shape[1].clone().sub(shape[0]).cross(shape[2].clone().sub(shape[0])).dot(ni)<0)shape.reverse();
@@ -218,7 +255,7 @@ export class SimpleRenderer {
     const depth=-center.clone().applyMatrix4(model).z;
     if(depth<32||obj.userData.flatSign||obj.userData.lowPolySilhouette){
      const v=box.getAttribute('position'), col=box.getAttribute('color'), index=box.index.array;
-     const view=Array.from({length:v.count},(_,i)=>new T.Vector3(v.getX(i),v.getY(i),v.getZ(i)).applyMatrix4(model));
+     const view=this.projectVertices(obj,v,model);
      for(let j=0;j<index.length;j+=3){
       const i=index[j],p=view[i],q=view[index[j+1]],r=view[index[j+2]];
       n.subVectors(q,p).cross(e.subVectors(r,p));
@@ -231,7 +268,10 @@ export class SimpleRenderer {
      return;
     }
    }
-   const cv=a.map(([x,y,z])=>new T.Vector3(x*sz.x,y*sz.y,z*sz.z).add(center).applyMatrix4(model));
+   let cv=this.previousCornerViews.get(obj);
+   if(!cv)cv=Array.from({length:8},()=>new T.Vector3());
+   this.cornerViews.set(obj,cv);
+   for(let i=0;i<a.length;i++){const [x,y,z]=a[i];cv[i].set(x*sz.x,y*sz.y,z*sz.z).add(center).applyMatrix4(model);}
    for(let k=0;k<6;k++){
     if(obj.userData.terrain&&k!==4)continue;
     const shape=sides[k].map(i=>cv[i]), origin=shape[0];

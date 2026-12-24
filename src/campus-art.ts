@@ -24,7 +24,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
  const cube=new T.BoxGeometry();
  districts.forEach(({s,edges,islands,docks},i)=>{
   const root=new T.Group();root.name=s.name+' · Großfläche';groups[i].add(root);
-  const matrices:T.Matrix4[]=[],colors:number[]=[],fallbackBoxes:T.Mesh[]=[];
+  const matrices:T.Matrix4[]=[],colors:number[]=[],fallbackBoxes:T.Mesh[]=[],fallbackStatic:T.Mesh[]=[];
   function block(x:number,y:number,z:number,w:number,h:number,d:number,c:number,essential=false){
    if(webgl){matrices.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));colors.push(c);}
    else if(essential){
@@ -39,11 +39,11 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    else if(h>2||essential){
     if(!roundPaint.has(c))roundPaint.set(c,new T.MeshLambertMaterial({color:c}));
     const m=new T.Mesh(roundShape,roundPaint.get(c)!);m.scale.set(r,h,r);m.position.set(x,y,z);
-    m.userData.fallbackMaterial=m.material;m.userData.lowPolySilhouette=true;root.add(m);
+    m.userData.fallbackMaterial=m.material;m.userData.lowPolySilhouette=true;root.add(m);fallbackStatic.push(m);
    }
   }
   function slope(x:number,y:number,z:number,w:number,h:number,d:number,c:number,angle:number,essential=false){
-   if(!webgl){if(essential){const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.z=angle;root.add(m);}return;}
+   if(!webgl){if(essential){const m=new T.Mesh(cube,new T.MeshLambertMaterial({color:c}));m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.z=angle;root.add(m);fallbackStatic.push(m);}return;}
    matrices.push(new T.Matrix4().makeRotationZ(angle).scale(new T.Vector3(w,h,d)).setPosition(x,y,z));colors.push(c);
   }
   function solid(r:Rect,y:number,h:number,c:number,visual=true){
@@ -73,7 +73,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
    }
    const plane=new T.Mesh(new T.PlaneGeometry(1,1),signs.get(text)!);
    plane.scale.set(w,h,1);plane.name='Beschriftung · '+text;plane.position.set(x,y,z);plane.rotation.y=yaw;
-   if(!webgl)plane.userData.display=signs.get(text)!.map!.image;
+   if(!webgl){plane.userData.display=signs.get(text)!.map!.image;fallbackStatic.push(plane);}
    root.add(plane);
   }
   const {x,z,w,d}=s.lot,r=s.road,midX=x+w/2,midZ=z+d/2;
@@ -442,7 +442,7 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
      const gableShape=new T.ExtrudeGeometry(shape,{depth:10.18,bevelEnabled:false});
      if(!gableShape.index)gableShape.setIndex(Array.from({length:gableShape.attributes.position.count},(_,i)=>i));
      const gable=new T.Mesh(gableShape,new T.MeshLambertMaterial({color}));
-     if(!webgl){gable.userData.fallbackMaterial=gable.material;gable.userData.lowPolySilhouette=true;}
+     if(!webgl){gable.userData.fallbackMaterial=gable.material;gable.userData.lowPolySilhouette=true;fallbackStatic.push(gable);}
      gable.name=s.code+(id+1)+' · Giebel';gable.position.set(X,0,Z-5.09);root.add(gable);
     }
     for(const f of [-1,1]){
@@ -692,7 +692,15 @@ export function buildCampus(groups:T.Group[],world:P.World,webgl:boolean){
     rounds.forEach((m,j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,new T.Color(tints[j]));});
     root.add(batch);
    }
-  }else stableFallbackBoxes(root,fallbackBoxes);
+  }else{
+   stableFallbackBoxes(root,fallbackBoxes);
+   // All these authored shell meshes are fixed in the campus coordinate
+   // system. Freeze only the known static paint, signs, roofs and walls;
+   // workshop products, rollers, cranes, levers and other animated meshes
+   // deliberately remain outside this list.
+   root.updateWorldMatrix(true,true);
+   for(const m of [...fallbackBoxes,...fallbackStatic]){m.matrixAutoUpdate=false;m.matrixWorldAutoUpdate=false;m.userData.staticCampusFrozen=true;}
+  }
  });
  return controls;
 }

@@ -47,5 +47,10 @@ jobs:
           node tests/campus-buildings.test.cjs
           node tests/stockyard-render.test.cjs
           node tests/art-camera-sweep.test.cjs
+          node tests/ground-paint-projection.test.cjs
+          node tests/render-vertex-cache.test.cjs
+          node tests/workshop-geometry.test.cjs
+          node tests/game.test.cjs --performance-panel
+          node tests/game.test.cjs --diagnostic-interruption
       - name: Full project regression
         run: npm test

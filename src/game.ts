@@ -1609,7 +1609,7 @@ const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.38';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.39';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary
@@ -5264,9 +5264,10 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{qa?.release(e.code);keys.delete(e.code);sprint.release(e.code);});
 document.addEventListener('click',()=>{if(playStarted){sound.resume();soundtrack.retry();}},true);
 addEventListener('blur',()=>{if(qa?.open)qa.setFree(false);clearInput();sound.interrupt();});
-document.addEventListener('visibilitychange',()=>{prev=performance.now();workClockAt=prev;sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();persist();}});
-addEventListener('pagehide',()=>{sound.setVisible(false);soundtrack.setVisible(false);persist();});
-addEventListener('pageshow',()=>{sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);});
+function interruptDiagnostics(){performancePanel?.interrupt();qa?.interrupt();}
+document.addEventListener('visibilitychange',()=>{prev=performance.now();workClockAt=prev;interruptDiagnostics();sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);if(document.hidden){clearInput();persist();}});
+addEventListener('pagehide',()=>{interruptDiagnostics();sound.setVisible(false);soundtrack.setVisible(false);persist();});
+addEventListener('pageshow',()=>{interruptDiagnostics();sound.setVisible(!document.hidden);soundtrack.setVisible(!document.hidden);});
 let airborne=false,verticalSpeed=0;
 function jump(){
  if(!running||paused()||airborne||reveal.active||utility.driving||roadDriving()||cart.pushing||activeRig()||buildingBelt)return;
@@ -5691,6 +5692,7 @@ function frame(t:number){
  // A minute-long gap (system suspend/debugger) is an interruption,
  // not offline work. Every shorter visible interval is counted in full.
  const elapsedSeconds=frameSeconds<INTERRUPTED_FRAME_SECONDS?frameSeconds:0;
+ if(frameSeconds>=INTERRUPTED_FRAME_SECONDS)interruptDiagnostics();
  if(performancePanel?.enabled)performancePanel.frame(t,running&&(mini.open||!paused()||reveal.active));
  if(qa){
   qa.launchButton.hidden=!running||qa.open||paused();

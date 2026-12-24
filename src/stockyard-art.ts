@@ -96,5 +96,6 @@ export function stockyardScrap(parent:T.Object3D,X:number,Z:number,webgl:boolean
    mesh.userData.stockyardPieces=[{bin:p.bin,layer:p.layer,kind}];group.add(mesh);
   }
  }
+ if(!webgl){group.updateWorldMatrix(true,true);group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false;o.userData.staticCampusFrozen=true;});}
  return group;
 }
