@@ -496,6 +496,8 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
  body.touch #hud[data-expanded=true] #hudDetails{position:sticky;bottom:0}
  body.touch #quickControls{max-width:48vw;right:max(8px,env(safe-area-inset-right))}
  body.touch #quickControls button{font-size:.72rem;line-height:1.13}
+ body.touch #quickControls #vehicleCamera{font-size:0;white-space:nowrap}
+ body.touch #quickControls #vehicleCamera::after{content:attr(data-compact-label);font-size:.72rem;line-height:1.13}
 }
 
 /* Compact touch: keep both playtest-only launchers in one horizontal
@@ -509,15 +511,24 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
 /* District minimap is passive, but must not visually cover the touch
    action area when short landscape leaves little right-column space. */
 @media(max-width:620px) and (orientation:landscape) and (max-height:450px){
+ body.touch #quickControls #vehicleCamera{font-size:0;white-space:nowrap}
+ body.touch #quickControls #vehicleCamera::after{content:attr(data-compact-label);font-size:.74rem;line-height:1.1}
  body.touch #siteMap{right:auto;left:calc(44vw + 14px);width:clamp(44px,calc(44vh - 75px),68px)}
  body.touch:has(#playtestQALaunch:not([hidden])) #siteMap,body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap,body.touch #siteMap{top:calc(50% + 10px)}
 }
 
+/* The walking camera button now occupies the top controls as well.
+   Keep the passive map just left of the touch action grid on broader short
+   landscape screens, rather than squeezing it into the same right column.
+   The hotbar stays at the bottom and the central crosshair remains clear. */
+@media(min-width:621px) and (max-width:900px) and (orientation:landscape) and (max-height:450px){
+ body.touch #siteMap{right:calc(max(14px,env(safe-area-inset-right)) + min(204px,35vw) + 8px);width:clamp(54px,calc(23vh - 10px),78px)}
+}
 /* The crane crosshair follows the projected hook rather than screen center.
    In compact landscape, reserve the low left gap beside the joystick for
    the map only while the crane is occupied, keeping the work area clear. */
 @media(max-width:620px) and (orientation:landscape) and (max-height:450px){
- body.touch:has(#vehicleCamera:not([hidden])):has(#keys[hidden]) #siteMap{
+ body.touch:has(#vehicleCamera[data-vehicle=true]:not([hidden])):has(#keys[hidden]) #siteMap{
   left:calc(max(14px,env(safe-area-inset-left)) + clamp(76px,17vw,106px) + 10px);
   right:auto;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
  }
@@ -546,6 +557,20 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
 @media (max-width:460px) and (orientation:portrait){
  body.touch #hud:has(:is(#customerHud,#driverHud):not([hidden])){
   max-height:calc(50dvh - 28px);
+ }
+}
+/* On very small portrait screens the extra camera button makes the right
+   navigation four rows tall. Size the map to the actual space before the
+   hotbar, including the current (dynamic) action-grid height. */
+@media(max-width:460px) and (orientation:portrait){
+ body.touch #siteMap{
+  --ri-map-top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 9px);
+  top:var(--ri-map-top);
+  max-width:max(40px,calc((100dvh - max(10px,env(safe-area-inset-bottom)) - var(--touch-controls-height,170px) - 10px - 56px - var(--ri-map-top) - 6px)*.88));
+ }
+ body.touch:has(#playtestQALaunch:not([hidden])) #siteMap,body.touch:has(#playtestFPSLaunch:not([hidden])) #siteMap{
+  --ri-map-top:calc(max(12px,env(safe-area-inset-top)) + var(--quick-controls-height,48px) + 42px);
+  top:var(--ri-map-top);
  }
 }
 /* Physical terminal view: reveal the UI only as the player's camera reaches

@@ -2142,7 +2142,9 @@ function vehicleView(){
 function updateCameraButton(){
  const button=q<HTMLButtonElement>('vehicleCamera');
  button.hidden=!running||paused();
- const label=inVehicle()?CAMERA_LABEL[vehicleCameras.mode]:WALK_CAMERA_LABEL[walkCameras.mode];
+ const vehicle=inVehicle();button.dataset.vehicle=String(vehicle);
+ const label=vehicle?CAMERA_LABEL[vehicleCameras.mode]:WALK_CAMERA_LABEL[walkCameras.mode];
+ button.dataset.compactLabel=label==='Ich-Perspektive'?'Ich-Sicht':label==='Von hinten'?'Hinten':label;
  button.textContent='Kamera: '+label;button.setAttribute('aria-label','Kamera: '+label+' · Ansicht wechseln');
 }
 function resetVehicleCamera(){vehicleCameras.reset();walkCameras.reset();utility.setExternalView(false);roadFleet?.setCabView(roadDriving());updateCameraButton();}
@@ -6160,10 +6162,12 @@ function hud(){
  else if(toolInventory.selectedTool==='trap'||trapAimed()&&!held.length&&!mag.length)q('action').textContent=rats.trapPlacement?'Falle aufnehmen':'Falle setzen';
  }
  q('vacuumMaterial').hidden=!touch||!vacuumEquipped()||!!rig||utility.driving||roadDriving()||cart.pushing||buildingBelt||pets.carrying;
- if(vacuumEquipped()&&!rig&&!utility.driving&&!roadDriving()&&!cart.pushing&&!buildingBelt){q('action').textContent=vacuumActive?'Sauger aus':'Sauger an';q('drop').textContent='Material wechseln';q('tool').textContent='Sauger · '+vacuumMaterial(vacuum.mode)+' '+tankCount(vacuum)+'/'+vacuumCapacity(save.vacuum);q('vacuumMaterial').textContent='Material: '+vacuumMaterial(vacuum.mode);}
+ if(vacuumEquipped()&&!rig&&!utility.driving&&!roadDriving()&&!cart.pushing&&!buildingBelt){q('action').textContent=vacuumActive?'Sauger aus':'Sauger an';q('drop').textContent='Material wechseln';q('tool').textContent='Sauger '+tankCount(vacuum)+'/'+vacuumCapacity(save.vacuum);q('vacuumMaterial').textContent=vacuumMaterial(vacuum.mode)+' ↻';q('vacuumMaterial').setAttribute('aria-label','Material wechseln: '+vacuumMaterial(vacuum.mode));}
  if(carriedBag?.sack)q('action').textContent=stationTarget()?'Sack leeren':'Zur Maschine';
  if(touch){
-  q('tool').hidden=q('drop').hidden=pets.carrying;
+  q('tool').hidden=pets.carrying;
+  // One material switch is sufficient; avoid a duplicate button-row on phones.
+  q('drop').hidden=pets.carrying||!q('vacuumMaterial').hidden;
   if(pets.carrying)q('action').textContent=petAimed()?'Abgeben':'Suchen';
   else if(free&&petAimed()&&!held.length&&!mag.length)q('action').textContent='Aufnehmen';
  }

@@ -75,6 +75,22 @@ with sync_playwright() as pw:
         for a in ['#siteMap','#playtestQALaunch','#playtestFPSLaunch']:
             for c in ['#hud','#cross','#quickControls','#toolHotbar','#stick','#commands','#playtestQALaunch','#playtestFPSLaunch']:
                 if a!=c: assert not overlap(outside[a],outside[c]),(w,h,a,c,outside[a],outside[c])
+        if touch:
+            # The new equipped vacuum must not add a duplicate material row
+            # or push the passive minimap under the touch action grid/hotbar.
+            vacuum=p.get_by_role('button',name='Platz 4: Staubsauger-Gun',exact=True)
+            vacuum.tap()
+            p.locator('#vacuumMaterial').wait_for(state='visible')
+            assert not p.locator('#drop').is_visible()
+            p.wait_for_timeout(150)
+            equipped={sel:box(sel) for sel in outside}
+            for a in ['#siteMap','#playtestQALaunch','#playtestFPSLaunch']:
+                for c in ['#hud','#cross','#quickControls','#toolHotbar','#stick','#commands','#playtestQALaunch','#playtestFPSLaunch']:
+                    if a!=c: assert not overlap(equipped[a],equipped[c]),('vacuum',w,h,a,c,equipped[a],equipped[c])
+            assert not overlap(equipped['#commands'],equipped['#toolHotbar'])
+            p.get_by_role('button',name='Platz 4: Staubsauger-Gun, ausgewählt',exact=True).tap()
+            p.locator('#vacuumMaterial').wait_for(state='hidden')
+            assert p.locator('#drop').is_visible()
         p.screenshot(path=f'../ui37-verified-district-{w}.png')
         assert not errors,errors
         p.close()

@@ -95,7 +95,7 @@ with sync_playwright() as pw:
             wait_label(p,'#vehicleCamera','Kamera: '+next_mode)
         push_forward(p,touch)
         click(p,'#action',touch,'KeyE')
-        p.locator('#vehicleCamera').wait_for(state='hidden')
+        wait_label(p,'#vehicleCamera','Kamera: Ich-Perspektive')
         p.locator('#driveRoute').wait_for(state='hidden')
         # Real movement persisted through the actual exit input.
         saved=p.evaluate('(key)=>JSON.parse(localStorage.getItem(key)).shift',KEY)
@@ -116,7 +116,7 @@ with sync_playwright() as pw:
         wait_label(p,'#vehicleCamera','Kamera: Außen')
         dynamic_bounds(p,w,h,'crane exterior')
         click(p,'#action',touch,'KeyE')
-        p.locator('#vehicleCamera').wait_for(state='hidden')
+        wait_label(p,'#vehicleCamera','Kamera: Ich-Perspektive')
         assert not errors,errors
         p.close()
     # A clean normal game must never expose isolated QA controls or start
