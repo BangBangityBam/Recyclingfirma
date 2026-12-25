@@ -48,6 +48,14 @@ with sync_playwright() as pw:
     page.keyboard.press('V')
     expect(page.locator('#vehicleCamera')).to_contain_text('Ich-Perspektive',timeout=120000)
     print('PASS actual on-foot first-person, chase, orbit and return in WebGL',flush=True)
+    # Real built hotbar path (all upgrades enabled in the isolated playtest).
+    page.keyboard.press('4')
+    expect(page.locator('#hint')).to_contain_text('Staubsauger Metall · 0/1000',timeout=120000)
+    for material in ('Karton','Papier','Kunststoff','Metall'):
+        page.keyboard.press('R')
+        expect(page.locator('#hint')).to_contain_text('Staubsauger '+material+' · 0/1000',timeout=120000)
+    page.keyboard.press('4')
+    print('PASS actual WebGL inventory selection and four vacuum material modes',flush=True)
     page.keyboard.press('F4');page.locator('#playtestQA').wait_for(state='visible',timeout=120000)
     option=page.locator('#qaTeleportTarget option').filter(has_text='A1 ·').first
     page.locator('#qaTeleportTarget').select_option(value=option.get_attribute('value'))

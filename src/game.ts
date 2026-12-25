@@ -1188,9 +1188,13 @@ function animateEquipment(dt:number){
  for(const [key,model] of Object.entries(equipmentModels))model.visible=key===item&&level>.025;
  if(!item)return;
  const model=equipmentModels[item],ready=T.MathUtils.smoothstep(level,0,1),lower=1-ready;
- const base=item==='vacuum'?V(.055,.025,-.13):item==='magnet'?V(.08,.025,-.115):item==='tablet'?V(0,-.04,-.10):V(0,-.16,-.18);
+ // Keep long industrial tools at the low-right working position instead
+ // of pointing the rear housing straight into the player's eye. The geometry
+ // and physical grip datums rotate together; interaction rays stay unchanged.
+ const longTool=item==='magnet'||item==='vacuum';
+ const base=item==='vacuum'?V(.18,-.07,-.19):item==='magnet'?V(.19,-.043,-.18):item==='tablet'?V(0,-.04,-.10):V(0,-.16,-.18);
  model.position.copy(base).addScaledVector(V(.27,-.53,.21),lower);
- model.rotation.set((item==='tablet'?.59:item==='trap'?.08:0)+lower*.37,lower*.22,-lower*.27);
+ model.rotation.set((item==='tablet'?.59:item==='trap'?.08:longTool?-.12:0)+lower*.37,(longTool?.24:0)+lower*.22,(longTool?-.04:0)-lower*.27);
  model.updateMatrix();
  const targets=item==='vacuum'?[V(-.093,-.105,-.16),V(.087,-.105,.15)]:item==='magnet'?magnetGripDatums.map(p=>p.clone()):item==='tablet'?[V(-.29,.018,.12),V(.29,.018,.12)]:[V(-.36,.17,.09),V(.36,.17,.09)];
  for(const side of [0,1] as const){
