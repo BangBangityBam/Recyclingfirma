@@ -118,7 +118,7 @@ export class RatSystem {
   const art=new AnimalArt('rat');root.add(art.root);art.pose('idle',0);
   this.scene.add(root);this.rats.push({root,goal:null,carrying:null,path,age:0,from:path,art,animTime:0,frightened:false});
  }
- update(dt:number,loot:Loot[],take:(id:number,x:number,z:number)=>boolean,escape:(id:number)=>void,follow:(id:number,x:number,z:number)=>void,recover:(id:number,x:number,z:number)=>void,note:(text:string)=>void){
+ update(dt:number,loot:Loot[],take:(id:number,x:number,z:number)=>boolean,escape:(id:number)=>void,follow:(id:number,x:number,z:number)=>void,recover:(id:number,x:number,z:number)=>void|boolean,note:(text:string)=>void){
   if(this.gateTime>0){
    this.gateTime=Math.max(0,this.gateTime-dt);
    const elapsed=1.0-this.gateTime;
@@ -159,8 +159,8 @@ export class RatSystem {
     if(this.trapHit(x0,z0,p.x,p.z)){
      this.caught++;this.gateTime=1;this.trapGate.position.y=.35;
      const at=this.placement!;
-     recover(rat.carrying,at.x+.30,at.z-.72);
-     note('Lebendfalle: Ratte gefangen, Schrott gerettet. +$5 Bonus');
+     const first=recover(rat.carrying,at.x+.30,at.z-.72);
+     note(first===false?'Lebendfalle: Schrott erneut gerettet · Wert ×2':'Lebendfalle: Ratte gefangen · Schrottwert ×2 · +$5 Bonus');
      rat.art.dispose();this.scene.remove(rat.root);this.rats=this.rats.filter(k=>k!==rat);
      continue;
     }

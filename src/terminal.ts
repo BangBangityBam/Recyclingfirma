@@ -38,8 +38,9 @@ export function selection(scene:T.Scene,webgl:boolean){
   if(scale!==1)m.matrix.scale(new T.Vector3(scale,scale,scale));
   m.matrixWorldNeedsUpdate=true;
  }
- return (target?:T.Object3D)=>{
-  if(!webgl){scene.userData.focus=target;return;}
+ return (target?:T.Object3D,recovered=false)=>{
+  if(!webgl){scene.userData.focus=target;scene.userData.focusRecovered=recovered;return;}
+  fill.color.setHex(recovered?0x48efad:0xffcf28);rim.color.setHex(recovered?0xb6ffe2:0xffe860);
   count=0;
   target?.updateWorldMatrix(true,true);
   target?.traverseVisible(child=>{

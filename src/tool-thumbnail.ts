@@ -44,6 +44,6 @@ export function toolThumbnail(source:T.Object3D,direction:T.Vector3):string{
  }).join('');
  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'+paths+'</svg>');
 }
-export function toolThumbnails(magnet:T.Object3D,trap:T.Object3D,tablet:T.Object3D):Record<ToolId,string>{
- return {magnet:toolThumbnail(magnet,new T.Vector3(1,.43,-.63)),trap:toolThumbnail(trap,new T.Vector3(1,.82,1.25)),tablet:toolThumbnail(tablet,new T.Vector3(.9,1.7,1.2))};
+export function toolThumbnails(magnet:T.Object3D,trap:T.Object3D,tablet:T.Object3D,vacuum?:T.Object3D):Record<ToolId,string>{
+ return {magnet:toolThumbnail(magnet,new T.Vector3(1,.43,-.63)),trap:toolThumbnail(trap,new T.Vector3(1,.82,1.25)),tablet:toolThumbnail(tablet,new T.Vector3(.9,1.7,1.2)),vacuum:toolThumbnail(vacuum??magnet,new T.Vector3(1,.64,-.7))};
 }

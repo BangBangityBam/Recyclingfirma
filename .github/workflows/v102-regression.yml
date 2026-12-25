@@ -47,6 +47,13 @@ jobs:
           node tests/owner-bugfix-game.test.cjs
           node tests/magnet-occlusion-game.test.cjs
           node tests/equipment-motion-game.test.cjs
+          node tests/rats.test.cjs
+          node tests/game.test.cjs --rat-retrieval
+          node tests/game.test.cjs --two-hand-carry
+          node tests/game.test.cjs --hand-motion
+          node tests/game.test.cjs --walking-cameras
+          node tests/vacuum.test.cjs
+          node tests/game.test.cjs --vacuum
           node tests/workshop-discharge.test.cjs
           node tests/indexed-press.test.cjs
           node tests/dock-press-game.test.cjs

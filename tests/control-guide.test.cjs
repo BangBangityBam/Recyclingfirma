@@ -4,7 +4,7 @@ const {controlGuide}=api.exports;
 for(const mode of ['walk','utility','road']){
  const compact=controlGuide(mode,false),full=controlGuide(mode,true);
  assert(compact.length<full.length);assert.match(compact,/WASD/);assert.match(compact,/E /);assert.match(compact,/P Pause/);
- if(mode!=='walk')assert.match(compact,/V Kamera/);
+ assert.match(compact,/V Kamera/);
 }
 assert(controlGuide('walk',false).length<90);assert(controlGuide('walk',true).includes('1–5 Werkzeug'));
 const html=fs.readFileSync('dist/index.html','utf8'),css=fs.readFileSync('dist/game.css','utf8');

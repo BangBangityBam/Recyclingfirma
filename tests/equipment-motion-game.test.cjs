@@ -13,11 +13,21 @@ const branch=String.raw`
   // Actual frame-clock draw, both palms follow exact anchors on the larger magnet.
   const palm=(s)=>g.gloves[s].getObjectByName('Handfläche mit Handrückenschutz').getWorldPosition(new g.T.Vector3());
   for(let i=0;i<14;i++){r.tick(1);one();assert.deepEqual(visible(),['magnet']);
-   for(const [side,p] of [[0,[-.105,-.022,-.13]],[1,[.085,-.035,.052]]]){
-    const anchor=g.device.localToWorld(new g.T.Vector3(...p));assert(palm(side).distanceTo(anchor)<1e-6,'both palms stay attached during draw');
+   for(const [side,name] of [[0,'Magnet · linker Stützpunkt'],[1,'Magnet · rechter Griffpunkt']]){
+    const anchor=g.device.getObjectByName(name).getWorldPosition(new g.T.Vector3());assert(palm(side).distanceTo(anchor)<1e-6,'both palms stay attached during draw');
    }
   }
   assert.equal(g.equipmentMotion.level,1);assert(g.device.scale.x>1);
+  // The palm datums flank two distinct physical grips, rather than both
+  // gloves being crammed beside the same housing in the ready pose.
+  const left=g.device.getObjectByName('Magnet · linker Stützpunkt'),right=g.device.getObjectByName('Magnet · rechter Griffpunkt');
+  const front=g.device.getObjectByName('Magnet · Vordergriff'),rear=g.device.getObjectByName('Magnet · Hintergriff');
+  assert(front&&rear&&left&&right&&right.position.z-left.position.z>.24);
+  assert(left.position.y<front.position.y-front.scale.y*.5&&Math.abs(left.position.z-front.position.z)<front.scale.z*.5);
+  assert(right.position.x>rear.position.x+rear.scale.x*.5&&Math.abs(right.position.z-rear.position.z)<rear.scale.z*.5);
+  const outwardLeft=new g.T.Vector3(0,1,0).applyQuaternion(g.gloves[0].quaternion);
+  assert(outwardLeft.y<0,'left hand supports the front grip from below');
+  assert(g.device.getObjectByName('Magnet · Hauptgehäuse').scale.z>.35,'industrial tool long enough for two separate hands');
   const original=g.device.position.clone();select('magnet');assert.equal(g.toolInventory.selectedTool,null);r.tick(5);assert(g.device.visible&&g.device.position.y<original.y);r.tick(11);assert.deepEqual(visible(),[]);
   // Switch is a single down/up gesture. The logical input changes at once,
   // but the displayed item changes only at the pocket and never doubles.

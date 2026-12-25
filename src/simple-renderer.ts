@@ -55,7 +55,7 @@ export class SimpleRenderer {
   c.fillStyle=scene.background instanceof T.Color?scene.background.getStyle():'#637677';c.fillRect(0,0,w,h);
   scene.updateMatrixWorld();camera.updateMatrixWorld();
   const zoom=h/(2*Math.tan(T.MathUtils.degToRad(camera.fov*.5)));
-  const gold=new T.Color(0xffcd20);
+  const gold=new T.Color(scene.userData.focusRecovered?0x48efad:0xffcd20);
   type Face={screen?:HTMLCanvasElement,points:T.Vector3[],depth:number,paint:string,pass:number,wire:boolean;noStroke?:boolean};
   const list:Face[]=[];
   const water:Face[]=[];
@@ -173,7 +173,9 @@ export class SimpleRenderer {
     }
     return;
    }
-   const selected=scene.userData.focus&&(obj===scene.userData.focus||obj.parent===scene.userData.focus);
+   let selected=false;
+   const focus=scene.userData.focus;
+   if(focus)for(let parent:T.Object3D|null=obj;parent;parent=parent.parent)if(parent===focus){selected=true;break;}
    // A fixed cylindrical energy tank and its attached front instrument
    // plate share a local painter band; from its front the tank must never
    // overpaint its own physically forward-mounted plate. Rear-facing views
@@ -193,7 +195,7 @@ export class SimpleRenderer {
    }
    const material=(obj.userData.fallbackMaterial??obj.material) as T.MeshLambertMaterial;
    const base=material.color??new T.Color('#91a09f');
-   const playerPart=!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand;
+   const playerPart=!camera.userData.walkExternal&&(!!obj.parent?.userData.hand||!!obj.parent?.parent?.userData.hand||!!obj.parent?.parent?.parent?.userData.hand);
    const pass=playerPart?2:obj.userData.terrain?-1:layer(obj.userData.groundPuddle?.65:obj.userData.floorPaint?(obj.userData.floorPaintPass??.55):obj.userData.shell?0:1);
    const intensity=obj.userData.emissiveFixture?1:illumination;
    // A Canvas painter cannot compare a tall facade's average height with

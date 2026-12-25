@@ -74,7 +74,10 @@ export class Obstacles{
    if(b.visualBody){b.visualBody.position.set(x,p.y+b.walkHeight/2,z);b.visualBody.quaternion.copy(b.body.quaternion);b.visualBody.aabbNeedsUpdate=true;}
   }
  }
- elevatedBodies(){return this.blocks.map(({body,visualBody,owner})=>({body:visualBody??body,owner}));}
+ elevatedBodies(near?:{x:number,z:number,radius:number}){
+  const candidates=near?this.nearby(near.x,near.z,near.radius):this.blocks;
+  return candidates.map(({body,visualBody,owner})=>({body:visualBody??body,owner}));
+ }
  // Oriented rectangle overlap for mobile machine chassis: four separating
  // axes, rather than a point test that allows a carrier to pass through a van.
  allowsFootprint(x:number,z:number,width:number,depth:number,yaw:number,old:Footprint,ignore?:Object3D){

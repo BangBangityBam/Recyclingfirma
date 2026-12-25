@@ -1,6 +1,6 @@
 // A five-slot hotbar contains tools, not scrap. Ownership stays with the existing
 // upgrade/save system; this module only remembers layout and selection.
-export const TOOL_IDS=['magnet','trap','tablet'] as const;
+export const TOOL_IDS=['magnet','trap','tablet','vacuum'] as const;
 export type ToolId=typeof TOOL_IDS[number];
 export type ToolSlot=ToolId|null;
 export type ToolOwnership=Partial<Record<ToolId,boolean|number>>;

@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks');
 const {createHash}=require('node:crypto');
 const code=fs.readFileSync('src/game.ts','utf8');
 const source=(process.argv[2]==='--campaign'?code.replace('const sightX=reveal.active','return;const sightX=reveal.active'):code)+`
-globalThis.inspect = {customerDecor:CUSTOMER_DECOR,plantWarehouse:warehouse,parkPlasticState:parkPlastic,intakeAimed,inHandRange,inHall,orderShipment,parkServiceProps:PARK_WORKSHOP_PROPS,parkRearProps:PARK_REAR_PROPS,parkLeftProps:PARK_LEFT_PROPS,roofSignArt:{plans:PARK_ROOF_SIGNS,bodies:PARK_ROOF_SIGN_BODIES},rackArt:{racks:PARK_STOCK_RACKS,motion:parkStockMotion},labArt:{bench:PARK_RESEARCH_BENCH,pump:PARK_FUEL_PUMP,motion:parkResearchMotion},yardCorners,floorDecor,looseContacts,ROAD_DISPATCH,cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,intakeRow,intakeTarget,roofAutoTarget,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,  fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
+globalThis.inspect = {vacuumDebug:()=>({vacuum,active:vacuumActive,tank:tankCount(vacuum),equipped:vacuumEquipped(),bagModel:suctionArt.root}),customerDecor:CUSTOMER_DECOR,plantWarehouse:warehouse,parkPlasticState:parkPlastic,intakeAimed,inHandRange,inHall,orderShipment,parkServiceProps:PARK_WORKSHOP_PROPS,parkRearProps:PARK_REAR_PROPS,parkLeftProps:PARK_LEFT_PROPS,roofSignArt:{plans:PARK_ROOF_SIGNS,bodies:PARK_ROOF_SIGN_BODIES},rackArt:{racks:PARK_STOCK_RACKS,motion:parkStockMotion},labArt:{bench:PARK_RESEARCH_BENCH,pump:PARK_FUEL_PUMP,motion:parkResearchMotion},yardCorners,floorDecor,looseContacts,ROAD_DISPATCH,cSite,STEEL_BAY,industrialJobs,industrySupply,miniPanel,carPanel,bulkOrder,seedIndustry,orderIndustrialMix,steelCount,productionLayout,depotMachine,depotDock,bulkSite,vanSpace,vehicleClearOfHelper,driveUnload,transportTarget,PARK_PLOTS,PARK_OFFICE,PARK_TERMINALS,PARK_BUILDINGS,PARK_MACHINES,dispatchAimed,parkTest:{empire,roadFleet,roadSpace,roadStrict,serviceZ,parkedFleet,PARK_VEHICLE_PAD,PARK_FLEET_PANEL,roadSelect},openPlan,performancePanel,qa,qaSession:()=>qaSession,atmosphere,hemisphere,sun,pressDelay:()=>autoWait,dayClock:()=>dayClock,setDayClock:t=>{dayClock=t;},stationOptions,terminals,takeInHand,benchRecipe,meshTriangles,touchesTriangles,cannonBoxes,penetration,worldBounds,P, acceptJob,handleCarPress,useResidue,restoreResidue,restoreDepotMetal,carBay:CAR_BAY,carState:()=>[carTime,!!carLoad],phys,obstacles,storageFootprints,compactStorageFootprints,roofFeedArt,roofAutoArt,intakeRow,intakeTarget,roofAutoTarget,cartonAutoArt,collectorArt,yardInside,showJobBoard,orderYard,works,offerings,upgradeRequirements,lineWait,supplyLine,switchLine,beginPress,launchPaper,setTool,T,BulkPile,controls,gripAimed,press,piston,shaft,pressBed,moveJaw,pullLever,animateHandles,clearSurfaces,lines,padStock,pos, camera, renderer, scene, keys, joy, items, save, bulkPile, robots, persist, collector, helper, builtBelts, beltBuffers, runBuiltBelts, storeBuffered, toggleBuiltBelts, planMarkers, mini, remainingFloor, rats, gate, depotGate, industryGate, crane, bulkLoader, bulkReceiver, fiberLine, plasticLine, reveal, depotPress, routeTo, groundTablet, carriedTablet, productionAward, mix:sound,stepSurface,footSound,  fleetDebug:()=>({owner:dockOwner?.id,leaving:dockLeaving,stuck:ownerStuck}),liveStock,depotPanel,depotControl,utilityAimed,vehicleCameras,walkCameras,walkAvatar,walkCameraClear,vehicleView,cameraClear,viewmodel,look,yardBay,pressBay,depotJaw,carRam,emit,craneCam,showHopper,fitObstacles,pressBack,METAL_OUTLET_Z,loadSorter,loadUtility,gloves,gloveFingers,armSleeves,handActions,hud,aimHand,handFocus,handMode,aimTerminal,toolInventory,selectToolSlot,trapFloor,trapAimed,tracked:()=>trackedAchievement,tabletEquipped:()=>tabletHeld,
   pileProfile:(webgl)=>{
    const testScene=new T.Scene(), pile=new BulkPile(testScene,types.slice(0,6),webgl);
    pile.addMixed(4000);const before=pile.encoded;
@@ -1433,11 +1433,68 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   console.log('PASS: 600 parts through real press cycles; indexed stock '+g.items.length+', live stock '+g.liveStock()+', earnings exact');
   return;
  }
+ if(process.argv[2]==='--walking-cameras'){
+  releaseAudio();releaseLateSound();
+  const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();run.tick(2);
+  const button=run.byId('vehicleCamera'),cross=run.byId('cross');
+  assert(!button.hidden&&button.textContent.includes('Ich-Perspektive'));
+  assert.equal(g.walkCameras.mode,'first');assert.equal(g.vehicleView(),g.camera);assert(!g.walkAvatar.root.visible);
+  g.pos.set(0,0,2);g.aim(0,-.12);run.tick(3);
+  const aim=g.camera.getWorldDirection(new g.T.Vector3()),yaw=g.cameraYaw();
+  const slot=g.toolInventory.slots.indexOf('magnet')+1;run.key('Digit'+slot);run.tick(17);
+  const device=g.viewmodel.getObjectByName('Handmagnet');assert(device.visible&&g.state().tool);
+  const original=device.getWorldPosition(new g.T.Vector3()),hand=g.gloves[0].getWorldPosition(new g.T.Vector3());
+  run.key('KeyV');run.tick(2);
+  assert.equal(g.walkCameras.mode,'chase');assert.equal(g.vehicleView(),g.walkCameras.camera);
+  assert(g.walkAvatar.root.visible&&g.viewmodel.visible&&device.visible);
+  assert(device.getWorldPosition(new g.T.Vector3()).distanceTo(original)<.015);
+  assert(g.gloves[0].getWorldPosition(new g.T.Vector3()).distanceTo(hand)<.015);
+  assert(g.camera.getWorldDirection(new g.T.Vector3()).distanceTo(aim)<1e-6&&g.cameraYaw()===yaw);
+  assert(!cross.hidden&&Number.isFinite(parseFloat(cross.style.left)));
+  const beforeWalk=g.pos.clone(),chase=g.vehicleView().position.clone();
+  g.keys.add('KeyW');run.tick(20);g.keys.clear();assert(g.pos.distanceTo(beforeWalk)>.2);
+  assert(g.vehicleView().position.distanceTo(chase)>.2,'chase follows actual worker');
+  g.look(40,12);run.tick(2);assert.notEqual(g.cameraYaw(),yaw,'chase keeps ordinary mouse aiming');
+  button.onclick();run.tick(2);assert.equal(g.walkCameras.mode,'orbit');
+  const bodyYaw=g.cameraYaw(),bodyAim=g.camera.getWorldDirection(new g.T.Vector3()),before=g.vehicleView().position.clone();
+  assert(cross.hidden);g.look(240,45);run.tick(2);assert(g.vehicleView().position.distanceTo(before)>.25);
+  assert.equal(g.cameraYaw(),bodyYaw);assert(g.camera.getWorldDirection(new g.T.Vector3()).distanceTo(bodyAim)<1e-6);
+  const target=g.pos.clone().add(new g.T.Vector3(0,1.18,0)),d=g.vehicleView().position.distanceTo(target);
+  run.byId('view').fire('wheel',{deltaY:300});run.tick(2);assert(g.vehicleView().position.distanceTo(target)>d);
+  const active=g.state().active,mag=g.state().mag.length;
+  for(const click of [0,2])run.byId('view').onpointerdown({pointerType:'mouse',button:click,pointerId:1,clientX:30,clientY:30,preventDefault(){}});
+  assert(g.state().active===active&&g.state().mag.length===mag,'orbit clicks cannot toggle/release the collector');
+  assert(g.walkAvatar.root.visible&&device.visible);
+  // From the front, the actual held collector is framed, and the body
+  // sleeves join the same animated glove rig instead of a floating prop.
+  g.walkCameras.look(600,0,.005);run.tick(2);const orbit=g.vehicleView();
+  const toolScreen=device.getWorldPosition(new g.T.Vector3()).project(orbit);
+  assert(Math.abs(toolScreen.x)<1&&Math.abs(toolScreen.y)<1&&Math.abs(toolScreen.z)<1);
+  const sleeves=g.walkAvatar.root.children.filter(o=>o.name==='Spieler · Oberärmel');
+  for(const [i,arm] of sleeves.entries()){
+   const end=arm.localToWorld(new g.T.Vector3(0,.5,0)),cuff=g.gloves[i].localToWorld(new g.T.Vector3(0,-.065,.37));
+   assert(end.distanceTo(cuff)<.04,'external work-jacket sleeve meets the real glove');
+  }
+  button.onclick();run.tick(3);assert.equal(g.walkCameras.mode,'first');assert.equal(g.vehicleView(),g.camera);assert(!g.walkAvatar.root.visible&&!cross.hidden&&device.visible);
+  // Camera switches never affect the actor's physical collision pose.
+  const p=new g.T.Vector3(9,1,1),outside=new g.T.Vector3(14,3,1),safe=g.walkCameraClear(p,outside);
+  assert(safe.x<10.35&&safe.x>9,'walking external camera clips before the hall barrier');
+  const machineNear=new g.T.Vector3(0,1.5,-4),machineFar=new g.T.Vector3(0,1.5,-8);
+  const machineSafe=g.walkCameraClear(machineNear,machineFar);
+  assert(machineSafe.z>-6.2,'walking external camera clips before real press envelope');
+  const mobile=await boot(new Map(),()=>.43,'?playtest=1&touch=1'),m=mobile.runtime;
+  mobile.byId('vehicleCamera').onclick();mobile.tick(2);assert.equal(m.walkCameras.mode,'chase');
+  mobile.byId('vehicleCamera').onclick();mobile.tick(2);const mp=m.vehicleView().position.clone(),myaw=m.cameraYaw();m.look(100,80);mobile.tick(2);
+  assert.equal(m.walkCameras.mode,'orbit');assert(m.vehicleView().position.distanceTo(mp)>.2&&m.cameraYaw()===myaw);assert.equal(mobile.lockCalls.length,0);
+  mobile.byId('vehicleCamera').onclick();mobile.tick(3);assert.equal(m.walkCameras.mode,'first');
+  console.log('PASS: walking first-person, camera button/chase follow and unchanged aim, independent orbit look/zoom/click safety, actual equipped tool and visible worker, wall clip, mobile cycle');
+  return;
+ }
  if(process.argv[2]==='--vehicle-cameras'){
   releaseAudio();releaseLateSound();
   const run=await boot(new Map(),()=>.43,'?playtest=1',true),g=run.runtime;run.flushLock();
   run.tick(4);const button=run.byId('vehicleCamera'),v=g.utility;
-  assert(button.hidden,'camera control hidden on foot');
+  assert(!button.hidden,'camera control available on foot');
   v.model.position.set(14.5,0,6.85);v.model.rotation.y=-Math.PI/2;v.sync();
   g.pos.set(14.5,0,8.75);run.face(14.5,.96,6.85);run.byId('action').onclick();run.tick(3);
   assert(v.driving&&!button.hidden);assert.equal(g.vehicleCameras.mode,'cab');
@@ -1459,12 +1516,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert(v.driving,'orbit pointer press cannot eject');
   run.tick(50);button.onclick();run.tick(2);assert.equal(g.vehicleCameras.mode,'cab');
   assert(v.vanCab.visible&&!g.viewmodel.visible&&v.model.getObjectByName('Fahrer · Lenkradgriffe').visible);run.byId('action').onclick();run.tick(3);
-  assert(!v.driving&&button.hidden&&g.viewmodel.visible&&!run.byId('cross').hidden);
+  assert(!v.driving&&!button.hidden&&g.viewmodel.visible&&!run.byId('cross').hidden);
   assert(v.setPickup(true));g.pos.set(v.model.position.x,0,v.model.position.z+1.6);run.face(v.model.position.x,.96,v.model.position.z);
   run.byId('action').onclick();assert(v.driving&&v.isPickup);
   run.key('KeyV');run.tick(2);assert(v.parkedPickup.visible&&!v.pickupHood.visible);
   run.key('KeyV');run.tick(2);assert.equal(g.vehicleCameras.mode,'orbit');
-  run.byId('action').onclick();run.tick(4);assert(!v.driving&&button.hidden&&v.parkedPickup.visible);
+  run.byId('action').onclick();run.tick(4);assert(!v.driving&&!button.hidden&&v.parkedPickup.visible);
   // Real crane controls and projection in all three modes.
   const c=g.crane;g.pos.set(c.panel.x,0,c.panel.z+1.88);run.face(c.panel.x,c.panel.y,c.panel.z);run.byId('action').onclick();run.tick(4);
   assert(c.working&&!button.hidden);
@@ -1475,12 +1532,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   }
   const target=new g.T.Vector3(9,1,1),outside=new g.T.Vector3(14,3,1),safe=g.cameraClear(target,outside);
   assert(safe.x<10.35&&safe.x>9,'external camera clips before hall wall');
-  run.byId('action').onclick();run.tick(4);assert(!c.working&&button.hidden&&g.viewmodel.visible);
+  run.byId('action').onclick();run.tick(4);assert(!c.working&&!button.hidden&&g.viewmodel.visible);
   const claw=g.bulkLoader;g.pos.set(claw.panel.x,0,claw.panel.z+1.88);run.face(claw.panel.x,claw.panel.y,claw.panel.z);
   run.byId('action').onclick();run.tick(3);assert(!button.hidden);button.onclick();run.tick(3);
   assert.equal(g.vehicleCameras.mode,'chase');assert.equal(g.vehicleView(),g.vehicleCameras.camera);
   button.onclick();run.tick(3);assert.equal(g.vehicleCameras.mode,'orbit');
-  run.byId('action').onclick();run.tick(4);assert(button.hidden&&g.viewmodel.visible);
+  run.byId('action').onclick();run.tick(4);assert(!button.hidden&&g.viewmodel.visible);
   // Touch button and swipe: no pointer lock and no accidental interaction.
   const mobile=await boot(new Map(),()=>.43,'?playtest=1&touch=1'),m=mobile.runtime;
   m.utility.model.position.set(18,0,7.5);m.utility.sync();
@@ -1932,7 +1989,63 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   m.run.byId('rightHand').onclick();assert.equal(m.a.mode,'loose');
   m.run.tick(5);assert.equal(m.g.handActions[1]?.kind,'put');
   assert.equal(m.g.state().held.length,0);
-  console.log('PASS: exact mouse pickup, independent two-arm reach and return, immediate per-hand drop and station deposit, legacy lever reach, mobile rapid interruption with no duplicate');
+  // A browser emits pointerdown only for the FIRST pressed mouse button.
+  // The second button fires pointermove, and only emits a compatibility
+  // mousedown if pointerdown wasn't cancelled. Test both possible sequences.
+  const c=await prepare(''),v=c.run.byId('view'),world=c.g;
+  const down=(side,buttons,first)=>{
+   const event={button:side*2,buttons,pointerType:'mouse',pointerId:1,clientX:30,clientY:40};
+   if(first)v.fire('pointerdown',event);
+   v.fire('mousedown',event);
+  };
+  const up=(side,buttons,last)=>{
+   const event={button:side*2,buttons,pointerType:'mouse',pointerId:1};
+   v.fire('mouseup',event);if(last)v.fire('pointerup',event);
+  };
+  const lone=(side)=>{down(side,side===0?1:2,true);up(side,0,true);};
+  const grab=(item,side)=>{c.run.face(item.mesh.position.x,item.mesh.position.y,item.mesh.position.z);assert.equal(world.aimHand()?.scrap,item);lone(side);};
+  const unloadChord=first=>{down(first,first===0?1:2,true);down(1-first,3,false);up(first,first===0?2:1,false);up(1-first,0,true);};
+  grab(c.a,0);grab(c.b,1);assert.equal(world.state().held.length,2);
+  world.aim(0,-.72);c.run.tick(2);unloadChord(0);
+  assert.equal(world.state().held.length,0,'left then right chord must release both hands');
+  assert.equal(c.a.mode,'loose');assert.equal(c.b.mode,'loose');
+  c.run.tick(4);assert(world.handActions.every(a=>a?.kind==='put'));
+  // Remove the dropped props from the way and repeat the real button sequence
+  // in reversed order. The second press must not depend on click timing or on
+  // which mouse button first established the pointer.
+  for(const item of [c.a,c.b]){item.gone=true;item.mesh.visible=false;world.phys.removeBody(item.body);}
+  const d=world.spawn(1,-20,2.5,.15),e=world.spawn(1,-19.4,2.5,.15);c.run.tick(12);
+  grab(d,0);grab(e,1);
+  world.aim(0,-.72);c.run.tick(2);unloadChord(1,true);
+  assert.equal(world.state().held.length,0,'right then left chord must release both hands');
+  assert.equal(d.mode,'loose');assert.equal(e.mode,'loose');
+  for(const item of [d,e]){item.gone=true;item.mesh.visible=false;world.phys.removeBody(item.body);}
+  // Both buttons can already be in the first mouse report; no additional
+  // button transition is then required to unload both hands.
+  const togetherA=world.spawn(1,-20,2.5,.15),togetherB=world.spawn(1,-19.4,2.5,.15);c.run.tick(12);
+  grab(togetherA,0);grab(togetherB,1);
+  world.aim(0,-.72);c.run.tick(2);down(0,3,true);up(0,2,false);up(1,0,true);
+  assert.equal(world.state().held.length,0,'initial report containing both buttons must unload both hands');
+  for(const item of [togetherA,togetherB]){assert.equal(item.mode,'loose');item.gone=true;item.mesh.visible=false;world.phys.removeBody(item.body);}
+  // Two hands can also share one physical item. The second button must not
+  // become a pickup or new action after that item was already placed.
+  const heavy=world.spawn(2,-20,2.5,.15),spare=world.spawn(1,-19.4,2.5,.15);c.run.tick(12);
+  grab(heavy,1);assert.equal(world.state().held.length,1);
+  c.run.face(spare.mesh.position.x,spare.mesh.position.y,spare.mesh.position.z);
+  assert.equal(world.aimHand()?.scrap,spare);
+  unloadChord(1);
+  assert.equal(heavy.mode,'loose');assert.equal(spare.mode,'loose');
+  assert.equal(world.state().held.length,0,'shared object must be released once with no accidental reacquisition');
+  // With one press slot remaining, the second click cannot bypass capacity.
+  for(const item of [heavy,spare]){item.gone=true;item.mesh.visible=false;world.phys.removeBody(item.body);}
+  const f=world.spawn(1,-20,2.5,.15),h=world.spawn(1,-19.4,2.5,.15);c.run.tick(12);
+  grab(f,0);grab(h,1);
+  for(let i=0;i<3;i++)assert(world.deposit(world.spawn(1,0,-4,1)));
+  assert.equal(world.state().volume,3);
+  world.pos.set(0,0,-3.75);c.run.face(0,.9,-6.2);unloadChord(0);
+  assert.equal(world.state().volume,4);assert.equal(f.mode,'inbin');assert.equal(h.mode,'hand');
+  assert.deepEqual(Array.from(world.state().held),[h]);
+  console.log('PASS: exact mouse pickup, independent hand animation and drops, both real mouse-chord orders, no duplicate shared-item pickup, station capacity respected, mobile per-hand control');
   return;
  }
  if(process.argv[2]==='--round-machine-motion'){
@@ -2466,12 +2579,75 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   const lightSaved=await boot(storage,()=>.43,'');assert.equal(lightSaved.runtime.save.hallLights,2);
   console.log('PASS: actual C inventory/Craft menu, physical 3-metal trap recipe and partial reload, legacy owners, mobile navigation, contextual options and real lighting purchase/restore');return;
  }
+
+ if(process.argv[2]==='--vacuum'){
+  releaseAudio();releaseLateSound();
+  const base={cash:1000,magnet:3,vacuum:1,shift:{v:1,items:[['loose',0,-2,.4,0],['loose',5,-1.75,.34,0],['loose',2,-2.35,.38,0]],player:[-2,3,0],cart:[-4.8,4.8,0],utility:[15,5,0],cartTour:false,vacuum:{mode:0,counts:[249,0,0,0,0,0,0,0]}}};
+  const key='recyclinghalle-01',storage=new Map([[key,JSON.stringify(base)]]);
+  const run=await boot(storage,()=>.43,'',true),g=run.runtime;
+  assert(g.save.vacuum===1&&g.save.magnet===3);
+  const slot='Digit'+(g.toolInventory.slots.indexOf('vacuum')+1);
+  const metal=g.items.find(s=>s.kind===0&&!s.gone),carton=g.items.find(s=>s.kind===5&&!s.gone),rare=g.items.find(s=>s.kind===2&&!s.gone);rare.rare=1;
+  const cash=g.save.cash;
+  run.key(slot);assert(g.vacuumDebug().equipped);run.face(metal.body.position.x,metal.body.position.y,metal.body.position.z);run.key('KeyE');run.tick(18);
+  const sack=g.items.find(s=>s.kind===14&&!s.gone);
+  assert(sack,'full tank should spawn physical sack '+JSON.stringify(g.vacuumDebug().vacuum));assert.equal(sack.sack[0],250);
+  assert(metal.gone&&!carton.gone&&!rare.gone);assert.equal(g.save.cash,cash);assert.equal(g.vacuumDebug().tank,0);
+  run.key('KeyR');assert.equal(g.vacuumDebug().vacuum.mode,1);run.face(carton.body.position.x,carton.body.position.y,carton.body.position.z);run.tick(20);assert(carton.gone);assert.equal(g.vacuumDebug().tank,1);
+  run.key(slot);assert(!g.vacuumDebug().equipped);
+  const pt=sack.body.position;g.pos.set(pt.x,0,pt.z+1.4);run.face(pt.x,pt.y,pt.z);
+  run.byId('leftHand').onclick();assert(g.state().held.includes(sack),'two-hand sack pickup');assert.equal(sack.volume,2);
+  g.pos.set(0,0,-3.7);run.face(0,1,-6.2);run.key('KeyE');assert.equal(g.state().load.length,4);assert.equal(g.state().volume,4);assert.equal(sack.sack[0],246);assert(g.state().held.includes(sack));assert.equal(g.save.cash,cash);
+  run.key('KeyE');assert.equal(sack.sack[0],246,'full station cannot remove additional contents');
+  // Operate the real press lever with the sack still held, then refill it.
+  run.tick(20);
+  const arm=g.controls[0].getObjectByName('Schalthebel');const lever=arm.localToWorld(new g.T.Vector3(0,.49,0));
+  let aimedLever=false;
+  for(const [dx,dz] of [[0,1.4],[1.4,0],[-1.4,0],[.85,1.35],[-.85,1.35]]){g.pos.set(lever.x+dx,0,lever.z+dz);run.face(lever.x,lever.y,lever.z);if(g.gripAimed()===g.controls[0]){aimedLever=true;break;}}
+  assert(aimedLever,'real press lever must be accessible');run.key('KeyE');assert(g.state().cycle>0);assert(g.state().held.includes(sack)&&sack.sack[0]===246);
+  run.tick(140);assert.equal(g.state().load.length,0);assert(g.save.cash>cash);const afterPress=g.save.cash;
+  g.pos.set(0,0,-3.7);run.face(0,1,-6.2);run.key('KeyE');assert.equal(g.state().volume,4);assert.equal(sack.sack[0],242);assert.equal(g.save.cash,afterPress);
+  g.persist();const restarted=await boot(storage,()=>.43,'',true),n=restarted.runtime;
+  const restored=n.state().held.find(s=>s.kind===14);assert(restored);assert.equal(restored.sack[0],242);assert.equal(n.state().volume,4);assert.equal(n.vacuumDebug().vacuum.counts[5],1);assert.equal(n.save.cash,afterPress);
+  // A near-empty legitimate saved sack vanishes only when the last piece is accepted.
+  const save=JSON.parse(storage.get(key));save.shift.items=save.shift.items.filter(x=>x[0]!=='press');const bagRow=save.shift.items.findIndex(x=>x[1]===14);save.shift.sackRows=[[bagRow,[2,0,0,0,0,0,0,0]]];
+  storage.set(key,JSON.stringify(save));const final=await boot(storage,()=>.43,'',true),f=final.runtime;const last=f.state().held.find(s=>s.kind===14);assert(last);
+  f.pos.set(0,0,-3.7);final.face(0,1,-6.2);final.key('KeyE');assert(last.gone&&!f.state().held.includes(last));assert.equal(f.state().load.length,2);
+  f.persist();assert(!JSON.parse(storage.get(key)).shift.items.some(r=>r[1]===14));
+
+  const tierSave=JSON.parse(JSON.stringify(base));tierSave.shift.items=[];tierSave.shift.vacuum={mode:0,counts:[123,0,0,0,0,0,0,0]};
+  const tierStorage=new Map([[key,JSON.stringify(tierSave)]]),upgrade=await boot(tierStorage,()=>.43,'?touch=1'),ug=upgrade.runtime;
+  ug.save.magnet=2;assert(ug.upgradeRequirements('vacuum').length);ug.save.magnet=3;
+  const terminal=ug.terminals.find(t=>t.name==='Werkzeuge');assert(terminal);
+  const direction=new ug.T.Vector3(0,0,1).applyQuaternion(terminal.face.getWorldQuaternion(new ug.T.Quaternion()));
+  ug.pos.copy(terminal.center).addScaledVector(direction,1.55);ug.pos.y=0;ug.camera.position.copy(ug.pos).add(new ug.T.Vector3(0,1.66,0));ug.camera.lookAt(terminal.center);ug.camera.updateMatrixWorld();
+  assert(ug.aimTerminal()===terminal);upgrade.key('KeyU');assert(upgrade.byId('shop').open);
+  const button=upgrade.byId('upgrades').children.find(b=>!b.hidden&&b.children[0].textContent.includes('Staubsauger'));assert(button&&!button.disabled);button.onclick();
+  assert.equal(ug.save.vacuum,2);assert.equal(ug.vacuumDebug().tank,123);upgrade.byId('close').onclick();
+  upgrade.key('Digit'+(ug.toolInventory.slots.indexOf('vacuum')+1));ug.hud();assert(!upgrade.byId('vacuumMaterial').hidden);
+  upgrade.byId('vacuumMaterial').onclick();assert.equal(ug.vacuumDebug().vacuum.mode,1);assert.equal(ug.vacuumDebug().vacuum.counts[0],123);
+  ug.persist();const tierReload=await boot(tierStorage,()=>.43,'?touch=1');assert.equal(tierReload.runtime.save.vacuum,2);assert.equal(tierReload.runtime.vacuumDebug().vacuum.counts[0],123);
+  // Actual matching machine limits for all other selectable material kinds.
+  const aimMachine=(r,p,target)=>{const gg=r.runtime;for(const [dx,dz] of [[0,2.1],[0,-2.1],[2.1,0],[-2.1,0],[1.4,1.4],[-1.4,1.4]]){gg.pos.set(p.x+dx,0,p.z+dz);r.face(p.x,p.y,p.z);if(gg.handFocus().station===target&&!gg.gripAimed())return true;}return false;};
+  for(const [kind,station] of [[5,'paper'],[7,'fiber'],[6,'plastic']]){
+   const counts=[0,0,0,0,0,0,0,0];counts[kind]=5;
+   const data={...base,shift:{...base.shift,items:[['hand',14,-2,1,3,0]],sackRows:[[0,counts]],vacuum:{mode:0,counts:[0,0,0,0,0,0,0,0]}}};
+   const store=new Map([['recyclinghalle-playtest-01',JSON.stringify(data)]]),r=await boot(store,()=>.43,'?playtest=1',true),x=r.runtime,bag=x.state().held[0];assert(bag?.sack);
+   x.pos.set(0,0,-3.7);r.face(0,1,-6.2);r.key('KeyE');assert.equal(bag.sack[kind],5,'wrong material rejected');
+   const line=station==='paper'?x.paperLine:station==='fiber'?x.fiberLine:x.plasticLine;
+   assert(aimMachine(r,line.point,station),station+' station aim');r.key('KeyE');
+   const queued=station==='paper'?line.load:line.queue;assert.equal(queued.length,line.capacity);assert.equal(queued.every(s=>s.kind===kind),true);
+   assert.equal(bag.sack[kind],5-line.capacity);assert(x.state().held.includes(bag));
+  }
+  console.log('PASS vacuum actual inventory/key/touch, exact full physical sack, protected rare loot, two-hand pickup, capacity-bound unload, compatible/rejected four materials, real lever cycle while bag held, tier purchase/partial tank and held-bag reload, empty sack removed');
+  return;
+ }
  if(process.argv[2]==='--v100-tools'){
   releaseAudio();releaseLateSound();
   const storage=new Map();
   const run=await boot(storage,()=>.43,'?playtest=1'),g=run.runtime;
   run.tick(2);
-  const initial=Array.from(g.toolInventory.slots);assert.equal(initial.filter(Boolean).length,3);
+  const initial=Array.from(g.toolInventory.slots);assert.equal(initial.filter(Boolean).length,4);
   run.key('KeyI');assert(run.byId('inventoryDialog').open);
   const edit=run.byId('inventoryDialog').querySelectorAll('.ti-edit-slot');assert.equal(edit.length,5);
   const portraits=edit.map((button,i)=>({item:initial[i],image:button.querySelector('.ti-portrait')}));
@@ -2518,12 +2694,12 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
  }
  if(process.argv[2]==='--rat-retrieval'){
   releaseAudio();releaseLateSound();
-  const run=await boot(new Map(),()=>.43,''),g=run.runtime;
+  const storage=new Map(),run=await boot(storage,()=>.43,''),g=run.runtime;
   run.tick(30);
   assert(g.bulkPile.restore(g.bulkPile.encoded.split('|').map(()=> '').join('|')));
   // Disable existing loose items so the rat has exactly one intended pickup.
   for(const item of g.items)if(item.mode==='loose')item.gone=true;
-  const stolen=g.spawn(1,-6.2,7.1,.15);
+  const stolen=g.spawn(1,-6.2,7.1,.15),baseValue=stolen.value;
   const cash=g.save.cash;g.rats.setTrap(false);g.rats.timer=0;g.rats.next=0;
   for(let t=0;t<240&&stolen.mode!=='rat';t++)run.tick(1);
   assert.equal(stolen.mode,'rat');assert(!stolen.body.world);
@@ -2531,9 +2707,9 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   run.tick(6);
   g.pos.set(stolen.mesh.position.x,0,stolen.mesh.position.z+1.4);
   run.face(stolen.mesh.position.x,stolen.mesh.position.y,stolen.mesh.position.z);
-  g.camera.lookAt(stolen.mesh.position);g.camera.updateMatrixWorld();g.hud();assert.match(run.byId('focusLabel').textContent,/Ratte/);
+  g.camera.lookAt(stolen.mesh.position);g.camera.updateMatrixWorld();g.hud();assert.match(run.byId('focusLabel').textContent,/Ratte.*×2/);
   run.byId('view').onpointerdown({pointerType:'mouse',button:2,preventDefault(){}});
-  assert.equal(stolen.mode,'hand');assert.equal(stolen.hand,1);
+  assert.equal(stolen.mode,'hand');assert.equal(stolen.hand,1);assert.equal(stolen.ratRecovered,true);assert.equal(stolen.value,baseValue*2);
   assert(stolen.body.world);assert(g.state().held.includes(stolen));
   assert.equal(rat.frightened,true);assert.equal(g.rats.carriedLoot().length,0);
   const decoy=g.spawn(0,rat.root.position.x,rat.root.position.z,.15);
@@ -2542,7 +2718,44 @@ function key(code){events.get('keydown')({code,repeat:false,preventDefault(){}})
   assert.equal(g.save.cash,cash);assert.equal(g.rats.steals,0);assert.equal(g.rats.caught,0);
   run.byId('view').onpointerdown({pointerType:'mouse',button:2,preventDefault(){}});
   assert.equal(stolen.mode,'loose');assert(stolen.body.world);
-  console.log('PASS: aimed rat cargo right-hand pickup, body restored, fright and no repeat reward, drop');
+  // The same recovered physical part can be stolen again. The trap still
+  // rescues it, but cannot repeatedly earn a capture bonus or multiply value.
+  decoy.gone=true;
+  g.rats.setTrap(true);g.rats.timer=0;g.rats.next=0;
+  stolen.body.position.set(-6.2,.15,7.1);stolen.body.velocity.setZero();stolen.body.angularVelocity.setZero();stolen.body.aabbNeedsUpdate=true;stolen.body.wakeUp();
+  for(let t=0;t<420&&g.rats.caught===0;t++)run.tick(1);
+  assert.equal(g.rats.caught,1);assert.equal(stolen.mode,'loose');assert.equal(stolen.value,baseValue*2);assert.equal(g.save.cash,cash);
+  // Aim at previously rescued cargo and then save it as loose stock.
+  for(let t=0;t<30;t++)run.tick(1);
+  g.pos.set(stolen.mesh.position.x,0,stolen.mesh.position.z+1.35);
+  run.face(stolen.mesh.position.x,stolen.mesh.position.y,stolen.mesh.position.z);
+  g.camera.lookAt(stolen.mesh.position);g.camera.updateMatrixWorld();g.hud();
+  assert.match(run.byId('focusLabel').textContent,/Gerettet ×2/);
+  g.persist();
+  const loaded=await boot(storage,()=>.43,''),r=loaded.runtime;
+  const recovered=r.items.find(s=>s.ratRecovered&&!s.gone);
+  assert(recovered);assert.equal(recovered.value,baseValue*2);
+  assert.equal(r.items.filter(s=>!s.gone&&s.ratRecovered).length,1);
+  // A recovered part must retain its bonus when dropped onto the physical
+  // pile; the ordinary compressed pile representation cannot store flags.
+  r.rats.timer=1000;
+  recovered.body.position.set(-20,.25,6);recovered.body.velocity.setZero();recovered.body.angularVelocity.setZero();recovered.body.aabbNeedsUpdate=true;recovered.body.wakeUp();recovered.roof=true;
+  const ordinary=r.spawn(1,-21,6,.25);ordinary.roof=true;ordinary.body.velocity.setZero();ordinary.body.angularVelocity.setZero();
+  for(let t=0;t<150&&!ordinary.gone;t++)loaded.tick(1);
+  assert(ordinary.gone,'ordinary roof steel compacts normally');
+  assert(!recovered.gone&&recovered.ratRecovered&&recovered.value===baseValue*2,'marked loot must never be compacted into an unmarked pile item');
+  // Press the restored part normally, consuming it for its enhanced price.
+  const revenue=r.save.manualRevenue,sold=r.save.sold;
+  assert(r.deposit(recovered,true));loaded.tick(24);r.beginPress(true);
+  for(let t=0;t<180&&!recovered.gone;t++)loaded.tick(1);
+  assert(recovered.gone);assert.equal(r.save.manualRevenue-revenue,baseValue*2);assert.equal(r.save.sold-sold,1);
+  // New trap catches still pay $5, and award ×2 on sale rather than on capture.
+  const fresh=r.spawn(0,-6.2,7.1,.15),freshValue=fresh.value,trapBefore=r.save.cash;
+  for(const item of r.items)if(item!==fresh&&item.mode==='loose')item.gone=true;
+  r.rats.setTrap(true);r.rats.timer=0;r.rats.next=0;
+  for(let t=0;t<420&&r.rats.caught===0;t++)loaded.tick(1);
+  assert.equal(r.rats.caught,1);assert.equal(fresh.ratRecovered,true);assert.equal(fresh.value,freshValue*2);assert.equal(r.save.cash-trapBefore,5);
+  console.log('PASS: actual aimed rat cargo pickup, ×2 value, re-steal trap without repeated bonus, aimed rescued cargo label, persisted value and exact sale, first trap capture earns $5 and doubled value');
   return;
  }
  if(campaign){releaseAudio();releaseLateSound();return require(process.argv.includes('--walk')?'./walk.cjs':'./campaign.cjs')(boot);}

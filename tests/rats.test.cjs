@@ -2,13 +2,13 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const esbuild=require('esbuild');
 const bundled=esbuild.buildSync({
- stdin:{contents:"export {RatSystem} from './src/rats'; export {Scene} from 'three';",resolveDir:path.resolve(__dirname,'..'),loader:'ts'},
+ stdin:{contents:"export {RatSystem} from './src/rats'; export {shiftFrom} from './src/shift-store'; export {selection} from './src/terminal'; export {Scene, Mesh, Group, BoxGeometry, MeshLambertMaterial} from 'three';",resolveDir:path.resolve(__dirname,'..'),loader:'ts'},
  bundle:true,write:false,format:'cjs',platform:'node',
  nodePaths:require.resolve.paths('three')
 }).outputFiles[0].text;
 const mod={exports:{}};
 new Function('module','exports',bundled)(mod,mod.exports);
-const {RatSystem,Scene}=mod.exports;
+const {RatSystem,Scene,shiftFrom,selection,Mesh,Group,BoxGeometry,MeshLambertMaterial}=mod.exports;
 const tick=1/60;
 function fixture(path=0){
  const scene=new Scene(),rats=new RatSystem(scene),events={taken:[],escaped:[],follow:[],recovered:[],notes:[]};
@@ -95,5 +95,21 @@ function waitForCarry(f){
  assert.equal(f.events.escaped.length,0);
  f.rats.setTrap(false);
  assert.equal(f.rats.trapPlacement,null);
+}
+{
+ const pose=[0,0,0],shift={v:1,items:[['invalid',1,0,0,0],['loose',5,0,0,0],['hand',1,0,0,0,1],['loose',0,0,0,0]],player:pose,utility:pose,cart:pose};
+ assert.deepEqual(shiftFrom(shift).ratRecoveryRows,[]);
+ assert.deepEqual(shiftFrom({...shift,ratRecoveryRows:[0,1,2,2,10,2.5]}).ratRecoveryRows,[1]);
+ // Same reusable outline pool changes from normal gold to recovered mint.
+ const scene=new Scene(),piece=new Group();
+ piece.add(new Mesh(new BoxGeometry(1,1,1),new MeshLambertMaterial()));
+ const paint=selection(scene,true);paint(piece);
+ assert.equal(scene.children.length,2);assert.equal(scene.children[0].material.color.getHex(),0xffcf28);
+ paint(piece,true);
+ assert.equal(scene.children.length,2);assert.equal(scene.children[0].material.color.getHex(),0x48efad);
+ assert.equal(scene.children[1].material.color.getHex(),0xb6ffe2);
+ paint();assert(scene.children.every(o=>!o.visible));
+ const canvas=selection(scene,false);canvas(piece,true);assert.equal(scene.userData.focus,piece);assert.equal(scene.userData.focusRecovered,true);
+ canvas();assert.equal(scene.userData.focusRecovered,false);
 }
 console.log('PASS: manual rat retrieval, rejected transfer, frightened return/no retarget, movable trap and one payout, four independent entries, legacy trap');

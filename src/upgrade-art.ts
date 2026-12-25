@@ -16,6 +16,7 @@ const play=dot(73,50,16,mint)+path('M69 42L81 50L69 58Z',ice);
 const fast=path('M45 36L57 48L45 60H57L69 48L57 36Z',gold)+path('M64 36L76 48L64 60H76L88 48L76 36Z',gold);
 const drawings={
  magnet:path('M17 12H37V40A11 11 0 0 0 59 40V12H79V40A31 30 0 0 1 17 40Z',red)+rect(17,10,20,14,ice)+rect(59,10,20,14,ice)+path('M44 5L39 18H47L44 30L57 14H50L54 5Z',gold),
+ vacuum:rect(18,27,56,28,orange)+rect(9,35,16,14,navy)+rect(3,29,9,26,ice)+rect(37,53,13,14,navy)+rect(57,18,18,12,mint)+dot(67,24,3,gold),
  size:hopper+path('M8 33L20 27V39ZM88 33L76 27V39Z',gold),
  speed:press+fast, auto:press+play,
  cart:rect(17,42,67,10,mint)+path('M22 41L15 15H6','none')+box(28,21)+box(51,21)+wheel(30,58)+wheel(72,58),
@@ -43,7 +44,7 @@ const drawings={
 };
 type Key=keyof typeof drawings;
 export const categories=[
- {name:'Ausrüstung',keys:['magnet','trap','tablet','miniUpgrade']},
+ {name:'Ausrüstung',keys:['magnet','vacuum','trap','tablet','miniUpgrade']},
  {name:'Maschinen',keys:['size','speed','depotPress','depotPressXL','chuteUpgrade','carPress','belt','bandbau']},
  {name:'Automatik',keys:['auto','cartonAuto','chuteAuto','helper','helperRack','helperBoots','helperHandling','helperDispatch','collector','collectorRack','collectorHeavy','collectorDrive','collectorReach']},
  {name:'Transport',keys:['cart','utility','pickup','utilityBed','bulkLicense']},

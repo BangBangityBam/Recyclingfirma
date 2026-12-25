@@ -33,6 +33,21 @@ with sync_playwright() as pw:
     assert meta.get('renderer') and not meta['lost'],meta
     print('WebGL renderer',meta,flush=True)
     hall=page.screenshot(timeout=120000)
+    # The normal walking camera now uses the same V control as vehicle views.
+    # Compare only rendered pixels (not the changing button caption), and return
+    # to first person before the unchanged district/weather smoke checks.
+    walking_canvas=page.locator('#view canvas').first
+    first_person=walking_canvas.screenshot(timeout=120000)
+    for caption in ('Von hinten','Orbit'):
+        page.keyboard.press('V')
+        expect(page.locator('#vehicleCamera')).to_contain_text(caption,timeout=120000)
+        page.wait_for_timeout(400)
+        exterior=walking_canvas.screenshot(timeout=120000)
+        assert hashlib.sha256(exterior).digest()!=hashlib.sha256(first_person).digest(),caption
+        assert page.evaluate("()=>{const gl=document.querySelector('#view canvas')?.getContext('webgl2');return !!gl&&!gl.isContextLost()}")
+    page.keyboard.press('V')
+    expect(page.locator('#vehicleCamera')).to_contain_text('Ich-Perspektive',timeout=120000)
+    print('PASS actual on-foot first-person, chase, orbit and return in WebGL',flush=True)
     page.keyboard.press('F4');page.locator('#playtestQA').wait_for(state='visible',timeout=120000)
     option=page.locator('#qaTeleportTarget option').filter(has_text='A1 ·').first
     page.locator('#qaTeleportTarget').select_option(value=option.get_attribute('value'))

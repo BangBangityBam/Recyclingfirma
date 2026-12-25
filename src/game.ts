@@ -8,6 +8,8 @@ import {selectIntakeRow,validIntakeRow} from './intake-layout';
 import {clipVerge} from './street-finish';
 import {stableBoxBatch} from './stable-box-faces';
 import {magnetTiers} from './magnet-tier';
+import {VACUUM_SACK_KIND,VACUUM_COLORS,vacuumCapacity,vacuumKindMode,vacuumMaterial,vacuumCount,tankCount,cycleVacuum,addVacuum,fullSack,removeFullSack,unloadSack,sackMode,readVacuum,type VacuumCounts} from './vacuum';
+import {vacuumTool,vacuumSack} from './vacuum-art';
 import {initializeSortingShift,advanceSortingShift,sortingCombo,observeHeap} from './sorting-progress';
 import {ProductionReceipt} from './production-receipt';
 import {FrameworkContracts} from './framework-contracts';
@@ -89,6 +91,8 @@ import {IndustrialControl} from './industrial-control';
 import {routeTo} from './transport-route';
 import {DepotPress} from './depot-press';
 import {VehicleCameras,CAMERA_LABEL} from './vehicle-cameras';
+import {WalkCameras,WALK_CAMERA_LABEL} from './walk-cameras';
+import {WalkAvatar} from './walk-avatar';
 import {CargoLayout,cargoBounds} from './cargo-layout';
 import {hydraulicCylinder} from './round-motion';
 import {AreaReveal} from './area-reveal';
@@ -112,10 +116,10 @@ import {factoryModel} from './factory-art';
 import {aimBoxDistance} from './aim-box';
 const q=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E;
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
-const defaultSave={sortGoal:0,sortDone:0,sortShifts:0,sortCombo:0,sortComboEarned:0,sortComboPaidShift:0,rareInitial:0,rareDeliveries:0,rareFinds:0,heapPeak:0,heapStage:0,yardLines:0,salesA1:0,salesA2:0,salesA3:0,salesB1:0,salesB2:0,salesB3:0,salesC1:0,salesC2:0,salesC3:0,cash:0,forkMetal:0,forkPaper:0,manualPieces:0,manualRevenue:0,autoPieces:0,autoRevenue:0,builtMetal:0,builtPaper:0,builtRevenue:0,magnet:0,size:0,speed:0,auto:0,pressBatch:0,sold:0,trap:0,trapCrafted:0,trapPieces:0,craftMode:0,hallLights:0,yardLights:0,depotLights:0,industryLights:0,cart:0,belt:0,yard:0,job:0,jobMetal:0,jobPaper:0,jobPlastic:0,jobWrecks:0,jobBulkMask:0,jobsDone:0,earnedMetal:0,earnedPaper:0,petsHelped:0,cartTours:0,claimed:0,bonusPallets:0,utility:0,utilityBed:0,pickup:0,pickupMode:0,depot:0,depotPress:0,depotPressXL:0,industry:0,craneDone:0,carPress:0,carsProcessed:0,plasticProcessed:0,bulkLicense:0,bulkDelivered:0,collector:0,collectorOn:0,collectorRack:0,collectorHeavy:0,collectorDrive:0,collectorReach:0,helper:0,helperRack:0,helperBoots:0,helperHandling:0,helperDispatch:0,helperTask:0,helperLast:0,helperDelivered:0,helperFeed:0,helperSupply:0,cartonAuto:0,cartonAutoOn:0,bandbau:0,builtBeltsPaused:0,beltKits:0,benchPieces:0,miniUpgrade:0,miniWins:0,chuteUpgrade:0,chuteAuto:0,chuteAutoOn:0,tablet:0};
+const defaultSave={sortGoal:0,sortDone:0,sortShifts:0,sortCombo:0,sortComboEarned:0,sortComboPaidShift:0,rareInitial:0,rareDeliveries:0,rareFinds:0,heapPeak:0,heapStage:0,yardLines:0,salesA1:0,salesA2:0,salesA3:0,salesB1:0,salesB2:0,salesB3:0,salesC1:0,salesC2:0,salesC3:0,cash:0,vacuum:0,forkMetal:0,forkPaper:0,manualPieces:0,manualRevenue:0,autoPieces:0,autoRevenue:0,builtMetal:0,builtPaper:0,builtRevenue:0,magnet:0,size:0,speed:0,auto:0,pressBatch:0,sold:0,trap:0,trapCrafted:0,trapPieces:0,craftMode:0,hallLights:0,yardLights:0,depotLights:0,industryLights:0,cart:0,belt:0,yard:0,job:0,jobMetal:0,jobPaper:0,jobPlastic:0,jobWrecks:0,jobBulkMask:0,jobsDone:0,earnedMetal:0,earnedPaper:0,petsHelped:0,cartTours:0,claimed:0,bonusPallets:0,utility:0,utilityBed:0,pickup:0,pickupMode:0,depot:0,depotPress:0,depotPressXL:0,industry:0,craneDone:0,carPress:0,carsProcessed:0,plasticProcessed:0,bulkLicense:0,bulkDelivered:0,collector:0,collectorOn:0,collectorRack:0,collectorHeavy:0,collectorDrive:0,collectorReach:0,helper:0,helperRack:0,helperBoots:0,helperHandling:0,helperDispatch:0,helperTask:0,helperLast:0,helperDelivered:0,helperFeed:0,helperSupply:0,cartonAuto:0,cartonAutoOn:0,bandbau:0,builtBeltsPaused:0,beltKits:0,benchPieces:0,miniUpgrade:0,miniWins:0,chuteUpgrade:0,chuteAuto:0,chuteAutoOn:0,tablet:0};
 const launchParams=new URLSearchParams(location.search);
 const PLAYTEST=launchParams.get('playtest')==='1';
-const testUnlocks={magnet:3,size:2,speed:2,auto:1,trap:1,trapCrafted:1,trapPieces:0,hallLights:2,yardLights:2,depotLights:2,industryLights:2,cart:1,belt:1,yard:1,utility:1,utilityBed:1,pickup:1,
+const testUnlocks={magnet:3,vacuum:4,size:2,speed:2,auto:1,trap:1,trapCrafted:1,trapPieces:0,hallLights:2,yardLights:2,depotLights:2,industryLights:2,cart:1,belt:1,yard:1,utility:1,utilityBed:1,pickup:1,
  depot:1,depotPress:1,depotPressXL:1,industry:1,craneDone:1,carPress:1,bulkLicense:1,collector:COLLECTOR_PRICES.length,collectorRack:1,collectorHeavy:1,collectorDrive:1,collectorReach:1,helper:1,helperRack:1,helperBoots:1,helperHandling:1,helperDispatch:1,cartonAuto:1,bandbau:1,miniUpgrade:1,chuteUpgrade:1,chuteAuto:1,tablet:1};
 const isolatedPreview=(location.pathname??'').includes('/v100-preview/');
 const layoutPreview=(location.pathname??'').includes('/v102-layout/');
@@ -164,7 +168,7 @@ let trackedAchievement:AchievementId|null=null;
 try{
  const original=localStorage.getItem(SAVE)??(layoutPreview?localStorage.getItem(saveBase+'-v100-preview'):null);const read=JSON.parse(original||'null');
  const raw=read&&{...defaultSave,...read,trapCrafted:craftedTrapMigration(read),...(PLAYTEST?{...testUnlocks,beltKits:read.beltKits??12}:{})};
- if(raw&&Object.keys(defaultSave).every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0)&&raw.magnet<=3&&raw.speed<=2&&raw.size<=2&&raw.auto<=1&&raw.pressBatch<=raw.auto&&raw.trap<=1&&raw.trapCrafted<=raw.trap&&raw.trapPieces<TRAP_METAL&&(!raw.trapPieces||(raw.trap&&!raw.trapCrafted))&&raw.craftMode<=1&&raw.hallLights<=2&&raw.yardLights<=2&&raw.depotLights<=2&&raw.industryLights<=2&&raw.cart<=1&&raw.belt<=1&&raw.yard<=1&&raw.job<=jobs.length&&raw.jobMetal<=Math.max(...jobs.map(job=>job.metal))&&raw.jobPaper<=Math.max(...jobs.map(job=>job.paper))&&raw.jobPlastic<=6&&raw.jobWrecks<=3&&raw.jobBulkMask<=7&&raw.claimed<=BADGE_MASK&&raw.bonusPallets<=1&&raw.utility<=1&&raw.pickup<=1&&(!raw.pickup||raw.depot)&&raw.pickupMode<=raw.pickup&&raw.utilityBed<=1&&(!raw.utilityBed||(raw.utility&&raw.depot))&&raw.industry<=1&&(!raw.industry||raw.depotPressXL)&&raw.craneDone<=1&&raw.carPress<=1&&(!raw.carPress||(raw.industry&&raw.craneDone))&&raw.bulkLicense<=1&&(!raw.bulkLicense||(raw.industry&&raw.utilityBed))&&raw.collector<=COLLECTOR_PRICES.length&&(!raw.collector||(raw.belt&&raw.yard))&&raw.helper<=1&&(!raw.helper||(raw.belt&&raw.yard))&&raw.helperRack<=raw.helper&&raw.helperTask<=3&&raw.helperLast<=2&&raw.cartonAuto<=1&&(!raw.cartonAuto||raw.belt)&&raw.cartonAutoOn<=raw.cartonAuto&&raw.helperFeed<=1&&(!raw.helperFeed||(raw.helper&&raw.bandbau))&&raw.helperSupply<=1&&(!raw.helperSupply||raw.helper)&&(!raw.helperTask||raw.helper)&&raw.collectorRack<=Number(!!raw.collector)&&raw.collectorHeavy<=Number(!!raw.collector)&&raw.collectorDrive<=Number(!!raw.collector)&&raw.collectorReach<=Number(!!raw.collector)&&raw.helperBoots<=raw.helper&&raw.helperHandling<=raw.helper&&raw.helperDispatch<=raw.helper&&raw.collectorOn<=1&&(!raw.collectorOn||raw.collector)&&raw.builtBeltsPaused<=raw.bandbau&&raw.bandbau<=1&&(!raw.bandbau||(raw.belt&&raw.yard))&&raw.beltKits<=MAX_KITS&&raw.benchPieces<=1&&raw.miniUpgrade<=1&&(!raw.miniUpgrade||raw.industry)&&raw.chuteUpgrade<=1&&raw.chuteAuto<=1&&raw.chuteAutoOn<=raw.chuteAuto&&(!raw.chuteAuto||(raw.chuteUpgrade&&raw.belt))&&raw.tablet<=1&&(!raw.tablet||raw.yard)&&raw.depotPressXL<=1&&(!raw.depotPressXL||raw.depotPress)&&raw.depotPress<=1&&(!raw.depotPress||raw.depot)&&raw.depot<=1&&(!raw.depot||(raw.yard&&raw.utility))){
+ if(raw&&Object.keys(defaultSave).every(k=>Number.isSafeInteger(raw[k])&&raw[k]>=0)&&raw.magnet<=3&&raw.vacuum<=4&&(!raw.vacuum||raw.magnet===3)&&raw.speed<=2&&raw.size<=2&&raw.auto<=1&&raw.pressBatch<=raw.auto&&raw.trap<=1&&raw.trapCrafted<=raw.trap&&raw.trapPieces<TRAP_METAL&&(!raw.trapPieces||(raw.trap&&!raw.trapCrafted))&&raw.craftMode<=1&&raw.hallLights<=2&&raw.yardLights<=2&&raw.depotLights<=2&&raw.industryLights<=2&&raw.cart<=1&&raw.belt<=1&&raw.yard<=1&&raw.job<=jobs.length&&raw.jobMetal<=Math.max(...jobs.map(job=>job.metal))&&raw.jobPaper<=Math.max(...jobs.map(job=>job.paper))&&raw.jobPlastic<=6&&raw.jobWrecks<=3&&raw.jobBulkMask<=7&&raw.claimed<=BADGE_MASK&&raw.bonusPallets<=1&&raw.utility<=1&&raw.pickup<=1&&(!raw.pickup||raw.depot)&&raw.pickupMode<=raw.pickup&&raw.utilityBed<=1&&(!raw.utilityBed||(raw.utility&&raw.depot))&&raw.industry<=1&&(!raw.industry||raw.depotPressXL)&&raw.craneDone<=1&&raw.carPress<=1&&(!raw.carPress||(raw.industry&&raw.craneDone))&&raw.bulkLicense<=1&&(!raw.bulkLicense||(raw.industry&&raw.utilityBed))&&raw.collector<=COLLECTOR_PRICES.length&&(!raw.collector||(raw.belt&&raw.yard))&&raw.helper<=1&&(!raw.helper||(raw.belt&&raw.yard))&&raw.helperRack<=raw.helper&&raw.helperTask<=3&&raw.helperLast<=2&&raw.cartonAuto<=1&&(!raw.cartonAuto||raw.belt)&&raw.cartonAutoOn<=raw.cartonAuto&&raw.helperFeed<=1&&(!raw.helperFeed||(raw.helper&&raw.bandbau))&&raw.helperSupply<=1&&(!raw.helperSupply||raw.helper)&&(!raw.helperTask||raw.helper)&&raw.collectorRack<=Number(!!raw.collector)&&raw.collectorHeavy<=Number(!!raw.collector)&&raw.collectorDrive<=Number(!!raw.collector)&&raw.collectorReach<=Number(!!raw.collector)&&raw.helperBoots<=raw.helper&&raw.helperHandling<=raw.helper&&raw.helperDispatch<=raw.helper&&raw.collectorOn<=1&&(!raw.collectorOn||raw.collector)&&raw.builtBeltsPaused<=raw.bandbau&&raw.bandbau<=1&&(!raw.bandbau||(raw.belt&&raw.yard))&&raw.beltKits<=MAX_KITS&&raw.benchPieces<=1&&raw.miniUpgrade<=1&&(!raw.miniUpgrade||raw.industry)&&raw.chuteUpgrade<=1&&raw.chuteAuto<=1&&raw.chuteAutoOn<=raw.chuteAuto&&(!raw.chuteAuto||(raw.chuteUpgrade&&raw.belt))&&raw.tablet<=1&&(!raw.tablet||raw.yard)&&raw.depotPressXL<=1&&(!raw.depotPressXL||raw.depotPress)&&raw.depotPress<=1&&(!raw.depotPress||raw.depot)&&raw.depot<=1&&(!raw.depot||(raw.yard&&raw.utility))){
   for(const k of Object.keys(defaultSave) as (keyof typeof defaultSave)[])save[k]=raw[k];
   // Preserve the exact pre-Empire save before the first migrated write.
   if(original&&read.endgame&&read.endgame.driverQueue===undefined&&!localStorage.getItem(SAVE+'-v102.21-dispatch-backup'))driverQueueBackupPending=original;
@@ -211,6 +215,8 @@ const CAR_BAY=cSite.car,CAR_PANEL=cSite.carPanel,CAR_ARRIVAL=cSite.wreck,FIBER_D
 const depotSite=productionLayout.depot?DEPOT_PRODUCTION:DEPOT_LEGACY;
 const bulkSite=productionLayout.bulk?BULK_PRODUCTION:BULK_LEGACY;
 const toolInventory=new ToolInventory(toolOwnership(save),previousInventory);
+const vacuum=readVacuum(previousShift?.vacuum);let vacuumActive=false,vacuumPulseAt=0;
+const vacuumEquipped=()=>toolInventory.selectedTool==='vacuum'&&!!save.vacuum;
 let qaSession=false;
 function persist(){
  if(qaSession)return;
@@ -569,7 +575,7 @@ function positionCarLoad(wreck:Scrap,scale=1){
 let carLoad:Scrap|null=null,carTime=0;
 const CAR_CYCLE=3.40;
 const craneCam=new T.PerspectiveCamera(62,1,.09,100);
-const vehicleCameras=new VehicleCameras();
+const vehicleCameras=new VehicleCameras(),walkCameras=new WalkCameras();
 const crane=new IndustrialCrane<Scrap>(industryScene,box,cSite.crane);
 const cranePanel=crane.panel;
 
@@ -1009,6 +1015,7 @@ for(const side of [-1,1]){
  gloves.push(arm);gloveFingers.push(fingers);armSleeves.push(sleeveLink);
 }
 const workingGlove=gloves[1];
+const walkAvatar=new WalkAvatar(scene,box);
 // Presentation-only arm actions. The selected item belongs to the hand on the
 // input event, not at an animation callback. Rapid clicks can safely interrupt
 // the visual reach, and left/right action timelines have no shared state.
@@ -1108,17 +1115,29 @@ function animateReach(dt:number){
  workingGlove.rotation.z=-.19-.58*strength;
  if(t>=.56)reachArm=undefined;
 }
-const device=new T.Group();device.name='Handmagnet';device.position.set(.045,.025,-.14);device.scale.setScalar(1.26);viewmodel.add(device);device.visible=false;
-box(device,0,.045,-.051,.145,.135,.28,0x344755);
-box(device,0,-.025,.022,.086,.133,.11,0x2c3b43).rotation.x=-.21;
+// Long industrial magnetic collector with a rear control grip and a
+// distinct low forward support rail. The hands hold separate real grip
+// surfaces instead of squeezing both palms onto the small housing.
+const device=new T.Group();device.name='Handmagnet';device.position.set(.08,.025,-.115);device.scale.setScalar(1.26);viewmodel.add(device);device.visible=false;
+box(device,0,.048,-.118,.145,.119,.403,0x344755).name='Magnet · Hauptgehäuse';
+box(device,0,-.046,.040,.076,.152,.108,0x2c3b43).name='Magnet · Hintergriff';
+box(device,0,-.096,.040,.091,.026,.122,0x485b64);
+box(device,0,-.029,-.225,.114,.060,.155,0x354b54).name='Magnet · Vordergriff';
+for(let z=-.278;z<=-.175;z+=.026)box(device,0,-.060,z,.116,.012,.012,0x63777b);
+box(device,0,.117,.020,.126,.057,.118,0x50636e);
 for(const side of [-1,1]){
- box(device,side*.079,.059,-.196,.033,.103,.129,0xe89839);
- box(device,side*.079,.048,-.256,.038,.064,.039,0x404a54);
+ box(device,side*.077,.062,-.291,.034,.104,.144,0xe89839);
+ box(device,side*.078,.048,-.353,.038,.064,.04,0x404a54);
+ box(device,side*.074,.059,-.120,.012,.061,.075,0x66868f);
 }
-const magnetFace=factoryModel(device,'crane-magnet',0,.055,-.170,.125,.086,.098,0,0x66868f);
+const magnetFace=factoryModel(device,'crane-magnet',0,.055,-.285,.146,.097,.120,0,0x66868f);
 magnetFace.rotation.x=-Math.PI/2;
 factoryModel(device,'piston-thin-round',0,.107,-.050,.061,.109,.056,0,0x596d77).rotation.x=-Math.PI/2;
 box(device,0,.116,-.139,.097,.023,.078,0x2a3740);
+// Palm-centre datums sit outside the physical grips so the fingers wrap
+// inward with the left palm under the front rail and right on the rear.
+const magnetGripDatums=[V(-.058,-.077,-.225),V(.076,-.043,.043)];
+for(const [i,p] of magnetGripDatums.entries()){const grip=new T.Object3D();grip.name=i?'Magnet · rechter Griffpunkt':'Magnet · linker Stützpunkt';grip.position.copy(p);device.add(grip);}
 const statusOff=mat(0xd99d46),statusOn=mat(0x62ebbd);
 const magnetStatus=box(device,0,.130,-.143,.068,.009,.037,0xd99d46);
 const magnetStageLights=Array.from({length:3},(_,i)=>box(device,(i-1)*.028,.115,-.074,.015,.008,.021,0xeec26d));
@@ -1156,8 +1175,9 @@ const rats=new RatSystem(scene);rats.setTrap(!!save.trapCrafted,null);
 // no inventory ownership and is hidden while the real trap is deployed.
 const carriedTrap=rats.trapModel.clone(true);carriedTrap.name='Getragene Lebendfalle';carriedTrap.visible=false;carriedTrap.scale.setScalar(.53);viewmodel.add(carriedTrap);
 const equipmentMotion=new EquipmentMotion();
-const equipmentModels={magnet:device,tablet:carriedTablet,trap:carriedTrap};
-function selectedEquipment():ToolSlot{return tool?'magnet':tabletHeld?'tablet':toolInventory.selectedTool==='trap'&&!rats.trapPlacement?'trap':null;}
+const suctionArt=vacuumTool(viewmodel,box);suctionArt.root.visible=false;
+const equipmentModels={magnet:device,tablet:carriedTablet,trap:carriedTrap,vacuum:suctionArt.root};
+function selectedEquipment():ToolSlot{return vacuumEquipped()?'vacuum':tool?'magnet':tabletHeld?'tablet':toolInventory.selectedTool==='trap'&&!rats.trapPlacement?'trap':null;}
 function animateEquipment(dt:number){
  // The logical tool selection remains synchronous for existing gameplay,
  // saves and touch commands. This is only the visual pocket gesture.
@@ -1168,25 +1188,25 @@ function animateEquipment(dt:number){
  for(const [key,model] of Object.entries(equipmentModels))model.visible=key===item&&level>.025;
  if(!item)return;
  const model=equipmentModels[item],ready=T.MathUtils.smoothstep(level,0,1),lower=1-ready;
- const base=item==='magnet'?V(.045,.025,-.14):item==='tablet'?V(0,-.04,-.10):V(0,-.16,-.18);
+ const base=item==='vacuum'?V(.055,.025,-.13):item==='magnet'?V(.08,.025,-.115):item==='tablet'?V(0,-.04,-.10):V(0,-.16,-.18);
  model.position.copy(base).addScaledVector(V(.27,-.53,.21),lower);
  model.rotation.set((item==='tablet'?.59:item==='trap'?.08:0)+lower*.37,lower*.22,-lower*.27);
  model.updateMatrix();
- const targets=item==='magnet'?[V(-.105,-.022,-.13),V(.085,-.035,.052)]:item==='tablet'?[V(-.29,.018,.12),V(.29,.018,.12)]:[V(-.36,.17,.09),V(.36,.17,.09)];
+ const targets=item==='vacuum'?[V(-.093,-.105,-.16),V(.087,-.105,.15)]:item==='magnet'?magnetGripDatums.map(p=>p.clone()):item==='tablet'?[V(-.29,.018,.12),V(.29,.018,.12)]:[V(-.36,.17,.09),V(.36,.17,.09)];
  for(const side of [0,1] as const){
   const arm=gloves[side],sign=side===0?-1:1;
-  const facing=item==='magnet'?(side===0?.77:-1.08):sign*-.50;
+  const facing=item==='vacuum'?(side===0?.69:-.68):item==='magnet'?(side===0?1.92:-1.33):sign*-.50;
   arm.rotation.set(-.14+lower*.30,sign*.12+lower*.16,facing-lower*.22);
   const anchor=targets[side].applyMatrix4(model.matrix);
   // Palm centre is the physical grip datum, rather than the arm group
   // origin. Both hands remain with the prop through the entire gesture.
   arm.position.copy(anchor).sub(V(0,-.002,-.044).applyQuaternion(arm.quaternion));
-  gloveFingers[side].rotation.x=item==='magnet'?-.62:-.45;
+  gloveFingers[side].rotation.x=item==='magnet'||item==='vacuum'?-.62:-.45;
  }
 }
 type Mode='loose'|'hand'|'magnet'|'inbin'|'rat'|'cart'|'belt'|'utility'|'depotPress'|'dockPress'|'crane'|'carPress'|'industryFiber'|'industryPlastic'|'claw'|'collector'|'helper'|'buffer';
 type Hand=0|1;
-type Scrap={rare?:1|2;directSorted?:boolean;slide?:{x:number,z:number,until:number},roof?:boolean,pileSupport?:number,hand?:Hand,material:Material,kind:number,mesh:T.Group,body:P.Body,mode:Mode,mass:number,value:number,volume:number,since:number,soundAt:number,gone:boolean,auto?:boolean,forkRouted?:boolean,builtRouted?:boolean};
+type Scrap={sack?:VacuumCounts;sackTab?:T.Mesh;rare?:1|2;ratRecovered?:true;directSorted?:boolean;slide?:{x:number,z:number,until:number},roof?:boolean,pileSupport?:number,hand?:Hand,material:Material,kind:number,mesh:T.Group,body:P.Body,mode:Mode,mass:number,value:number,volume:number,since:number,soundAt:number,gone:boolean,auto?:boolean,forkRouted?:boolean,builtRouted?:boolean};
 const cart=new Cart<Scrap>(scene,box);cart.root.visible=!!save.cart;cart.sync();
 const sorter=new Sorter<Scrap>(scene,box);sorter.root.visible=!!save.belt;
 const robots:SmallCollector<Scrap>[]=[];
@@ -1526,7 +1546,8 @@ const types=[
  {size:[1.41,.62,.96],color:0x8a6253,mass:20,value:70,vol:36},
  {size:[1.73,.77,.88],color:0x8f6760,mass:29,value:BULK_GOODS[0].fee,vol:BULK_GOODS[0].volume},
  {size:[.92,.84,.83],color:0x75678a,mass:19,value:BULK_GOODS[1].fee,vol:BULK_GOODS[1].volume},
- {size:[.95,1.14,.69],color:0x9b825e,mass:32,value:BULK_GOODS[2].fee,vol:BULK_GOODS[2].volume}
+ {size:[.95,1.14,.69],color:0x9b825e,mass:32,value:BULK_GOODS[2].fee,vol:BULK_GOODS[2].volume},
+ {size:[.72,.63,.63],color:0x202629,mass:1.8,value:0,vol:2}
 ];
 const bulkPile=new BulkPile(scene,types.slice(0,6),!(renderer instanceof SimpleRenderer));
 let chutePending=0,nextPileWave=0;
@@ -1583,7 +1604,9 @@ function clearSurfaces(s:Scrap){
 function spawn(kind:number,x:number,z:number,y=.42):Scrap{
  const t=types[kind], [w,h,d]=t.size;
  const mesh=new T.Group();scene.add(mesh);mesh.position.set(x,y,z);
- if(kind<6){
+ let sackTab:T.Mesh|undefined;
+ if(kind===VACUUM_SACK_KIND)sackTab=vacuumSack(mesh,box);
+ else if(kind<6){
   const model=scrapModel(kind);model.scale.set(w,h,d);mesh.add(model);
  }
  else if(!bigScrapArt(mesh,kind)){
@@ -1601,7 +1624,7 @@ function spawn(kind:number,x:number,z:number,y=.42):Scrap{
  const half=bounds.getSize(V()).multiplyScalar(.5),offset=bounds.getCenter(V());
  body.addShape(new P.Box(new P.Vec3(half.x,half.y,half.z)),new P.Vec3(offset.x,offset.y,offset.z));
  phys.addBody(body);scrapBodies.add(body);
- const s:Scrap={material:isBulky(kind)?'bulk':kind===6?'plastic':kind===PAPER_KIND||kind===7?'paper':'metal',kind,mesh,body,mode:'loose',mass:t.mass,value:t.value,volume:t.vol,since:0,soundAt:0,gone:false};
+ const s:Scrap={sackTab,material:kind===VACUUM_SACK_KIND||isBulky(kind)?'bulk':kind===6?'plastic':kind===PAPER_KIND||kind===7?'paper':'metal',kind,mesh,body,mode:'loose',mass:t.mass,value:t.value,volume:t.vol,since:0,soundAt:0,gone:false};
  const slot=allocateScrapSlot();
  if(slot===undefined)items.push(s);else items[slot]=s;
  body.addEventListener('collide',(event:any)=>{
@@ -1630,6 +1653,12 @@ function markRare(s:Scrap,state:1|2=1){
  }
  box(motor,0,.47,0,.24,.035,.33,0xd5c6a5);
  return true;
+}
+// Rat cargo is selected only from metal types 0/1. The doubled value is
+// attached to the physical object, never paid just for moving it around.
+function markRatRecovered(s:Scrap){
+ if(s.ratRecovered||s.material!=='metal'||s.mass>=1.3)return false;
+ s.ratRecovered=true;s.value=types[s.kind].value*2;return true;
 }
 function claimRare(s:Scrap){
  if(s.rare!==1)return;
@@ -1702,14 +1731,14 @@ shuttleFleet=new ParkShuttleRoute(scene);shuttleFleet.align(shuttle.route,!!save
 
 let popupUntil=0,redUntil=0;q('missortFlash').hidden=true;
 let status='',statusUntil=0,dragLook:number|null=null,lastX=0,lastY=0;
-let freeLookX:number|null=null,freeLookY=0;
+let freeLookX:number|null=null,freeLookY=0,mouseButtons=0;
 const touch=matchMedia('(pointer: coarse)').matches || launchParams.has('touch');
 const modeLink=q<HTMLAnchorElement>('playtestLink');
 const modeParams=new URLSearchParams(location.search);
 if(PLAYTEST)modeParams.delete('playtest');else modeParams.set('playtest','1');
 modeLink.href=(location.pathname||'./')+(modeParams.size?'?'+modeParams.toString():'');
 modeLink.textContent=PLAYTEST?'Zum normalen Spiel':'Spieltest: Alles frei';
-q('gameTitle').textContent='RECYCLING EMPIRE · v102.100';
+q('gameTitle').textContent='RECYCLING EMPIRE · v102.101';
 q('playtestBadge').hidden=!PLAYTEST;q('playtestIntro').hidden=!PLAYTEST;
 if(touch)document.body.classList.add('touch');
 // Compact mobile HUD keeps the aim point visible. All secondary
@@ -1762,7 +1791,7 @@ function syncWorkClock(at=performance.now()){
  if(running&&!document.hidden&&(workDialog.open||!paused())&&dt<INTERRUPTED_FRAME_SECONDS)runWorks(dt);
 }
 let playStarted=false, worldReady=false, starting=false, menuFrameDirty=true;
-function clearInput(){syncWorkClock();sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;}
+function clearInput(){syncWorkClock();sprint.reset();keys.clear();resetStick();dragLook=null;freeLookX=null;mouseButtons=0;}
 // Pointer lock requires a fresh user gesture, so reacquire during the close
 // button/key/cancel handler, never in the later asynchronous 'close' event.
 function syncGameplayCursor(){
@@ -2056,6 +2085,27 @@ function cameraClear(target:T.Vector3,desired:T.Vector3){
  }
  return target.clone().addScaledVector(delta,limit);
 }
+function walkCameraClear(target:T.Vector3,desired:T.Vector3){
+ const clipped=cameraClear(target,desired),delta=clipped.clone().sub(target),distance=delta.length();
+ if(distance<.01)return clipped;
+ vehicleCamRay.set(target,delta.normalize());let limit=distance;
+ for(const {body} of obstacles.elevatedBodies({x:target.x,z:target.z,radius:distance+.12})){
+  // Avoid AABB refreshes on unrelated machinery and distant districts.
+  // The actual box still decides the closest crossing.
+  if(body.aabbNeedsUpdate)body.updateAABB();
+  const {lowerBound:lo,upperBound:hi}=body.aabb;
+  if(hi.x<target.x-distance||lo.x>target.x+distance||hi.z<target.z-distance||lo.z>target.z+distance)continue;
+  vehicleCamBox.min.set(lo.x,lo.y,lo.z);vehicleCamBox.max.set(hi.x,hi.y,hi.z);vehicleCamBox.expandByScalar(.08);
+  if(vehicleCamBox.containsPoint(target))continue;
+  if(vehicleCamRay.intersectBox(vehicleCamBox,vehicleCamHit)){
+   const d=target.distanceTo(vehicleCamHit);if(d<limit)limit=Math.max(.12,d-.12);
+  }
+ }
+ return target.clone().addScaledVector(delta,limit);
+}
+const inVehicle=()=>!!(activeRig()||utility.driving||roadDriving());
+const walkingOrbit=()=>!inVehicle()&&walkCameras.mode==='orbit';
+let walkFocusDistance=2.35;
 // Cutaway paths cross neither walls nor physical machine envelopes.
 // A direct camera cut is preferable to showing the inside of a solid mesh;
 // it never changes the player's physical location.
@@ -2082,17 +2132,23 @@ function vehicleView(){
   return vehicleCameras.update(rig?{position:rig.carrier.position,heading:rig.heading,reach:rig.reach,head:rig.head.position}:{position:utility.model.position,heading:utility.model.rotation.y},camera.aspect,cameraClear);
  }
  if(rig){rig.camera(craneCam);return craneCam;}
+ if(!inVehicle()&&walkCameras.mode!=='first')return walkCameras.update(pos,yaw,camera,walkCameraClear);
  return camera;
 }
 function updateCameraButton(){
  const button=q<HTMLButtonElement>('vehicleCamera');
- button.hidden=!running||!(activeRig()||utility.driving||roadDriving())||paused();
- const label=CAMERA_LABEL[vehicleCameras.mode];
+ button.hidden=!running||paused();
+ const label=inVehicle()?CAMERA_LABEL[vehicleCameras.mode]:WALK_CAMERA_LABEL[walkCameras.mode];
  button.textContent='Kamera: '+label;button.setAttribute('aria-label','Kamera: '+label+' · Ansicht wechseln');
 }
-function resetVehicleCamera(){vehicleCameras.reset();utility.setExternalView(false);roadFleet?.setCabView(roadDriving());updateCameraButton();}
+function resetVehicleCamera(){vehicleCameras.reset();walkCameras.reset();utility.setExternalView(false);roadFleet?.setCabView(roadDriving());updateCameraButton();}
 function cycleVehicleCamera(){
- if(!running||paused()||!(activeRig()||utility.driving||roadDriving()))return;
+ if(!running||paused())return;
+ if(!inVehicle()){
+  const mode=walkCameras.cycle();freeLookX=null;updateCameraButton();
+  msg('Kamera: '+WALK_CAMERA_LABEL[mode]+(mode==='orbit'?(touch?' · Ziehen zum Drehen':' · Maus drehen · Rad zoomt · V zurück'):''));
+  return;
+ }
  const mode=vehicleCameras.cycle();
  utility.setExternalView(utility.driving&&mode!=='cab');roadFleet?.setCabView(roadDriving()&&mode==='cab');
  viewmodel.visible=false;
@@ -2100,7 +2156,9 @@ function cycleVehicleCamera(){
  msg('Kamera: '+CAMERA_LABEL[mode]+(mode==='orbit'?(touch?' · Ziehen zum Drehen':' · Maus drehen · Rad zoomt'):''));
 }
 function audioListener(){
- return vehicleView();
+ // Inspection orbit is presentation only: player-local cues and physical
+ // source directions remain tied to the worker rather than a remote eye.
+ return inVehicle()?vehicleView():camera;
 }
 function spatialSound(at:T.Vector3,gain:number,listener:T.PerspectiveCamera){
  const off=at.clone().sub(listener.position);
@@ -2278,7 +2336,7 @@ function useGrip(mount:T.Group){
   if(depotPress.startNow())depotPressed=true;
   else msg(depotPress.running?'Lagerpresse läuft.':'Erst Metall einlegen.');
  }else if(mount===carLever)handleCarPress();
- else if(mount===fiberLever||mount===plasticLever)useResidue(mount===fiberLever?fiberLine:plasticLine);
+ else if(mount===fiberLever||mount===plasticLever)useResidue(mount===fiberLever?fiberLine:plasticLine,held.some(s=>!!s.sack));
  else switchLine(lines[dockLevers.indexOf(mount)]);
 }
 function pressAimed(){
@@ -2299,7 +2357,7 @@ function tabletFloor(x:number,z:number){
   !(Math.abs(x)<1.4+save.size*.27&&Math.abs(z+6.2)<1.05+save.size*.18)&&
   !(Math.abs(x-PAPER_BIN.x)<.85&&Math.abs(z-PAPER_BIN.z)<.74);
 }
-function clearEquipment(){toolInventory.clearSelection();tabletHeld=false;tool=active=false;device.visible=false;showTablet();}
+function clearEquipment(){toolInventory.clearSelection();vacuumActive=false;tabletHeld=false;tool=active=false;device.visible=false;showTablet();}
 function putTablet(){clearEquipment();persist();hud();msg('Tablet verstaut.');}
 function trapFloor(x:number,z:number){return tabletFloor(x,z)&&obstacles.allows(x,z,.51)&&bulkPile.height(x,z)<.075;}
 function trapAimed(){const t=rats.trapPlacement;return !!t&&aimBoxDistance(new T.Ray(camera.position,forward()),V(t.x,.23,t.z),new T.Quaternion().setFromAxisAngle(V(0,1,0),t.yaw),[.65,.39,.89],.035)<=2.2;}
@@ -2321,7 +2379,7 @@ function selectToolSlot(slot:number){
  clearEquipment();
  if(!same&&next){toolInventory.select(slot);tool=next==='magnet';tabletHeld=next==='tablet';device.visible=tool;showTablet();
   msg(next==='trap'?(rats.trapPlacement?'Rattenfalle anvisieren und aufnehmen.':'E oder Linksklick: Rattenfalle platzieren.'):
-      next==='tablet'?'E: Maschinenübersicht öffnen.':'Magnetpistole ausgewählt.');}
+      next==='tablet'?'E: Maschinenübersicht öffnen.':next==='vacuum'?'E: Saugen · R / Rechtsklick: Material wechseln · volle Säcke automatisch':'Magnetpistole ausgewählt.');}
  persist();hud();
 }
 function updateToolUI(){
@@ -2677,7 +2735,7 @@ q('craftButton').onclick=openCraft;
 q('craftBack').onclick=()=>closeGameplayDialog(craftDialog);
 q('quickMenuButton').onclick=openQuickMenu;
 q('tabletOverviewClose').onclick=()=>closeGameplayDialog(tabletOverview);
-if(typeof document.createElementNS==='function')inventoryUI=new ToolInventoryUI(q('toolHotbar'),inventoryDialog,{select:selectToolSlot,swap:(from,to)=>{if(toolInventory.swap(from,to)){persist();inventoryUI?.update(toolInventory,{trapDeployed:!!rats.trapPlacement});}},open:openInventory,close:closeInventory},toolThumbnails(device,rats.trapModel,groundTablet));
+if(typeof document.createElementNS==='function')inventoryUI=new ToolInventoryUI(q('toolHotbar'),inventoryDialog,{select:selectToolSlot,swap:(from,to)=>{if(toolInventory.swap(from,to)){persist();inventoryUI?.update(toolInventory,{trapDeployed:!!rats.trapPlacement});}},open:openInventory,close:closeInventory},toolThumbnails(device,rats.trapModel,groundTablet,suctionArt.root));
 q('rewardReceiptClose').onclick=()=>closeGameplayDialog(rewardReceipt);
 function showRewardReceipt(earned:ReadonlyArray<(typeof BADGES)[number]>){
  const cards=q('rewardCards');cards.replaceChildren();
@@ -3725,8 +3783,8 @@ function unloadResidue(line:ResidueLine<Scrap>,piece?:Scrap){
  emit(line.accepts==='paper'?'cardboard':'plastic',line.point,.61);
  persist();msg(line.label+' · '+line.queue.length+'/'+line.capacity+(remaining.length?' · Der Rest bleibt in der Hand.':''));
 }
-function useResidue(line:ResidueLine<Scrap>){
- if(held.length||mag.length){unloadResidue(line);return;}
+function useResidue(line:ResidueLine<Scrap>,forceStart=false){
+ if(!forceStart&&(held.length||mag.length)){unloadResidue(line);return;}
  if(line.start()){
   pullLever(line===fiberLine?fiberLever:plasticLever);emit('lever',line.point,.67,1.03);emit(line.accepts==='paper'?'press_manual':'granulator',line.point,.60,line.accepts==='paper'?.85:1);
   msg(line.label+' wird verarbeitet.');persist();
@@ -4164,6 +4222,7 @@ function toggleBuild(){
  if(!running||paused()||!save.bandbau||clawActive||crane.working||utility.driving||cart.pushing)return;
  if(pets.carrying||held.length||mag.length||tabletHeld){msg('Leg deine Ladung ab, bevor du baust.');return;}
  buildingBelt=!buildingBelt;
+ if(buildingBelt&&vacuumEquipped())clearEquipment();
  if(!buildingBelt){beltVariant=0;beltPlan=0;builtBelts.preview(null,false);updateBeltPlan(false);}
  hud();msg(buildingBelt?'Bandbau: in Fahrtrichtung schauen, Segment setzen oder abbauen.':'Bandbau geschlossen.');
 }
@@ -4444,21 +4503,22 @@ function tryHandTarget(hit:HandTarget,side?:Hand){
   if(rats.retrieve(id,()=>{
    if(s.gone||s.mode!=='rat'||s.body.world||!canLift(hit)||(side!==undefined&&carried(side)))return false;
    s.body.position.copy(s.mesh.position as any);s.body.quaternion.copy(s.mesh.quaternion as any);
-   takeInHand(s,false,side);s.body.aabbNeedsUpdate=true;phys.addBody(s.body);
+   markRatRecovered(s);takeInHand(s,false,side);s.body.aabbNeedsUpdate=true;phys.addBody(s.body);
    return true;
-  })){msg('Schrott zurückgeholt! Die Ratte flieht.');persist();}
+  })){msg('Schrott zurückgeholt! Doppelter Verkaufspreis · '+money(s.value));persist();}
   return;
  }
  if(s)takeInHand(s,false,side);
 }
 function handMode(){
- return toolInventory.selectedTool!=='trap'&&!tool&&!mag.length&&!tabletHeld&&!buildingBelt&&!crane.working&&!clawActive&&!utility.driving&&!roadDriving()&&!cart.pushing;
+ return toolInventory.selectedTool!=='trap'&&!vacuumEquipped()&&!tool&&!mag.length&&!tabletHeld&&!buildingBelt&&!crane.working&&!clawActive&&!utility.driving&&!roadDriving()&&!cart.pushing;
 }
 function useHand(side:Hand){
  if(!running||paused()||!handMode())return;
  if(pets.carrying||petAimed()&&!held.length){interact();return;}
  const piece=carried(side);
  if(piece){
+  if(piece.sack){if(sackMachineGrip())return;drop(false,piece);return;}
   if(benchAimed()&&handAimRay.set(camera.position,forward()).intersectsBox(benchBounds)){craftBelt(piece);return;}
   const cell=aimedBuffer();
   if(cell){
@@ -4489,6 +4549,8 @@ function interact(mouse=false){
  if(utility.driving){toggleDrive();return;}
  if(cart.pushing){unloadCart();return;}
  if(tabletHeld){openTabletOverview();return;}
+ if(vacuumEquipped()){vacuumActive=!vacuumActive;vacuumPulseAt=now;msg(vacuumActive?'Sauger an · '+vacuumMaterial(vacuum.mode):'Sauger aus · Tank bleibt gefüllt.');return;}
+ const sack=held.find(s=>s.sack);if(sack){if(sackMachineGrip())return;const station=stationTarget();if(station)emptyVacuumSack(sack,station);else msg('Sack zur passenden Maschine tragen · L/R ablegen.');return;}
  // A second action aimed at the thanking owner must not activate an
  // unrelated nearby upgrade/dispatch panel before the farewell finishes.
  if(pets.acknowledging(camera.position,forward()))return;
@@ -4630,6 +4692,107 @@ function depositPaper(s:Scrap,manual=false){
  s.mode='inbin';if(!fromCart)phys.removeBody(s.body);
  deliveries.push({s,start:now,from:s.mesh.position.clone(),to:target,material:'paper'});return true;
 }
+
+// The black sack occupies one genuine world body, but retains exact original
+// piece kinds. Each compatible machine admission reconstructs one real item;
+// it is not a sale and cannot generate revenue merely by moving a sack.
+function setSackContents(s:Scrap,counts:VacuumCounts){
+ s.sack=[...counts] as VacuumCounts;
+ const mode=sackMode(s.sack);
+ if(mode!==null&&s.sackTab)s.sackTab.material=mat(VACUUM_COLORS[mode]);
+}
+function sackMachineGrip(){
+ const grip=gripAimed();if(!grip||![lever,paperLever,depotLever,fiberLever,plasticLever].includes(grip))return false;
+ useGrip(grip);return true;
+}
+function emptyVacuumSack(s:Scrap,target:Station){
+ const counts=s.sack;if(!counts||s.gone||s.mode!=='hand')return false;
+ const mode=sackMode(counts);
+ const compatible=(target==='press'||target==='depot')?mode===0:
+  (target==='paper'||target==='fiber')?mode===1||mode===2:target==='plastic'&&mode===3;
+ if(!compatible){msg('Schwarzer Sack · Zur passenden '+(mode===0?'Metallpresse':mode===3?'Kunststofflinie':'Karton-/Papiermaschine')+' bringen. Zum Ablegen auf freien Boden zielen.');return false;}
+ const line=target==='fiber'?fiberLine:target==='plastic'?plasticLine:null;
+ const space=()=>target==='press'?(cycle?0:capacity()-volume):target==='depot'?(depotPress.running?0:depotPress.capacity-depotPress.volume):
+  target==='paper'?(paperLine.running?0:paperLine.capacity-paperLine.load.length):line?.running?0:(line?line.capacity-line.queue.length:0);
+ const room=space();if(room<=0){msg('Maschine belegt · Der Rest bleibt im Sack.');return false;}
+ const moved=unloadSack(counts,Math.min(room,30),kind=>{
+  const spec=types[kind],need=target==='press'||target==='depot'?spec.vol:1;
+  // Direct machine inputs are not dropped on the floor. Keep the physical
+  // body limit, but don't block a free machine because the loose floor is full.
+  if(need>space()||liveStock()>=STREAM_LIMIT)return false;
+  const p=s.mesh.position,part=spawn(kind,p.x,p.z,p.y);
+  const accepted=target==='press'?deposit(part,true):target==='paper'?depositPaper(part,true):target==='depot'?restoreDepotMetal(part,true):!!line&&restoreResidue(line,part);
+  if(!accepted){part.gone=true;phys.removeBody(part.body);scene.remove(part.mesh);retiredSlots.push(items.indexOf(part));return false;}
+  if(part.body.world)phys.removeBody(part.body);
+  return true;
+ });
+ if(!moved){msg('Kein Platz für passende Teile · Der Rest bleibt im Sack.');return false;}
+ const left=vacuumCount(counts);
+ if(!left){
+  for(const hand of [0,1] as const){lastCarried[hand]=undefined;beginHandAction(hand,'put');}
+  held=held.filter(v=>v!==s);s.gone=true;phys.removeBody(s.body);scene.remove(s.mesh);retiredSlots.push(items.indexOf(s));
+ }
+ msg(moved+' Teile eingelegt · '+(left?'Rest im Sack: '+left:'Sack leer.'));
+ persist();return true;
+}
+function vacuumHint(){
+ return 'Staubsauger '+vacuumMaterial(vacuum.mode)+' · '+tankCount(vacuum)+'/'+vacuumCapacity(save.vacuum)+' · '+(vacuumActive?'Saugt':'Aus')+' · '+(touch?'Aktion':'E')+' an/aus · '+(touch?'Material-Taste':'R/Rechtsklick')+' wechseln · Fundstücke/Rattenbeute per Hand';
+}
+function changeVacuumMaterial(){
+ if(!running||paused()||!vacuumEquipped()||activeRig()||roadDriving()||utility.driving||cart.pushing||buildingBelt||pets.carrying)return;
+ cycleVacuum(vacuum);vacuumPulseAt=now;msg(vacuumMaterial(vacuum.mode)+' · Tank '+tankCount(vacuum)+'/'+vacuumCapacity(save.vacuum));persist();hud();
+}
+function makeFullSack(){
+ const bag=fullSack(vacuum,save.vacuum);if(!bag)return false;
+ if(liveStock()>=STREAM_LIMIT||remainingFloor()<=0){if(now>=statusUntil)msg('Bestandsgrenze · Tank bleibt voll.');return false;}
+ obstacles.sync();looseContacts.refresh(items);
+ let point:T.Vector3|undefined;
+ const dir=forward();dir.y=0;if(dir.lengthSq()<.01)dir.set(-Math.sin(yaw),0,-Math.cos(yaw));else dir.normalize();
+ for(const distance of [1.16,1.62,2.12,2.55]){
+  for(const angle of [0,-.65,.65,-1.3,1.3,Math.PI]){
+   const p=pos.clone().addScaledVector(dir.clone().applyAxisAngle(V(0,1,0),angle),distance);
+   const ground=bulkPile.height(p.x,p.z);
+   if(!yardInside(p.x,p.z,!!save.yard,.40,!!save.depot,!!save.industry))continue;
+   if(!obstacles.allowsAtHeight(p.x,p.z,.40,ground,ground+.72,0)||!looseContacts.allows(p.x,p.z,.40,ground,ground+.72,0))continue;
+   // A player standing on the heap can place the bag at a nearby exposed
+   // surface, but doesn't teleport it through a wall or high machine.
+   if(Math.abs(ground-pos.y)>1.10||!magnetLineClear(p.x,ground+.34,p.z))continue;
+   point=p.setY(ground+.34);break;
+  }
+  if(point)break;
+ }
+ if(!point){if(now>=statusUntil)msg('Tank voll · Geh auf einen freien Platz, um den Sack abzulegen.');return false;}
+ const s=spawn(VACUUM_SACK_KIND,point.x,point.z,point.y);setSackContents(s,bag);s.since=now+.15;s.body.velocity.setZero();s.body.angularVelocity.setZero();
+ removeFullSack(vacuum,bag);msg('Schwarzer Sack · '+vacuumMaterial(vacuum.mode)+' '+vacuumCount(bag)+' Teile · Mit freien Händen aufnehmen.');persist();return true;
+}
+function updateVacuum(){
+ if(!vacuumEquipped()||!running||paused()||held.length||mag.length||activeRig()||roadDriving()||utility.driving||cart.pushing||buildingBelt||pets.carrying)return;
+ if(now<vacuumPulseAt)return;vacuumPulseAt=now+.075;
+ const cap=vacuumCapacity(save.vacuum);if(!cap)return;
+ if(tankCount(vacuum)>=cap){makeFullSack();return;}
+ if(!vacuumActive)return;
+ const aim=forward(),range=5.8;
+ // Two bounded pickups per pulse: no hundreds-of-bodies simulation burst.
+ // Board state, rarity and recovered rat rewards are never consumed.
+ const kindFilter=(kind:number)=>vacuumKindMode(kind)===vacuum.mode;
+ for(let pulse=0;pulse<2&&tankCount(vacuum)<cap;pulse++){
+  let target:Scrap|null=null,best=Infinity;
+  for(const s of items){
+   if(s.gone||s.mode!=='loose'||s.rare||s.ratRecovered||!kindFilter(s.kind)||s.mass>1.8||s.volume>2)continue;
+   const off=V(s.body.position.x,s.body.position.y,s.body.position.z).sub(camera.position),d=off.length(),dot=off.normalize().dot(aim);
+   if(d>range||dot<.76)continue;
+   const rank=d+(1-dot)*11;if(rank<best&&magnetCandidateClear(s)){best=rank;target=s;}
+  }
+  if(target){
+   if(!addVacuum(vacuum,save.vacuum,target.kind))break;
+   target.gone=true;phys.removeBody(target.body);scene.remove(target.mesh);retiredSlots.push(items.indexOf(target));continue;
+  }
+  const pile=bulkPile.pick(camera.position,aim,range,.76,false,1.8,2,kindFilter);
+  if(!pile||!magnetLineClear(pile.x,pile.y,pile.z)||!bulkPile.take(pile))break;
+  addVacuum(vacuum,save.vacuum,pile.kind);
+ }
+ if(tankCount(vacuum)>=cap)makeFullSack();
+}
 function drop(toss=true,piece?:Scrap){
  if(reveal.active)return;
  if(buildingBelt){if(!paused())removeBand();return;}
@@ -4638,11 +4801,13 @@ function drop(toss=true,piece?:Scrap){
  if(tabletHeld){if(!paused())putTablet();return;}
  if(toolInventory.selectedTool==='trap'){if(!paused()){clearEquipment();persist();hud();}return;}
  if(paused())return;
+ if(vacuumEquipped()&&!held.length){changeVacuumMaterial();return;}
  if(roadCargoAction())return;
  if(utility.driving){driveUnload();return;}
  if(cart.pushing){unloadCart();return;}
  const all=piece?[piece]:held.length?held.slice():mag.slice(); if(!all.length){active=false;return;}
  const target=stationTarget();
+ const bag=all.find(s=>s.sack);if(bag&&target){emptyVacuumSack(bag,target);return;}
  if(target==='fiber'||target==='plastic'){unloadResidue(target==='fiber'?fiberLine:plasticLine,piece);return;}
  const remain:Scrap[]=piece?held.filter(item=>item!==piece):[];
  for(const [i,s] of all.entries()){
@@ -5046,6 +5211,7 @@ function finishPress(){
 }
 const offerings=[
  {title:()=>save.magnet?'Magnetstärke '+Math.min(3,save.magnet+1):'Magnetwerkzeug', key:'magnet',cost:[15,23,38],text:['1 leichtes Teil · 3,5 m','Bis zu 4 Teile · 4,35 m · Doppelpuls','Bis zu 7 Teile · 5,2 m · Dreifachpuls und schwere Geräte']},
+ {title:()=>save.vacuum?'Staubsauger-Gun · Tank '+vacuumCapacity(Math.min(4,save.vacuum+1)):'Staubsauger-Gun',key:'vacuum',cost:[95,145,230,360],text:['250 Teile pro schwarzem Sack · Magnet III erforderlich','500 Teile pro Sack','750 Teile pro Sack','1.000 Teile pro Sack']},
  {title:()=> 'Größerer Trichter', key:'size',cost:[12,27],text:['8 Volumen und Platz für große Geräte','15 Volumen für größere Ladungen']},
  {title:()=> 'Schnellere Presse', key:'speed',cost:[10,21],text:['Pressen dauert 1,15 statt 1,72 Sekunden','Pressen dauert nur noch 0,79 Sekunden']},
  {title:()=> 'Rollwagen', key:'cart',cost:[18],text:['10 Volumen transportieren und an den Stationen passend abladen']},
@@ -5110,11 +5276,13 @@ function updateSelection(){
   (held.length||!gripAimed())&&!aimTerminal();
  if(!enabled){highlight();return;}
  const {hit,item,bay,direct}=handFocus();
- highlight(hit?.pile?bulkPile.visiblePiece(hit.pile):hit?.scrap?.mesh??(direct&&!bay?.busy?item?.mesh:undefined));
+ const target=hit?.scrap??(direct&&!bay?.busy?item:undefined);
+ highlight(hit?.pile?bulkPile.visiblePiece(hit.pile):target?.mesh,!!(target?.ratRecovered||target?.mode==='rat'));
 }
 function purchaseTip(key:UpgradeKey){
  const tips:Record<UpgradeKey,string>={
   hallLights:'Die Hallenbeleuchtung ist bei Dunkelheit ausgebaut.',yardLights:'Hof A erhält mehr Arbeitslicht bei Nacht.',depotLights:'Lager B erhält mehr Arbeitslicht bei Nacht.',industryLights:'Industriehof C erhält mehr Arbeitslicht bei Nacht.',
+  vacuum:'Staubsauger-Gun im Inventar wählen. E saugt; R/Rechtsklick wechselt die Materialart. Fundstücke und Rattenbeute bleiben Handarbeit.',
   magnet:'Mit leeren Händen den Magneten wählen. Mit '+(touch?'Aktion':'E')+' einschalten.',
   size:'Die Metallpresse fasst jetzt '+capacity()+' Volumen. Wirf Metall in den Trichter.',
   speed:'Der nächste Pressgang dauert '+(save.speed===2?'0,79':'1,15')+' Sekunden.',
@@ -5161,6 +5329,7 @@ function upgradeRequirements(key:UpgradeKey):string[]{
   return missing;
  }
  switch(key){
+  case 'vacuum':return save.magnet===3?[]:['Magnetstärke III kaufen'];
   case 'belt':return [
    ...(!save.auto?['Automatikpresse kaufen']:[]),
    ...(save.earnedMetal<sortTargets.metal?['Metall '+save.earnedMetal+'/'+sortTargets.metal]:[]),
@@ -5335,7 +5504,7 @@ const relatedUpgrades:Record<string,Partial<Record<UpgradeKey,string>>>={
  Dachtrichter:{belt:'Sortierband',collector:'Sammler',bandbau:'Förderband-Werkbank',hallLights:'Hallenbeleuchtung'},
  Sortierband:{auto:'Automatikpresse',cartonAuto:'Karton-Automatik',collector:'Kleinteile-Sammler',bandbau:'Förderband-Werkbank'},
  Förderband:{belt:'Sortierband',auto:'Automatikpresse',cartonAuto:'Karton-Automatik',helper:'Hofhelfer',hallLights:'Hallenbeleuchtung'},
- Werkzeuge:{trap:'Lebendfallen-Bauplan',cart:'Rollwagen',hallLights:'Hallenbeleuchtung'},
+ Werkzeuge:{vacuum:'Staubsauger-Gun',trap:'Lebendfallen-Bauplan',cart:'Rollwagen',hallLights:'Hallenbeleuchtung'},
  Rollwagen:{magnet:'Magnetwerkzeug',utility:'Elektrotransporter',belt:'Sortierband',hallLights:'Hallenbeleuchtung'},
  Gully:{magnet:'Magnetwerkzeug',collector:'Kleinteile-Sammler',tablet:'Betriebs-Tablet',hallLights:'Hallenbeleuchtung'},
  Fuhrpark:{depotPress:'Lagerpresse',depotPressXL:'Lagerpresse XL',yardLights:'Hofbeleuchtung'},
@@ -5485,24 +5654,52 @@ q('start').onclick=async()=>{
 function lock(){if(document.pointerLockElement===q('view'))return;try{const r=q('view').requestPointerLock?.();(r as unknown as Promise<void>|undefined)?.catch?.(()=>{});}catch{}}
 function look(dx:number,dy:number){
  const sensitivity=(touch?.0055:.00225)*prefs.sensitivity/100;
- if((activeRig()||utility.driving||roadDriving())&&vehicleCameras.mode!=='cab'){vehicleCameras.look(dx,dy,sensitivity);return;}
+ if(inVehicle()&&vehicleCameras.mode!=='cab'){vehicleCameras.look(dx,dy,sensitivity);return;}
+ if(walkingOrbit()){walkCameras.look(dx,dy,sensitivity);return;}
  if(crane.working||clawActive)return;
  if(utility.driving||roadDriving())driveLook=T.MathUtils.clamp(driveLook-dx*sensitivity,-.66,.66);else yaw-=dx*sensitivity;pitch=T.MathUtils.clamp(pitch-dy*sensitivity,-1.26,1.18);
 }
 const view=q('view');
 view.oncontextmenu=e=>{if(running&&!paused())e.preventDefault();};
+// Pointer Events fire pointerdown only on the first pressed mouse button;
+// subsequent button transitions arrive as pointermove (even with no pointer
+// displacement). A compatibility mousedown can also arrive, unless the
+// primary pointerdown was cancelled. Share the buttons mask so the two event
+// paths cannot unload twice, even under pointer lock.
+function mouseChord(e:MouseEvent){
+ if(!Number.isFinite(e.buttons))return;
+ const before=mouseButtons;mouseButtons=e.buttons&3;
+ if(mouseButtons!==3||(before!==1&&before!==2)||!running||paused()||walkingOrbit()||!handMode())return;
+ const side:Hand=before===1?1:0;
+ // The primary click already performed its normal action. The chord only
+ // unloads an occupied hand, never grabs after a shared two-handed release.
+ if(!carried(side))return;
+ e.preventDefault();useHand(side);persist();
+}
+view.onmousedown=mouseChord;
+view.onmouseup=e=>{mouseButtons=e.buttons&3;};
 view.onpointerdown=e=>{
  if(!running||paused())return;
  sound.resume();soundtrack.retry();
  if(e.pointerType==='mouse'||(!touch&&!e.pointerType)){
   if(e.button!==0&&e.button!==2)return;
+  mouseButtons=(Number.isFinite(e.buttons)?e.buttons:e.button===0?1:2)&3;
   e.preventDefault();
-  if((activeRig()||utility.driving||roadDriving())&&vehicleCameras.mode==='orbit'){
+  if((inVehicle()&&vehicleCameras.mode==='orbit')||walkingOrbit()){
    if(e.button===0&&!document.pointerLockElement){dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;try{view.setPointerCapture?.(e.pointerId);}catch{dragLook=null;}if(!touch)lock();}
    return;
   }
   const manual=handMode();
-  if(manual)useHand(e.button===0?0:1);
+  if(manual){
+   const side:Hand=e.button===0?0:1,other:Hand=side===0?1:0;
+   // Some mouse reports already include BOTH buttons on the initial event.
+   // In that case release each originally carried prop exactly once.
+   if(mouseButtons===3&&held.length){
+    const a=carried(side),b=carried(other);
+    if(a)useHand(side);
+    if(b&&b!==a&&carried(other)===b)useHand(other);
+   }else useHand(side);
+  }
   if(e.button===0){
    if(!manual)interact(true);
    if(!paused()&&!document.pointerLockElement){
@@ -5517,6 +5714,7 @@ view.onpointerdown=e=>{
  dragLook=e.pointerId;lastX=e.clientX;lastY=e.clientY;view.setPointerCapture(e.pointerId);
 };
 view.onpointermove=e=>{
+ if(e.pointerType==='mouse'||(!touch&&!e.pointerType))mouseChord(e);
  if(!running||paused()||document.pointerLockElement===view){freeLookX=null;return;}
  if(dragLook!==null&&dragLook===e.pointerId){
   look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;return;
@@ -5531,9 +5729,11 @@ view.onpointermove=e=>{
   freeLookX=e.clientX;freeLookY=e.clientY;
  }
 };
-view.addEventListener('wheel',e=>{if(running&&!paused()&&(activeRig()||utility.driving||roadDriving())&&vehicleCameras.mode==='orbit'){e.preventDefault();vehicleCameras.zoom(e.deltaY);}}, {passive:false});
-view.onpointerleave=()=>{freeLookX=null;};
-view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{if(dragLook===e.pointerId)dragLook=null;freeLookX=null;};
+view.addEventListener('wheel',e=>{if(!running||paused())return;if(inVehicle()&&vehicleCameras.mode==='orbit'){e.preventDefault();vehicleCameras.zoom(e.deltaY);}else if(walkingOrbit()){e.preventDefault();walkCameras.zoom(e.deltaY);}}, {passive:false});
+view.onpointerleave=()=>{freeLookX=null;if(dragLook===null&&document.pointerLockElement!==view)mouseButtons=0;};
+function endPointerLook(e:PointerEvent){if(dragLook===e.pointerId)dragLook=null;freeLookX=null;}
+view.onpointerup=view.onpointercancel=e=>{endPointerLook(e);if(e.pointerType==='mouse'||(!touch&&!e.pointerType))mouseButtons=0;};
+view.onlostpointercapture=endPointerLook;
 addEventListener('mousemove',e=>{if(running&&document.pointerLockElement===view&&!paused())look(e.movementX,e.movementY);});
 let performanceCamera:T.Camera=camera;
 const performancePanel=PLAYTEST?new PerformancePanel(()=>({
@@ -5568,7 +5768,7 @@ addEventListener('keydown',e=>{
  if(e.repeat)return;keys.add(e.code);
  if(e.code==='ShiftLeft'||e.code==='ShiftRight')startSprint(e.code);
  if(e.code==='KeyE'){interact();persist();}
- if(e.code==='KeyR'&&!buildingBelt){e.preventDefault();if(activeRig())lowerMode();else retrieveLoad();}
+ if(e.code==='KeyR'&&!buildingBelt){e.preventDefault();if(activeRig())lowerMode();else if(vacuumEquipped())changeVacuumMaterial();else retrieveLoad();}
  if(e.code==='Space'){
   if(utility.driving||roadDriving()||cart.pushing||activeRig()||buildingBelt){drop(true);persist();}
   else jump();
@@ -5610,7 +5810,7 @@ sprintButton.onclick=()=>{if(prefs.toggleSprint)startSprint('toggle');};
 q('buildMode').onclick=toggleBuild;q('beltVariant').onclick=changeBeltVariant;q('beltPlan').onclick=toggleBeltPlan;
 q('leftHand').onclick=()=>{useHand(0);persist();};
 q('rightHand').onclick=()=>{useHand(1);persist();};
-q('action').onclick=()=>{interact();persist();};q('place').onclick=()=>{drop(false);persist();};q('retrieve').onclick=()=>activeRig()?lowerMode():retrieveLoad();q('drop').onclick=()=>{drop(true);persist();};q('tool').onclick=setTool;
+q('action').onclick=()=>{interact();persist();};q('place').onclick=()=>{drop(false);persist();};q('retrieve').onclick=()=>activeRig()?lowerMode():retrieveLoad();q('drop').onclick=()=>{drop(true);persist();};q('tool').onclick=setTool;q('vacuumMaterial').onclick=changeVacuumMaterial;
 const stick=q('stick');let stickId=-1;
 function resetStick(){stickId=-1;joy.x=joy.y=0;(stick.firstElementChild as HTMLElement).style.transform='';}
 function moveStick(e:PointerEvent){
@@ -5740,7 +5940,8 @@ function updateDriveRoute(){
 function hud(){
  updateToolUI();updateTrackedAchievement();q('quickMenuButton').hidden=!running;q('craftButton').hidden=!running||!touch;updateCameraButton();
  const free=!tabletHeld&&!buildingBelt&&!utility.driving&&!roadDriving()&&!cart.pushing&&!clawActive&&!crane.working;
- const {hit,buffer,bay,item,direct,station:handStation}=handFocus(handMode()&&!paused());
+ const {hit,buffer,bay,item,direct,distance:focusDistance,station:handStation}=handFocus(handMode()&&!paused());
+ if(walkCameras.mode==='chase')walkFocusDistance=hit?.distance??(direct?focusDistance??2.35:2.35);
  guideToLine();guideYard();refreshMeters();updateDriveRoute();updateBeltRoute();updateBeltPlan(buildingBelt&&!paused());
  const residue=industrialLineAimed();
  const line=!hit&&!utility.driving&&!cart.pushing&&!held.length&&!mag.length&&lineAimed();
@@ -5809,7 +6010,7 @@ function hud(){
  if(q('press').textContent!==label)q('press').textContent=label;
  let text='';
  if(now<statusUntil)text=status;
- else if(hit?.scrap?.mode==='rat')text=canLift(hit)?(touch?'Freie Hand':'Freie Maustaste')+' · Schrott von der Ratte nehmen':'Mach eine Hand frei, um den Schrott zurückzuholen';
+ else if(hit?.scrap?.mode==='rat')text=canLift(hit)?(touch?'Freie Hand':'Freie Maustaste')+' · Schrott von der Ratte nehmen (Wert ×2)':'Mach eine Hand frei, um den Schrott zurückzuholen';
  else if(line)text=line.material+' · '+(touch?'':'E · ')+(lineEnabled(line)?'Stoppen':'Starten');
  else if(dock&&!held.length&&!mag.length){
   const l=lineFor(dock);
@@ -5864,6 +6065,7 @@ function hud(){
   if(canLift(hit))text=touch?'Mit der freien Hand greifen':(carried(0)?'Rechtsklick':'Linksklick')+' · Zweites Teil greifen';
   else text=touch?'L oder R · Teil ablegen':(held.length===2?'Linke oder rechte Maustaste':carried(0)?'Linksklick':'Rechtsklick')+' · Teil ablegen';
  }
+ else if(vacuumEquipped())text=vacuumHint();
  else if(tool){const spec=magnetTiers[save.magnet];text='Magnet '+['','I','II','III'][save.magnet]+' · '+(active?mag.length+'/'+spec.capacity+' Teile':(touch?'Aktion':'E')+' zum Einschalten')+' · '+String(spec.range).replace('.',',')+' m';}
  else if(canLift(hit))text=touch?'L oder R · Greifen':'Linksklick oder Rechtsklick · Greifen';
  const bench=free&&!tool&&benchAimed()&&handAimRay.set(camera.position,forward()).intersectsBox(benchBounds);
@@ -5876,15 +6078,18 @@ function hud(){
  const marker=q('focusLabel'),kind=item?.kind??hit?.kind;
  marker.hidden=grip||!!item&&!direct||kind===undefined||held.length===2;
  if(!marker.hidden){
-  const name=(item??hit?.scrap)?.rare?'Kupfermotor · Fundstück':kind===6?'Kunststoff':kind===5?'Karton':kind===7?'Papier':(kind??0)>=11?'Sperrgut':(kind??0)>=8?'Autowrack':'Metall';
+  const bag=(item??hit?.scrap)?.sack;
+  const name=bag?'Schwarzer Sack · '+vacuumMaterial(sackMode(bag)!)+' '+vacuumCount(bag)+' Teile':(item??hit?.scrap)?.rare?'Kupfermotor · Fundstück':kind===6?'Kunststoff':kind===5?'Karton':kind===7?'Papier':(kind??0)>=11?'Sperrgut':(kind??0)>=8?'Autowrack':'Metall';
   const note=item&&bay?.busy?'Läuft':heavy?'Abstellen':item&&!fits?'Hand frei machen':hit&&!canLift(hit)?(types[hit.kind].mass>2?'Zu schwer':'Hand frei machen'):wrong?'Fehlwurf':'';
-  const caption=hit?.scrap?.mode==='rat'?name+' · Ratte'+(note?' · '+note:' · Zurückholen'):note?name+' · '+note:name;
+  const recovered=(item??hit?.scrap)?.ratRecovered;
+  const titled=recovered?name+' · Gerettet ×2':name;
+  const caption=hit?.scrap?.mode==='rat'?titled+' · Ratte'+(note?' · '+note:' · Zurückholen ×2'):note?titled+' · '+note:titled;
   if(marker.textContent!==caption)marker.textContent=caption;
   marker.setAttribute('data-alert',note?'yes':'no');
  }
  for(const side of [0,1] as const){
   const b=q<HTMLButtonElement>(side?'rightHand':'leftHand');
-  b.hidden=!touch||!handMode()||pets.carrying;
+  b.hidden=!touch||!handMode()||pets.carrying||walkingOrbit();
   if(!b.hidden){
    const full=!!carried(side);
    b.disabled=!full&&!canGrab()&&!fits;
@@ -5908,7 +6113,7 @@ function hud(){
  const keyGuide=controlGuide(roadDriving()?'road':utility.driving?'utility':'walk',prefs.detailedGuide);
  if(q('keys').textContent!==keyGuide)q('keys').textContent=keyGuide;
  q('keys').hidden=!!rig;q('sprint').hidden=!!rig;q('jump').hidden=!touch||!!rig||cart.pushing||utility.driving||roadDriving()||buildingBelt;q('jump').disabled=airborne;
- if(!rig){q('cross').style.left='50%';q('cross').style.top='50%';q('cross').hidden=(utility.driving||roadDriving())&&vehicleCameras.mode!=='cab';}
+ if(!rig){q('cross').style.left='50%';q('cross').style.top='50%';q('cross').hidden=((utility.driving||roadDriving())&&vehicleCameras.mode!=='cab')||walkingOrbit();}
  if(rig){
   text=(rig.boomMode?'Ausleger · schwenken / ausfahren':'Fahrwerk · lenken / fahren')+(touch?'':' · F wechseln · Q greifen · E aussteigen · V Kamera')+(rig.load?(touch?' · Last':' · R Höhe'):'');
   if(rig.blocked)text=rig.boomMode?'Ausleger blockiert · einfahren oder schwenken':'Fahrweg blockiert · zurücksetzen oder lenken';
@@ -5923,6 +6128,9 @@ function hud(){
   marker.hidden=true;
   text='Suche die winkende Person.';
  }
+ const carriedBag=held.find(s=>s.sack);
+ if(vacuumEquipped()&&!rig&&!roadDriving()&&!utility.driving&&!cart.pushing&&!buildingBelt)text=vacuumHint()+(now<statusUntil?' · '+status:'');
+ if(carriedBag?.sack)text='Schwarzer Sack · '+vacuumMaterial(sackMode(carriedBag.sack)!)+' · '+vacuumCount(carriedBag.sack)+' Teile · '+(stationTarget()?'E / L/R entleeren':'Zur passenden Maschine bringen')+(now<statusUntil?' · '+status:'');
  q('hint').textContent=text;
  const blocked=sprintBlocked();
  sprintButton.disabled=blocked;
@@ -5947,6 +6155,9 @@ function hud(){
  if(tabletHeld)q('action').textContent='Übersicht';
  else if(toolInventory.selectedTool==='trap'||trapAimed()&&!held.length&&!mag.length)q('action').textContent=rats.trapPlacement?'Falle aufnehmen':'Falle setzen';
  }
+ q('vacuumMaterial').hidden=!touch||!vacuumEquipped()||!!rig||utility.driving||roadDriving()||cart.pushing||buildingBelt||pets.carrying;
+ if(vacuumEquipped()&&!rig&&!utility.driving&&!roadDriving()&&!cart.pushing&&!buildingBelt){q('action').textContent=vacuumActive?'Sauger aus':'Sauger an';q('drop').textContent='Material wechseln';q('tool').textContent='Sauger · '+vacuumMaterial(vacuum.mode)+' '+tankCount(vacuum)+'/'+vacuumCapacity(save.vacuum);q('vacuumMaterial').textContent='Material: '+vacuumMaterial(vacuum.mode);}
+ if(carriedBag?.sack)q('action').textContent=stationTarget()?'Sack leeren':'Zur Maschine';
  if(touch){
   q('tool').hidden=q('drop').hidden=pets.carrying;
   if(pets.carrying)q('action').textContent=petAimed()?'Abgeben':'Suchen';
@@ -5992,6 +6203,9 @@ function hud(){
 }
 let prev=performance.now(),nextShiftSave=2.2, frameId=0, jaw=1.93, pausedFrameDrawn=false;
 function renderWorld(view:T.PerspectiveCamera){
+ const walkingExternal=view===walkCameras.camera;
+ walkAvatar.root.visible=walkingExternal;
+ if(walkingExternal)walkAvatar.update(pos,yaw,walkDistance/.86*Math.PI*2,kinetic>.28,airborne,gloves);
  const clock=qa?.hour==null?dayClock:Math.floor(dayClock/DAY_SECONDS)*DAY_SECONDS+((qa.hour-10+24)%24)/24*DAY_SECONDS;
  atmosphere.update(clock,view,scene.background as T.Color,save,[!!save.yard,!!save.depot,!!save.industry],()=>{if(running&&!paused())sound.play('thunder',.54);},qa?.weather);
  (scene.fog as T.Fog).color.copy(scene.background as T.Color);
@@ -6141,6 +6355,7 @@ function frame(t:number){
    sound.drive(Math.abs(utility.speed),utility.isPickup,utility.hasClawBed,p.pan,p.gain);
   }else sound.drive(0,false);
 
+  suctionArt.sync(vacuum.mode,tankCount(vacuum),vacuumCapacity(save.vacuum),vacuumEquipped()&&vacuumActive);
   if(device.visible){
    magnetStatus.material=active?statusOn:statusOff;
    coilBoost.visible=save.magnet>=2;powerBoost.visible=save.magnet>=3;
@@ -6155,7 +6370,7 @@ function frame(t:number){
   for(const s of items){
    if(s.mode==='loose'&&!s.gone&&now>=s.since&&s.body.position.y<1.09&&s.body.position.y>.58&&Math.abs(s.body.position.x)<.72+save.size*.24&&Math.abs(s.body.position.z+6.2)<.57+save.size*.16)deposit(s);
   }
-  runBuiltBelts();builtBelts.animate(dt,!!save.bandbau&&!save.builtBeltsPaused);updateMag(dt);obstacles.sync();
+  runBuiltBelts();builtBelts.animate(dt,!!save.bandbau&&!save.builtBeltsPaused);updateMag(dt);updateVacuum();obstacles.sync();
   // The powered belt carries cargo through the receiving slot of the machine.
   for(const s of beltPropelled)s.body.collisionFilterGroup=BELT_CARGO;
   const flight=items.some(s=>!s.gone&&s.mode==='loose'&&(s.roof||(s.body.position.x< -8&&s.body.velocity.y< -1)));
@@ -6174,12 +6389,13 @@ function frame(t:number){
     (i)=>{const s=items[i];if(!s||s.mode!=='loose'||s.gone)return false;s.mode='rat';phys.removeBody(s.body);return true;},
     (i)=>{items[i].gone=true;scene.remove(items[i].mesh);},
     (i,x,z)=>{items[i].mesh.position.set(x,.15,z);},
-    (i,x,z)=>{const s=items[i];if(s.mode!=='rat')return;
-     save.cash+=5;
+    (i,x,z)=>{const s=items[i];if(s.mode!=='rat')return false;
+     const firstRecovery=markRatRecovered(s);if(firstRecovery)save.cash+=5;
      {
       s.body.position.set(x,.28,z);s.body.velocity.setZero();s.body.angularVelocity.setZero();
       s.since=now+.12;s.mode='loose';phys.addBody(s.body);s.body.wakeUp();
      }
+     persist();return firstRecovery;
     },msg);
   for(let i=deliveries.length-1;i>=0;i--){
    const entry=deliveries[i], fraction=Math.min(1,(now-entry.start)/.26);
@@ -6269,7 +6485,8 @@ function frame(t:number){
      if(s.body.aabbNeedsUpdate)s.body.updateAABB();
      if(s.body.aabb.lowerBound.y>(s.pileSupport??0)+.035)continue;
      if(s.roof&&slideFromEdge(s))continue;
-     if(s.rare)continue;
+     // Flagged loot retains its real body and value; compressed pile kinds cannot store this bonus.
+     if(s.rare||s.ratRecovered||s.sack)continue;
      if(!bulkPile.settle(s.kind,x,z,new T.Quaternion().copy(s.body.quaternion as any),y))continue;
      retiredSlots.push(items.indexOf(s));
      s.gone=true;scene.remove(s.mesh);phys.removeBody(s.body);moved++;
@@ -6322,12 +6539,19 @@ function frame(t:number){
  else if(reveal.active){exitCam.aspect=camera.aspect;exitCam.updateProjectionMatrix();renderWorld(exitCam);}
  else {
   if(terminalView.active){const visible=viewmodel.visible;viewmodel.visible=false;try{renderWorld(terminalView.camera);}finally{viewmodel.visible=visible;}}
-  else renderWorld(vehicleView());
+  else {
+   const view=vehicleView();renderWorld(view);
+   if(view===walkCameras.camera){
+    const cross=q('cross');
+    if(walkingOrbit())cross.hidden=true;
+    else{const p=camera.position.clone().addScaledVector(forward(),walkFocusDistance).project(view);cross.hidden=p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1;cross.style.left=(50+p.x*50)+'%';cross.style.top=(50-p.y*50)+'%';}
+   }
+  }
  }
 }
 const savedPose=(p:T.Vector3,angle:number):Pose=>[p.x,p.z,angle];
 function captureShift():Shift{
- const rows:ItemRow[]=[], roofRows:number[]=[], autoRows:number[]=[], forkRows:number[]=[], builtRows:number[]=[], manualRows:number[]=[],rareRows:[number,1|2][]=[], seen=new Set<Scrap>();
+ const rows:ItemRow[]=[], roofRows:number[]=[], autoRows:number[]=[], forkRows:number[]=[], builtRows:number[]=[], manualRows:number[]=[],rareRows:[number,1|2][]=[], ratRecoveryRows:number[]=[], sackRows:[number,VacuumCounts][]=[], seen=new Set<Scrap>();
  const take=(owner:Owner,list:Iterable<Scrap>)=>{
   for(const s of list){
    if(s.gone||seen.has(s))continue;
@@ -6345,6 +6569,8 @@ function captureShift():Shift{
    if(s.auto)autoRows.push(rows.length);
    if(s.directSorted&&!s.auto&&(owner==='press'||owner==='paper'))manualRows.push(rows.length);
    if(s.rare)rareRows.push([rows.length,s.rare]);
+   if(s.ratRecovered)ratRecoveryRows.push(rows.length);
+   if(s.sack)sackRows.push([rows.length,[...s.sack] as VacuumCounts]);
    if(s.auto&&s.forkRouted)forkRows.push(rows.length);
    if(s.auto&&s.builtRouted)builtRows.push(rows.length);
    rows.push(row);
@@ -6361,11 +6587,11 @@ function captureShift():Shift{
  for(const buffer of beltBuffers.values())take('buffer',buffer.queue);
  take('hand',held);
  take('sorter',sorter.queue.map(e=>e.item).filter(s=>s.mode==='belt'));take('loose',items);
- return {v:1,pet:pets.snapshot(),pressDuration:cycle||undefined,pressProgress:cycle?elapsed/cycle:undefined,
+ return {v:1,vacuum:{mode:vacuum.mode,counts:[...vacuum.counts] as VacuumCounts},sackRows,pet:pets.snapshot(),pressDuration:cycle||undefined,pressProgress:cycle?elapsed/cycle:undefined,
    paperElapsed:paperLine.running?paperLine.elapsed:undefined,
    sorterProgress:sorter.queue.filter(e=>!e.item.gone&&e.item.mode==='belt').map(e=>e.t),
    fiberProgress:fiberLine.running?fiberLine.progress:undefined,plasticProgress:plasticLine.running?plasticLine.progress:undefined,
-   carProgress:carLoad&&carTime>0?carTime/CAR_CYCLE:undefined,depotProgress:depotPress.running?depotPress.progress:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,manualRows,rareRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
+   carProgress:carLoad&&carTime>0?carTime/CAR_CYCLE:undefined,depotProgress:depotPress.running?depotPress.progress:undefined,roofRows,robots:save.collector?robots.map(b=>savedPose(b.point,b.cart.rotation.y)):[],rigs:[crane.pose(),bulkLoader.pose(),bulkReceiver.pose()],bedPose:utility.bedPose,bedRotation:utility.bedRotation,depotWait:Math.max(0,depotReady-now),items:rows,autoRows,forkRows,builtRows,manualRows,rareRows,ratRecoveryRows,helperProgress:save.helper?helper.progress:undefined,yardWait:yardArrival.remaining(now),belts:builtBelts.data,pile:bulkPile.encoded,pileLayout:bulkPile.layout,chutePending,chuteWait:Math.max(0,intake.cooldownUntil-now),player:savedPose(pos,yaw),cart:savedPose(cart.root.position,cart.root.rotation.y),
    utility:savedPose(utility.model.position,utility.model.rotation.y),paperCycle:paperLine.running,pressWait:Math.max(0,autoWait),cartTour:fullCartTour,industryWait:Math.max(0,industryReady-now),xlWait:Math.max(0,xlReadyAt-now),
    tablet:save.tablet?(tabletHeld&&tabletFloor(pos.x,pos.z)?savedPose(pos,yaw):savedPose(groundTablet.position,groundTablet.rotation.y)):undefined};
 }
@@ -6398,7 +6624,7 @@ function resumeShift(data:Shift){
  obstacles.sync();
  if(save.bandbau){for(const cell of data.belts??[])if(validBuild(cell,true))builtBelts.add(cell);fitObstacles();}
  let sorterIndex=0;
- const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]),manualRows=new Set(data.manualRows??[]),rareRows=new Map(data.rareRows??[]);
+ const autoRows=new Set(data.autoRows??[]), forkRows=new Set(data.forkRows??[]), ownRows=new Set(data.builtRows??[]),manualRows=new Set(data.manualRows??[]),rareRows=new Map(data.rareRows??[]), ratRecoveryRows=new Set(data.ratRecoveryRows??[]), sacks=new Map(data.sackRows??[]);
  for(const [i,row] of data.items.entries()){
   let [owner,type,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz]=row;
   if(!priorRamps&&owner==='loose'&&type<8){const d=docks.find(d=>d.relocated&&Math.abs(x-d.legacyX)<2.17&&Math.abs(z-d.legacyZ)<2.04&&y>=-.1&&y<1.4);if(d){x+=d.x-d.legacyX;z+=d.z-d.legacyZ;}}
@@ -6406,7 +6632,8 @@ function resumeShift(data:Shift){
   if(!priorProduction&&productionLayout.bulk&&owner==='loose'&&isBulky(type)&&Math.abs(x-BULK_LEGACY.receiving.x)<1.38&&Math.abs(z-BULK_LEGACY.receiving.z)<.87){x+=BULK_PRODUCTION.receiving.x-BULK_LEGACY.receiving.x;z+=BULK_PRODUCTION.receiving.z-BULK_LEGACY.receiving.z;}
   const safe=yardInside(x,z,!!save.yard,0,!!save.depot,!!save.industry)||owner==='loose'&&parkServiceConflict(x,z,0);
   const s=spawn(type,safe?x:1.5,safe?z:3.7,Math.max(.28,Math.min(HALL.height-.45,y)));
-  s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);const rare=rareRows.get(i);if(rare)markRare(s,rare);
+  const sack=sacks.get(i);if(type===VACUUM_SACK_KIND&&sack)setSackContents(s,sack);
+  s.roof=data.roofRows?.includes(i);s.auto=autoRows.has(i);const rare=rareRows.get(i);if(rare)markRare(s,rare);if(ratRecoveryRows.has(i))markRatRecovered(s);
   s.forkRouted=s.auto&&forkRows.has(i);
   if(safe&&owner==='loose'){
    if(vx!==undefined&&vy!==undefined&&vz!==undefined)s.body.velocity.set(vx,vy,vz);

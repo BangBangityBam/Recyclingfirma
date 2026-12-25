@@ -10,8 +10,8 @@ export type ToolInventoryUIStatus={
  trapDeployed?:boolean;
  hidden?:boolean;
 };
-const TEXT:Record<ToolId,string>={magnet:'Magnetpistole',trap:'Rattenfalle',tablet:'Tablet'};
-const SHORT_TEXT:Record<ToolId,string>={magnet:'Magnet',trap:'Falle',tablet:'Tablet'};
+const TEXT:Record<ToolId,string>={magnet:'Magnetpistole',trap:'Rattenfalle',tablet:'Tablet',vacuum:'Staubsauger-Gun'};
+const SHORT_TEXT:Record<ToolId,string>={magnet:'Magnet',trap:'Falle',tablet:'Tablet',vacuum:'Staubsauger'};
 export function hotbarLabel(slot:ToolSlot){return slot===null?'Leer':SHORT_TEXT[slot];}
 const ns='http://www.w3.org/2000/svg';
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',label=''){

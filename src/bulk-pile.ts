@@ -331,11 +331,11 @@ export class BulkPile{
   });
   return y;
  }
- pick(origin:T.Vector3,dir:T.Vector3,range:number,minDot:number,hand:boolean,mass:number,volume:number){
+ pick(origin:T.Vector3,dir:T.Vector3,range:number,minDot:number,hand:boolean,mass:number,volume:number,kindFilter?:(kind:number)=>boolean){
   let best:PilePick|null=null,score=Infinity;
   this.around(origin.x,origin.z,range,range,p=>{
    const s=this.specs[p.kind];
-   if(this.falling.has(p)||(hand&&s.mass>2)||(!hand&&p.kind===5)||s.mass>mass||s.vol>volume||p.above.size)return;
+   if(this.falling.has(p)||(hand&&s.mass>2)||(kindFilter?!kindFilter(p.kind):!hand&&p.kind===5)||s.mass>mass||s.vol>volume||p.above.size)return;
    const dx=p.x-origin.x,dy=p.y-origin.y,dz=p.z-origin.z,length=Math.hypot(dx,dy,dz);
    const dot=(dx*dir.x+dy*dir.y+dz*dir.z)/Math.max(.015,length);
    if(length<=range&&dot>=minDot&&length*(1.65-dot)<score){best=p;score=length*(1.65-dot);}
