@@ -522,6 +522,10 @@ body:has(#playtestFPSLaunch:not([hidden])) #siteMap{top:calc(max(12px,env(safe-a
    landscape screens, rather than squeezing it into the same right column.
    The hotbar stays at the bottom and the central crosshair remains clear. */
 @media(min-width:621px) and (max-width:900px) and (orientation:landscape) and (max-height:450px){
+ /* Reserve independent columns for the long customer/driver HUD and quick controls. */
+ body.touch #hud{max-width:min(310px,calc(43vw - 32px))}
+ body.touch #quickControls #vehicleCamera{font-size:0;white-space:nowrap}
+ body.touch #quickControls #vehicleCamera::after{content:attr(data-compact-label);font-size:.74rem;line-height:1.1}
  body.touch #siteMap{right:calc(max(14px,env(safe-area-inset-right)) + min(204px,35vw) + 8px);width:clamp(54px,calc(23vh - 10px),78px)}
 }
 /* The crane crosshair follows the projected hook rather than screen center.
